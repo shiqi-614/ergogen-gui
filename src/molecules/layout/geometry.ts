@@ -1,7 +1,7 @@
 // What the layout editor's parts share: the keys ergogen places and how a drag moves them before
 // ergogen recomputes them, where a column is anchored, and the points-only ergogen run itself
 import yaml from "js-yaml";
-import {EditSite, Length, parseLength} from "../../utils/layoutEdit";
+import {EditSite, Length, Net, parseLength} from "../../utils/layoutEdit";
 import {rotate} from "../../utils/keyFrame";
 
 export {rotate};
@@ -21,6 +21,8 @@ export type Meta = {
     row: string,
     zone: { name: string },
     col: { name: string },
+    row_net?: string,
+    column_net?: string,
 };
 export type Point = { x: number, y: number, r: number, meta: Meta };
 export type Points = Record<string, Point>;
@@ -103,6 +105,31 @@ export const sameColumn = (p: Point, column: Column | null) =>
 
 export const sideOf = (p: Point): Side => p.meta.mirrored ? 'mirror' : 'source';
 export const signOf = (p: Point) => p.meta.mirrored ? -1 : 1;
+
+// a key's matrix nets, as KicadGen wires it: its row_net and column_net, else its row's and its column's name
+export const netsOf = (meta: Meta): Record<Net, string> =>
+    ({row_net: String(meta.row_net ?? meta.row), column_net: String(meta.column_net ?? meta.col.name)});
+
+// What the Nets tab lights: the keys on the picked key's row net, on its column net, or on both (one place of the
+// matrix twice, which KicadGen stops on). Only the keys of its own boards count: of each pcb the last full run made,
+// the keys ergogen hands to KicadGen (pcbPoints: those of the pcb's half its footprints are on). On no board, its half.
+type NetMark = Net | 'both';
+export const netMarks = (points: Points, picked: string, results: any): Record<string, NetMark> => {
+    const half = (mirrored: boolean) => Object.keys(points).filter(name => !!points[name].meta.mirrored === mirrored);
+    // footprints name the keys they are on without mirror_, on a mirrored pcb too
+    const boards = Object.entries(results?.pcbs ?? {})
+        .map(([pcb, made]) => Object.values(window.ergogen.pcbPoints(Object.fromEntries(
+            half(!!results.canonical?.pcbs?.[pcb]?.mirror).map(name => [name.replace(/^mirror_/, ''), name])), made)) as string[])
+        .filter(keys => keys.includes(picked));
+    const own = netsOf(points[picked].meta);
+    const marks: Record<string, NetMark> = {};
+    for (const name of boards.length ? boards.flat() : half(!!points[picked].meta.mirrored)) {
+        const nets = netsOf(points[name].meta);
+        const row = nets.row_net === own.row_net, column = nets.column_net === own.column_net;
+        if (name !== picked && (row || column)) marks[name] = row && column ? 'both' : row ? 'row_net' : 'column_net';
+    }
+    return marks;
+};
 
 export const place = (name: string, p: Point, t: Transform | null): { x: number, y: number, r: number } => {
     const axis = t?.mirrorDx && p.meta.mirrored ? t.mirrorDx : 0;

@@ -1,11 +1,12 @@
-import React, {useEffect, useMemo, useState} from "react";
+import React, {ReactNode, useEffect, useMemo, useState} from "react";
 import yaml from "js-yaml";
 import {
-    ATTRS, Attr, Edit, KeyAttr, addMirror, addZone, applyEdits, deleteColumn, deleteMirror, deleteRow, deleteZone,
-    findAnchorShift, findChildValue, findKeySite, findSite, findValue, formatLength, insertEntry, keyMentions, nextName,
-    parseLength, splitShift,
+    ATTRS, Attr, Edit, KeyAttr, Net, addMirror, addZone, applyEdits, deleteColumn, deleteMirror, deleteRow, deleteZone,
+    findAnchorShift, findChildValue, findKeySite, findRowSite, findSite, findValue, formatLength, insertEntry,
+    keyMentions, nextName, parseLength, splitShift,
 } from "../../utils/layoutEdit";
-import {Column, Meta, Site, Units, editableLength, format} from "./geometry";
+import {Column, Meta, Site, Units, editableLength, format, netsOf} from "./geometry";
+import {NET_COLORS} from "./styles";
 import styled from "styled-components";
 import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Chips, Field, Gap, Section, Status} from "../../ui";
 import {Dialog} from "../../ui";
@@ -32,12 +33,14 @@ type PanelProps = {
     onTab?: (tab: Tab) => void,
     // every key of the board, by zone (the source half's names), for a zone's anchor and the mirror's
     boardKeys?: { zone: string, name: string }[],
+    // the keys of the picked key's board at both its row_net and its column_net (netMarks)
+    clashes?: string[],
 };
 
-// What the panel shows: the picked key's own settings, its column's, its row's or its zone's. The tab picked
-// stays from key to key.
-export type Tab = 'key' | 'column' | 'row' | 'zone';
-const TABS: [Tab, string][] = [['key', 'Key'], ['column', 'Column'], ['row', 'Row'], ['zone', 'Zone']];
+// What the panel shows: the picked key's own settings, its column's, its row's or its zone's, or the matrix nets of
+// the key, its column and its row. The tab picked stays from key to key.
+export type Tab = 'key' | 'column' | 'row' | 'zone' | 'nets';
+const TABS: [Tab, string][] = [['key', 'Key'], ['column', 'Column'], ['row', 'Row'], ['zone', 'Zone'], ['nets', 'Nets']];
 let lastTab: Tab = 'column';
 
 // at the layout editor's top right
@@ -47,7 +50,17 @@ const Card = styled(CardShell)`
   width: 16rem;
 `;
 
-const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, onFold, keysOf, onSelect, keyMeta, onTab, boardKeys = []}: PanelProps) => {
+// after a net's box, the colour its keys have on the board
+const Swatch = styled.span<{ $color: string }>`
+  display: block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid ${p => p.$color};
+  border-radius: 0.15rem;
+  background: ${p => p.$color}59;
+`;
+
+const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, onFold, keysOf, onSelect, keyMeta, onTab, boardKeys = [], clashes = []}: PanelProps) => {
     const sites = useMemo(
         () => Object.fromEntries(ATTRS.map(attr => [attr, findSite(text, column.zone, column.col, attr)])) as Record<Attr, Site>,
         [text, column.zone, column.col]
@@ -92,7 +105,9 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
         try {
             const points = (yaml.load(text) as any)?.points;
             const z = points?.zones?.[column.zone];
-            return {columns: Object.keys(z?.columns ?? {}), rows: Object.keys(z?.rows ?? {}), zones: Object.keys(points?.zones ?? {}),
+            // a row written dotted (bottom.shift: …) is row bottom
+            const rows = Array.from(new Set(Object.keys(z?.rows ?? {}).map(row => row.split('.')[0])));
+            return {columns: Object.keys(z?.columns ?? {}), rows, zones: Object.keys(points?.zones ?? {}),
                 mirrored: points?.mirror !== undefined && points?.mirror !== null};
         } catch (e: unknown) {
             return {columns: [], rows: [], zones: [], mirrored: false};
@@ -152,9 +167,15 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
     const [tab, setTabState] = useState<Tab>(lastTab);
     const setTab = (next: Tab) => { lastTab = next; setTabState(next); };
     const keySites = useMemo(() => column.row
-        ? Object.fromEntries((['width', 'height', 'rotate', 'shift', 'skip'] as KeyAttr[])
+        ? Object.fromEntries((['width', 'height', 'rotate', 'shift', 'skip', 'row_net', 'column_net'] as KeyAttr[])
             .map(attr => [attr, findKeySite(text, column.zone, column.col, column.row!, attr)])) as Record<KeyAttr, Site>
         : null, [text, column.zone, column.col, column.row]);
+    // the net of every key of the column, and of the row
+    const columnNet = useMemo(() => findSite(text, column.zone, column.col, 'column_net'), [text, column.zone, column.col]);
+    const rowNet = useMemo(() => column.row ? findRowSite(text, column.zone, column.row, 'row_net') : 'no key is picked',
+        [text, column.zone, column.row]);
+    // the picked key's nets, as KicadGen takes them
+    const nets = keyMeta && netsOf(keyMeta);
     const setKey = (row: string, attr: KeyAttr, value: string, site?: Site) => {
         const at = site ?? findKeySite(text, column.zone, column.col, row, attr);
         if (typeof at === 'string') return setNote(`Can't set ${attr}: ${at}`);
@@ -227,7 +248,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
 
     // a label, a box, and the unit after it
     const field = (label: string, key: string, value: string, placeholder: string, disabled: string | false,
-                   commit: () => void, unit = '', title?: string) => (
+                   commit: () => void, unit: ReactNode = '', title?: string) => (
         <Field key={key} label={label} unit={unit} title={title}>
             {input(key, value, placeholder, disabled, commit)}
         </Field>
@@ -235,7 +256,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
     const rawOf = (site: Site) => typeof site === 'string' ? '' : site.raw ?? '';
     const reason = (site: Site) => typeof site === 'string' && site;
     const isZoneRow = !!column.row && zone.rows.includes(column.row);
-    const shown: Tab = (tab === 'key' && !keySites) || (tab === 'row' && !isZoneRow) ? 'column' : tab;
+    const shown: Tab = ((tab === 'key' || tab === 'nets') && !keySites) || (tab === 'row' && !isZoneRow) ? 'column' : tab;
     useEffect(() => onTab?.(shown), [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
@@ -244,7 +265,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
                       subtitle={`zone ${column.zone} · ${column.col}${column.row ? ` · ${column.row}` : ''}${column.mirrored ? ' · mirrored' : ''}`}/>
             {!folded && <>
                 <CardTabs value={shown} onChange={setTab} tabs={TABS.map(([value, label]) => ({
-                    value, label, disabled: (value === 'key' && !keySites) || (value === 'row' && !isZoneRow)}))}/>
+                    value, label, disabled: ((value === 'key' || value === 'nets') && !keySites) || (value === 'row' && !isZoneRow)}))}/>
                 <div className="body">
                     {shown === 'key' && keySites && <>
                         <About>This key only{column.mirrored ? ', on both halves' : ''}. Empty boxes show what it gets from its column and zone.</About>
@@ -324,6 +345,23 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
                             {field('Distance', 'mirror.distance', rawOf(zoneSites.mirrorDistance), '0', reason(zoneSites.mirrorDistance),
                                 () => commitDraft('mirror.distance', zoneSites.mirrorDistance, 'the mirror distance'), 'mm',
                                 'between the axis key and its mirror image; negative brings the halves together')}
+                        </>}
+                    </>}
+                    {shown === 'nets' && keySites && <>
+                        <About>Its own nets beat its column's and its row's; empty boxes show what it gets.</About>
+                        {(['row_net', 'column_net'] as Net[]).map(net =>
+                            field(net, `key.${net}`, rawOf(keySites[net]), nets?.[net] ?? '', reason(keySites[net]), () => commitKey(net),
+                                <Swatch $color={NET_COLORS[net]} title={`the colour of the keys of its board on its ${net}`}/>))}
+                        {clashes.length > 0 && nets && (
+                            <Status>Also at {nets.row_net} / {nets.column_net}: {clashes.join(', ')} (red). KicadGen stops on two keys at one row_net and column_net.</Status>
+                        )}
+                        <Section>Column {column.col}, all its keys</Section>
+                        {field('column_net', 'column_net', rawOf(columnNet), column.col, reason(columnNet),
+                            () => commitDraft('column_net', columnNet, 'the column_net'))}
+                        {isZoneRow && <>
+                            <Section>Row {column.row}, all of zone {column.zone}</Section>
+                            {field('row_net', 'row_net', rawOf(rowNet), column.row ?? '', reason(rowNet),
+                                () => commitDraft('row_net', rowNet, 'the row_net'))}
                         </>}
                     </>}
                     {note && <Status>{note}</Status>}

@@ -1,5 +1,5 @@
 // Keys and columns in the layout editor
-import {assert, config, freshApp, keyCenters, near, openLayout, parsed} from '../app.mjs';
+import {assert, config, freshApp, keyCenters, near, openLayout, parsed, pickExample, reachableTitled} from '../app.mjs';
 import {wait} from '../cdp.mjs';
 
 const stagger = async (page, col) => (await parsed(page)).points.zones.matrix.columns[col].key?.stagger;
@@ -33,6 +33,52 @@ const sameAreas = (now, before, when) => now.forEach(([top, height], i) => {
     near(top, before[i][0], 0.5, `${when}: the top of ${AREAS[i]}`);
     near(height, before[i][1], 0.5, `${when}: the height of ${AREAS[i]}`);
 });
+
+// a box of the panel, by its label (the first one, or the index-th of those with that label)
+const box = (name, index = 0) => `[...document.querySelectorAll('label.field')].filter(l => l.querySelector('.label')?.textContent === '${name}')[${index}]?.querySelector('input')`;
+
+// Each pcb's keys where KicadGen wires them into its matrix: the points its footprints are on (ergogen's pcbPoints, the
+// mirrored ones for a mirrored pcb), each at its row_net / column_net, else at its row's / column's name. Like KicadGen,
+// fails on a (row, column) that two keys share.
+const matrix = async page => {
+    const pcbs = await page.ev(`(async () => {
+        const c = jsyaml.load(${config});
+        const r = await window.ergogen.process({points: c.points, units: c.units, variables: c.variables, outlines: c.outlines, pcbs: c.pcbs},
+            true, () => {}, {tolerant: true, skip: ['cases']});
+        return Object.fromEntries(Object.entries(r.canonical.pcbs).map(([name, pcb]) => {
+            const half = Object.fromEntries(Object.entries(r.points).filter(([key]) => key.startsWith('mirror_') === !!pcb.mirror));
+            return [name, Object.fromEntries(Object.entries(window.ergogen.pcbPoints(half, r.pcbs[name]))
+                .map(([key, p]) => [key, (p.meta.row_net ?? p.meta.row_name) + ' / ' + (p.meta.column_net ?? p.meta.column_name)]))];
+        }));
+    })()`);
+    for (const [pcb, keys] of Object.entries(pcbs)) {
+        const at = {};
+        for (const [key, place] of Object.entries(keys)) {
+            assert(!at[place], `on ${pcb}, ${key} and ${at[place]} are both at ${place}`);
+            at[place] = key;
+        }
+    }
+    return pcbs;
+};
+
+// RowStaggerSplit in the layout editor
+const rowStagger = async (page, url) => {
+    await freshApp(page, url);
+    await pickExample(page, 'RowStaggerSplit');
+    await page.until(`[...document.querySelectorAll('svg title')].some(t => t.textContent === 'right_c7_num')`, 60, "RowStaggerSplit's keys");
+};
+
+// the keys the Nets tab lights, each as <name>:<row_net, column_net or both>, sorted; and what they should be
+const netMarks = `[...document.querySelectorAll('svg rect')].flatMap(r => ['row_net', 'column_net', 'both']
+    .filter(c => r.classList.contains(c)).map(c => r.querySelector('title').textContent + ':' + c)).sort().join(' ')`;
+const marked = groups => Object.entries(groups).flatMap(([mark, keys]) => keys.map(k => `${k}:${mark}`)).sort().join(' ');
+
+// types into a box of the panel, over what it has, and presses Enter
+const enter = async (page, name, text, index = 0) => {
+    await page.ev(`${box(name, index)}.select()`);
+    await page.type(text);
+    await page.key('Enter', 'Enter', 13);
+};
 
 export const tests = [
     {
@@ -344,6 +390,102 @@ export const tests = [
             const link = `document.querySelector('a[title="Download ErgoCai_raw.yaml"]')`;
             assert(await page.ev(`(async () => (await (await fetch(${link}.href)).text()) === ${config})()`),
                 'ErgoCai_raw.yaml in Config & points should be the config in the editor');
+        },
+    },
+    {
+        name: "layout: a key's column_net is changed on the Nets tab where the key writes it, or added to its {…}, and no two keys share a (row, column)",
+        async run(page, {url}) {
+            await rowStagger(page, url);
+            const before = await page.ev(config);
+            // the 6, wired into the free spot mods / c5, goes to the free mods / c3 (the Space row's key of c3 is skipped)
+            await page.click(await reachableTitled(page, 'left_c6_num'));
+            await page.press('Nets');
+            await page.until(`${box('row_net')}?.value === 'mods' && ${box('column_net')}.value === 'c5'`, 10, 'its nets in their boxes');
+            await enter(page, 'column_net', 'c3');
+            await page.until(`${config}.includes('num: {row_net: mods, column_net: c3}')`, 30, 'the column_net changed where it is');
+            assert(await page.ev(config) === before.replace('num: {row_net: mods, column_net: c5}', 'num: {row_net: mods, column_net: c3}'),
+                'nothing else in the config should change');
+            // the right half's Space sets no net: its boxes show its row's and column's names; it goes to the free mods / c1
+            await page.click(await reachableTitled(page, 'right_c0_mods'));
+            await page.until(`${box('column_net')}?.value === '' && ${box('column_net')}.placeholder === 'c0' && ${box('row_net')}.placeholder === 'mods'`,
+                10, "Space's nets, its row's and column's names");
+            await enter(page, 'column_net', 'c1');
+            await page.until(`${config}.includes('mods: {width: 2.75kx - 1, shift: [0.875kx, 0], column_net: c1}')`, 30, "Space's column_net, added to its {…}");
+            const {row_stagger_left: left, row_stagger_right: right} = await matrix(page);
+            assert(left.left_c6_num === 'mods / c3' && right.right_c0_mods === 'mods / c1',
+                `KicadGen should get mods / c3 and mods / c1: ${left.left_c6_num}, ${right.right_c0_mods}`);
+        },
+    },
+    {
+        name: "layout: a row's row_net and a column's column_net are written once, at the zone's row and at the column, and no keys move",
+        async run(page, {url}) {
+            await rowStagger(page, url);
+            const centers = names => page.ev(`Object.fromEntries(${JSON.stringify(names)}.map(n => {
+                const r = [...document.querySelectorAll('svg title')].find(t => t.textContent === n).parentElement.getBoundingClientRect();
+                return [n, [r.left + r.width / 2, r.top + r.height / 2]]; }))`);
+            const keys = ['left_c1_mods', 'left_c1_bottom', 'left_c1_home', 'left_c1_top', 'left_c1_num'];
+            const before = await centers(keys);
+            // home is written dotted (home.shift: …): its row_net goes with it, so it stays the third row
+            // the Nets tab's second row_net and column_net are the row's and the column's
+            await page.click(await reachableTitled(page, 'left_c1_home'));
+            await page.press('Nets');
+            await page.until(`${box('row_net', 1)}?.placeholder === 'home'`, 10, "the row's net, its name");
+            await enter(page, 'row_net', 'h', 1);
+            await page.until(`${config}.includes('        home.row_net: h\\n        home.shift: [homeStagger, 0]\\n')`, 30, "home's row_net");
+            // mods is written with nothing under it
+            await page.click(await reachableTitled(page, 'left_c1_mods'));
+            await enter(page, 'row_net', 'm', 1);
+            await page.until(`${config}.includes('        mods:\\n          row_net: m\\n        bottom.shift')`, 30, "mods' row_net");
+            // the right half's column of 7 U J M
+            await page.click(await reachableTitled(page, 'right_c1_home'));
+            await page.until(`${box('column_net', 1)}?.placeholder === 'c1'`, 10, "the column's net, its name");
+            await enter(page, 'column_net', 'c8', 1);
+            await page.until(`${config}.includes('        c1:\\n          key.column_net: c8\\n          rows.mods.skip: true\\n')`, 30, "c1's column_net");
+            await new Promise(r => setTimeout(r, 1500));
+            const after = await centers(keys);
+            assert(keys.every(k => Math.hypot(after[k][0] - before[k][0], after[k][1] - before[k][1]) < 1), 'the keys should stay where they were');
+            const {row_stagger_left: left, row_stagger_right: right} = await matrix(page);
+            // the 6 sets its own row_net, which a row's does not change
+            assert(left.left_c1_home === 'h / c1' && left.left_c4_mods === 'm / c4' && left.left_c6_num === 'mods / c5',
+                `left: ${left.left_c1_home}, ${left.left_c4_mods}, ${left.left_c6_num}`);
+            assert(['num', 'top', 'home', 'bottom'].every(row => right[`right_c1_${row}`] === `${row} / c8`), `right: ${JSON.stringify(right)}`);
+        },
+    },
+    {
+        name: "layout: the Nets tab lights the keys of the picked key's board on its row_net and on its column_net, and in red one on both",
+        async run(page, {url}) {
+            // ErgoCai's first thumb key is on the matrix's col5 (its column_net); the mirrored half is another board
+            await freshApp(page, url);
+            await openLayout(page);
+            await page.click(await reachableTitled(page, 'thumbs_col0_row5'));
+            await page.press('Nets');
+            await page.until(`${netMarks} === ${JSON.stringify(marked({
+                row_net: ['thumbs_col1_row5', 'thumbs_col2_row5', 'thumbs_col3_row5'],
+                column_net: [0, 1, 2, 3, 4].map(i => `matrix_col5_row${i}`)}))}`, 30, "the thumbs' row and the matrix's col5 lit");
+            // in the colours of the swatches after its boxes
+            for (const net of ['row_net', 'column_net']) {
+                const [key, swatch] = await page.ev(`[getComputedStyle(document.querySelector('svg rect.${net}')).stroke,
+                    getComputedStyle(${box(net)}.closest('label.field').querySelector('.unit > span')).borderTopColor]`);
+                assert(key === swatch, `the keys on its ${net} should be drawn in its swatch's colour: ${key}, ${swatch}`);
+            }
+
+            // RowStaggerSplit's halves are two boards with the same rows and columns: the right half's Win, at mods / c5
+            // like the 6, is not lit
+            await pickExample(page, 'RowStaggerSplit');
+            await page.until(`[...document.querySelectorAll('svg title')].some(t => t.textContent === 'right_c7_num')`, 60, "RowStaggerSplit's keys");
+            await page.click(await reachableTitled(page, 'left_c6_num'));
+            await page.press('Nets');
+            const mods = ['left_c0_mods', 'left_c1_mods', 'left_c2_mods', 'left_c4_mods'];
+            const column = col => ['num', 'top', 'home', 'bottom'].map(row => `left_${col}_${row}`);
+            await page.until(`${netMarks} === ${JSON.stringify(marked({row_net: mods, column_net: column('c5')}))}`, 60, "the left half's mods and c5 lit");
+            // at mods / c4 is the Space: red, and named
+            await enter(page, 'column_net', 'c4');
+            await page.until(`${netMarks} === ${JSON.stringify(marked({row_net: mods.slice(0, 3), column_net: column('c4'), both: ['left_c4_mods']}))}`,
+                30, 'the Space red, the rest of c4 lit');
+            const said = await page.ev(`[...document.querySelectorAll('div')].find(d => d.textContent.startsWith('Also at mods / c4'))?.textContent ?? ''`);
+            assert(said.includes('left_c4_mods'), `the panel should name the Space: "${said}"`);
+            await enter(page, 'column_net', 'c5');
+            await page.until(`${netMarks} === ${JSON.stringify(marked({row_net: mods, column_net: column('c5')}))}`, 30, 'no key red back at c5');
         },
     },
 ];

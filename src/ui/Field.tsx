@@ -26,7 +26,7 @@ const Row = styled.label`
   }
 `;
 
-type FieldProps = { label: string, unit?: string, title?: string, children: ReactNode };
+type FieldProps = { label: string, unit?: ReactNode, title?: string, children: ReactNode };
 
 export const Field = ({label, unit, title, children}: FieldProps): JSX.Element => (
     <Row className="field" title={title}>

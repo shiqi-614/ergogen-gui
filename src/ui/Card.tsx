@@ -111,7 +111,7 @@ const TabList = styled(RadixTabs.List)`
 
 const Tab = styled(RadixTabs.Trigger)`
   flex: 1;
-  padding: 0.3rem 0;
+  padding: 0.3rem 0.25rem;
   border: none;
   border-radius: ${radius.card};
   background: transparent;

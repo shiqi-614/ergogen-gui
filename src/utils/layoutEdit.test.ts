@@ -1,6 +1,6 @@
 import {expect, it} from "vitest";
 import yaml from "js-yaml";
-import {fieldOf, locateField, addMirror, addZone, deleteMirror, deleteZone, deleteUnit, unitEntries, unitMentions, addAssemblyPart, assemblyLines, deletePcb, entryLines, pcbReferences, findKeySite, splitShift, deleteColumn, deleteRow, insertEntry, keyMentions, nextName, addOutline, caseLines, caseReferences, deleteCase, insertIntoStack, removeFromStack, mirrorCaseLines, stacksWith, addPcbOutline, appendEntry, appendListItem, appendOutline, applyEdits, deleteEntry, deleteListItem, deleteOutline, deleteOutlinePart, findAnchorShift, findChildShift, findChildValue, findItemSites, findPartSites, findShift, findSite, findValue, findWhereList, findLineValue, findListValues, formatLength, insertPolygonPoint, moveListItem, nudge, outlineReferences, parseLength, partLines, pcbOutlines, plateLines, removePolygonPoint, EditSite} from "./layoutEdit";
+import {fieldOf, locateField, addMirror, addZone, deleteMirror, deleteZone, deleteUnit, unitEntries, unitMentions, addAssemblyPart, assemblyLines, deletePcb, entryLines, pcbReferences, findKeySite, findRowSite, splitShift, deleteColumn, deleteRow, insertEntry, keyMentions, nextName, addOutline, caseLines, caseReferences, deleteCase, insertIntoStack, removeFromStack, mirrorCaseLines, stacksWith, addPcbOutline, appendEntry, appendListItem, appendOutline, applyEdits, deleteEntry, deleteListItem, deleteOutline, deleteOutlinePart, findAnchorShift, findChildShift, findChildValue, findItemSites, findPartSites, findShift, findSite, findValue, findWhereList, findLineValue, findListValues, formatLength, insertPolygonPoint, moveListItem, nudge, outlineReferences, parseLength, partLines, pcbOutlines, plateLines, removePolygonPoint, EditSite} from "./layoutEdit";
 
 const config = `points:
   zones:
@@ -655,6 +655,53 @@ it("finds and adds a key's own settings, however its rows are written", () => {
         'z', 'c', 'r', 'shift') as EditSite;
     expect(splitShift(shift.raw)).toEqual(['0', '-0.2kx']);
     expect(findKeySite('points:\n  zones:\n    z:\n      columns:\n        c:\n', 'z', 'c', 'r', 'skip')).toMatchObject({start: expect.any(Number)});
+});
+
+const NETS = `points:
+  zones:
+    left:
+      columns:
+        c0:
+          rows:
+            top: {width: 1.5kx - 1, shift: [0.25kx, 0]}
+            home: { width: 2 }
+            num:  # the number row
+        c3:
+          key.column_net: P5
+          rows.mods.skip: true
+        c6:
+          rows:
+            num: {row_net: mods, column_net: c5}
+      rows:
+        mods:
+        bottom.shift: [1, 0]
+        home.shift: [2, 0]
+        num:
+`;
+
+it('writes the nets of a key, a column and a row where they are written, a line on its own row', () => {
+    const edit = (site: EditSite | string, value: string) => {
+        if (typeof site === 'string') throw new Error(site);
+        return applyEdits(NETS, [{site, value}]);
+    };
+    const key = (col: string, row: string, net: 'row_net' | 'column_net') => findKeySite(NETS, 'left', col, row, net);
+    // in the key's own map on one line, changed in place or added to it
+    expect((key('c6', 'num', 'column_net') as EditSite).raw).toBe('c5');
+    expect(edit(key('c6', 'num', 'column_net'), 'c3')).toBe(NETS.replace('column_net: c5}', 'column_net: c3}'));
+    expect(edit(key('c0', 'top', 'column_net'), 'c6')).toContain('top: {width: 1.5kx - 1, shift: [0.25kx, 0], column_net: c6}\n');
+    expect(edit(key('c0', 'home', 'row_net'), 'r')).toContain('home: { width: 2, row_net: r }\n');
+    // under a row with nothing set yet, its comment staying
+    expect(edit(key('c0', 'num', 'row_net'), 'r')).toContain('            num:  # the number row\n              row_net: r\n');
+    // a column's, in front of what it sets
+    expect((findSite(NETS, 'left', 'c3', 'column_net') as EditSite).raw).toBe('P5');
+    expect(edit(findSite(NETS, 'left', 'c6', 'column_net'), 'c6')).toContain('        c6:\n          key.column_net: c6\n          rows:\n');
+    // a zone's row: under its empty line, or with its dotted lines, so that the rows keep their order
+    const mods = yaml.load(edit(findRowSite(NETS, 'left', 'mods', 'row_net'), 'm')) as any;
+    expect(mods.points.zones.left.rows.mods).toEqual({row_net: 'm'});
+    const home = edit(findRowSite(NETS, 'left', 'home', 'row_net'), 'h');
+    expect(home).toContain('        bottom.shift: [1, 0]\n        home.row_net: h\n        home.shift: [2, 0]\n');
+    expect((findRowSite(home, 'left', 'home', 'row_net') as EditSite).raw).toBe('h');
+    expect(findRowSite(NETS, 'right', 'home', 'row_net')).toMatch(/not a plain map/);
 });
 
 const BOARDS = `pcbs:

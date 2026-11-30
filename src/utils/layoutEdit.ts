@@ -4,6 +4,8 @@ import {Alias, Node, Pair, Scalar, YAMLMap, YAMLSeq} from "yaml/types";
 // Column attributes the layout editor can change
 export type Attr = 'stagger' | 'spread' | 'splay';
 export const ATTRS: Attr[] = ['stagger', 'spread', 'splay'];
+// The matrix nets KicadGen wires a key's switch and diode to (the key's row's and column's names when not set)
+export type Net = 'row_net' | 'column_net';
 
 // Where a column attribute lives in the config text. Writing a value replaces
 // text[start, end) with render(value); everything else in the text stays as typed.
@@ -36,10 +38,18 @@ const replaceScalar = (text: string, node: unknown): EditSite | string => {
     return {start: range.start, end: range.end, raw: text.slice(range.start, range.end), render: v => v};
 };
 
-// a new "line: value" in front of the first entry of a block map, at its indentation
-const insertInto = (text: string, map: YAMLMap, line: string): EditSite | string => {
-    const first = map.items[0] as Pair | undefined;
-    const start = first?.key instanceof Scalar ? first.key.range?.[0] : undefined;
+// a new "line: value" in front of an entry of a block map (its first one), at its indentation; in a flow map, after
+// its last entry ({a: 1} gets {a: 1, line: value})
+const insertInto = (text: string, map: YAMLMap, line: string, before = map.items[0] as Pair | undefined): EditSite | string => {
+    if (map.type === 'FLOW_MAP') {
+        const range = map.cstNode?.valueRange;
+        if (!range) return 'its map is not written out';
+        let at = range.end - 1;
+        while (/\s/.test(text[at - 1])) at--;
+        const after = text[at - 1];
+        return {start: at, end: at, render: v => `${after === '{' ? '' : after === ',' ? ' ' : ', '}${line}: ${v}`};
+    }
+    const start = before?.key instanceof Scalar ? before.key.range?.[0] : undefined;
     if (start === undefined) return 'its map is empty';
     const indent = ' '.repeat(columnOf(text, start));
     return {start, end: start, render: v => `${line}: ${v}\n${indent}`};
@@ -48,7 +58,7 @@ const insertInto = (text: string, map: YAMLMap, line: string): EditSite | string
 // Finds points.zones.<zone>.columns.<col>.key.<attr> in the config text, written either
 // nested (key: {stagger: 1}) or dotted (key.stagger: 1). If the column doesn't set it,
 // the site inserts it. Returns a reason when the config is shaped in a way this can't edit.
-export const findSite = (text: string, zone: string, col: string, attr: Attr): EditSite | string => {
+export const findSite = (text: string, zone: string, col: string, attr: Attr | Net): EditSite | string => {
     const doc = parseDocument(text, {keepCstNodes: true});
     if (doc.errors.length) return 'the config has YAML errors';
     const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
@@ -78,35 +88,25 @@ export const findSite = (text: string, zone: string, col: string, attr: Attr): E
 };
 
 // What one key sets for itself
-export type KeyAttr = 'width' | 'height' | 'rotate' | 'shift' | 'skip';
+export type KeyAttr = 'width' | 'height' | 'rotate' | 'shift' | 'skip' | Net;
 
-// Finds what key <zone>_<col>_<row> sets for itself: points.zones.<zone>.columns.<col>.rows.<row>.<attr>, in
-// any of the ways it can be written (rows: {row1: {width: 2}}, rows.row1: {width: 2}, rows.row1.width: 2,
-// rows: {row1.width: 2}). If the key doesn't set it, the site adds it next to what the key does set, else as
-// rows.<row>.<attr> in the column. A shift's site is its whole [x, y] list.
-export const findKeySite = (text: string, zone: string, col: string, row: string, attr: KeyAttr): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
-    const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
-    if (!isBlockMap(columns)) return `points.zones.${zone}.columns is not a plain map`;
-    const colPair = findPair(columns, col);
-    if (!colPair) return `column ${col} is not written out in the config`;
-    const line = `rows.${row}.${attr}`;
-    if (colPair.value === null) {
-        const keyStart = (colPair.key as Scalar).range?.[0] ?? 0;
-        const at = endOfLine(text, keyStart);
-        const indent = ' '.repeat(columnOf(text, keyStart) + 2);
-        return {start: at, end: at, render: v => `\n${indent}${line}: ${v}`};
-    }
-    const colMap = colPair.value;
-    if (!isBlockMap(colMap)) return `column ${col} is not a plain map`;
-    const rowsPair = findPair(colMap, 'rows');
+// "<row>:" with nothing after it but maybe a comment
+const isEmpty = (node: unknown) =>
+    node === null || (node instanceof Scalar && node.value === null && node.range?.[0] === node.range?.[1]);
+
+// What a column's or a zone's map (owner) sets for its row <row>, in any of the ways it can be written (rows: {row1:
+// {width: 2}}, rows: {row1: {…}} on one line, rows.row1: {width: 2}, rows.row1.width: 2, rows: {row1.width: 2}).
+// A missing one is added to the row's own map, under its empty "row1:", or in front of its first dotted line, never
+// at the top of the rows map: ergogen puts a dotted line into what came before it and lets a map that comes after
+// replace it, and a zone's rows go in the order they first appear. A shift's site is its whole [x, y] list.
+const rowSite = (text: string, owner: YAMLMap, row: string, attr: KeyAttr, of: string): EditSite | string => {
+    const rowsPair = findPair(owner, 'rows');
     const rowsMap = isBlockMap(rowsPair?.value) ? rowsPair!.value as YAMLMap : undefined;
-    if (rowsPair && rowsPair.value !== null && !rowsMap) return `the rows of column ${col} are not a plain map`;
-    // the maps this key's settings can be in, and the prefix they have there
-    const own = [findPair(colMap, `rows.${row}`)?.value, rowsMap && findPair(rowsMap, row)?.value]
-        .filter((m): m is YAMLMap => isBlockMap(m));
-    const places: [YAMLMap, string][] = [[colMap, `rows.${row}.`], ...own.map(m => [m, ''] as [YAMLMap, string])];
+    if (rowsPair && rowsPair.value !== null && !rowsMap) return `the rows of ${of} are not a plain map`;
+    const rowPair = rowsMap && findPair(rowsMap, row);
+    // the maps this row's settings can be in, and the prefix they have there
+    const own = [findPair(owner, `rows.${row}`)?.value, rowPair?.value].filter((m): m is YAMLMap => m instanceof YAMLMap);
+    const places: [YAMLMap, string][] = [[owner, `rows.${row}.`], ...own.map(m => [m, ''] as [YAMLMap, string])];
     if (rowsMap) places.push([rowsMap, `${row}.`]);
     for (const [map, prefix] of places) {
         const pair = findPair(map, prefix + attr);
@@ -117,8 +117,44 @@ export const findKeySite = (text: string, zone: string, col: string, row: string
         return {start: range.start, end: range.end, raw: text.slice(range.start, range.end), render: v => v};
     }
     if (own.length) return insertInto(text, own[0], attr);
-    if (rowsMap) return insertInto(text, rowsMap, `${row}.${attr}`);
-    return insertInto(text, colMap, line);
+    if (rowPair) {
+        if (!isEmpty(rowPair.value)) return `row ${row} of ${of} is not a plain map`;
+        const keyStart = (rowPair.key as Scalar).range?.[0] ?? 0;
+        const at = endOfLine(text, keyStart);
+        const indent = ' '.repeat(columnOf(text, keyStart) + 2);
+        return {start: at, end: at, render: v => `\n${indent}${attr}: ${v}`};
+    }
+    if (rowsMap) return insertInto(text, rowsMap, `${row}.${attr}`,
+        (rowsMap.items as Pair[]).find(p => p.key instanceof Scalar && String(p.key.value).startsWith(`${row}.`)));
+    return insertInto(text, owner, `rows.${row}.${attr}`);
+};
+
+// Finds what key <zone>_<col>_<row> sets for itself: points.zones.<zone>.columns.<col>.rows.<row>.<attr>. If the
+// key doesn't set it, the site adds it next to what the key does set, else in its column (rowSite).
+export const findKeySite = (text: string, zone: string, col: string, row: string, attr: KeyAttr): EditSite | string => {
+    const doc = parseDocument(text, {keepCstNodes: true});
+    if (doc.errors.length) return 'the config has YAML errors';
+    const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
+    if (!isBlockMap(columns)) return `points.zones.${zone}.columns is not a plain map`;
+    const colPair = findPair(columns, col);
+    if (!colPair) return `column ${col} is not written out in the config`;
+    if (colPair.value === null) {
+        const keyStart = (colPair.key as Scalar).range?.[0] ?? 0;
+        const at = endOfLine(text, keyStart);
+        const indent = ' '.repeat(columnOf(text, keyStart) + 2);
+        return {start: at, end: at, render: v => `\n${indent}rows.${row}.${attr}: ${v}`};
+    }
+    if (!isBlockMap(colPair.value)) return `column ${col} is not a plain map`;
+    return rowSite(text, colPair.value, row, attr, `column ${col}`);
+};
+
+// Finds what zone <zone> sets for its row <row>, for every key in it: points.zones.<zone>.rows.<row>.<attr> (rowSite)
+export const findRowSite = (text: string, zone: string, row: string, attr: KeyAttr): EditSite | string => {
+    const doc = parseDocument(text, {keepCstNodes: true});
+    if (doc.errors.length) return 'the config has YAML errors';
+    const zoneMap = doc.getIn(['points', 'zones', zone], true);
+    if (!isBlockMap(zoneMap)) return `zone ${zone} is not a plain map`;
+    return rowSite(text, zoneMap, row, attr, `zone ${zone}`);
 };
 
 // The two values of a shift written [x, y]

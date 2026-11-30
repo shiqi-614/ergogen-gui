@@ -17,11 +17,21 @@ export const Canvas = styled.svg`
   touch-action: none;
 `;
 
+// the Nets tab's colours for the keys on the picked key's row net, on its column net, and on both (netMarks)
+export const NET_COLORS = {row_net: '#4dabf7', column_net: '#da77f2', both: '#ff6d6d'};
+
 export const Key = styled.rect<{ selected: boolean }>`
   fill: ${p => p.selected ? 'rgba(40, 167, 69, 0.35)' : 'rgba(255, 255, 255, 0.04)'};
   stroke: ${p => p.selected ? '#28a745' : '#bdbdbd'};
   stroke-width: 0.4;
   cursor: grab;
+
+  &.row_net, &.column_net, &.both {
+    fill-opacity: 0.35;
+  }
+  &.row_net { fill: ${NET_COLORS.row_net}; stroke: ${NET_COLORS.row_net}; }
+  &.column_net { fill: ${NET_COLORS.column_net}; stroke: ${NET_COLORS.column_net}; }
+  &.both { fill: ${NET_COLORS.both}; stroke: ${NET_COLORS.both}; }
 
   &:hover {
     stroke: #ffffff;

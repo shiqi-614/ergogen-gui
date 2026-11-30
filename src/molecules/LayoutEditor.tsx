@@ -7,7 +7,7 @@ import {
 import {OutlineHandle, Polygon, keyHull, nearMisses, outlineHandles} from "../utils/outlineGeometry";
 import {
     Column, Frame, Point, Points, Side, Site, Transform, Units, Vec, View,
-    columnFrame, columnOrder, computePoints, evaluator, fitView, place, radians, rotate, rowOrder, sameColumn,
+    columnFrame, columnOrder, computePoints, evaluator, fitView, netMarks, place, radians, rotate, rowOrder, sameColumn,
     sideOf, signOf,
 } from "./layout/geometry";
 import {
@@ -472,12 +472,17 @@ const LayoutEditor = (): JSX.Element | null => {
 
     const commit = (text: string) => configContext.setConfigInput(text);
 
-    // what the panel's tab edits: the picked key (on both halves), its row, its zone, or its column
+    // what the panel's tab edits: the picked key (on both halves, its own settings or its nets), its row, its zone, or
+    // its column
     const lit = (p: Point) => !!selected && p.meta.zone.name === selected.zone && (
-        panelTab === 'key' ? p.meta.col.name === selected.col && p.meta.row === selected.row
+        panelTab === 'key' || panelTab === 'nets' ? p.meta.col.name === selected.col && p.meta.row === selected.row
             : panelTab === 'row' ? p.meta.row === selected.row
                 : panelTab === 'zone' ? true
                     : p.meta.col.name === selected.col);
+    // the picked key, on the half it was picked on, and on the Nets tab the keys on its row net, its column net or both
+    const picked = selected && Object.entries(points ?? {}).find(([, p]) => sameColumn(p, selected) && p.meta.row === selected.row
+        && !!p.meta.mirrored === !!selected.mirrored);
+    const marks = panelTab === 'nets' && points && picked ? netMarks(points, picked[0], configContext.results) : {};
 
     // the rotate handle sits above each side's column, on the line from its pivot
     const handles = selected && columnInfo && !transform
@@ -524,6 +529,7 @@ const LayoutEditor = (): JSX.Element | null => {
                                     height={p.meta.height - 1}
                                     rx={1}
                                     selected={lit(p)}
+                                    className={marks[name]}
                                     onPointerDown={e => startKeyDrag(e, p)}
                                 >
                                     <title>{name}</title>
@@ -635,8 +641,8 @@ const LayoutEditor = (): JSX.Element | null => {
                     onSelect={setSelected}
                     onTab={setPanelTab}
                     boardKeys={Object.entries(points ?? {}).filter(([, p]) => !p.meta.mirrored).map(([name, p]) => ({zone: p.meta.zone.name, name}))}
-                    keyMeta={Object.values(points ?? {}).find(p => sameColumn(p, selected) && p.meta.row === selected.row
-                        && !!p.meta.mirrored === !!selected.mirrored)?.meta}
+                    keyMeta={picked?.[1].meta}
+                    clashes={Object.keys(marks).filter(name => marks[name] === 'both')}
                 />
                 </ErrorBoundary>
             )}
