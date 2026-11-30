@@ -8,6 +8,7 @@ type Props = {
     disabled?: boolean,
     title?: string,
     className?: string,
+    'aria-pressed'?: boolean,
 };
 
 const Button = styled.button`

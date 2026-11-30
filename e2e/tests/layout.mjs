@@ -1,5 +1,5 @@
 // Keys and columns in the layout editor
-import {assert, freshApp, keyCenters, near, openLayout, parsed} from '../app.mjs';
+import {assert, config, freshApp, keyCenters, near, openLayout, parsed} from '../app.mjs';
 import {wait} from '../cdp.mjs';
 
 const stagger = async (page, col) => (await parsed(page)).points.zones.matrix.columns[col].key?.stagger;
@@ -12,6 +12,27 @@ const zoomIn = page => page.ev(`(() => { const s = ${layoutSvg}; const r = s.get
 // the largest distance any key moved between two snapshots
 const furthest = (a, b, keys = Object.keys(b)) =>
     Math.max(...keys.filter(k => a[k] && b[k]).map(k => Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1])));
+
+// the config editor's pane, left of the strip after it, and the pin on Generate's right ("Pin the config editor…",
+// once pressed "Unpin the config editor…")
+const editorPane = `document.querySelector('.gutter-horizontal').previousElementSibling`;
+const pin = `${editorPane}.querySelector('button[aria-pressed][title*="in the config editor"]')`;
+
+// where the header and what the three panes show (the editor or its strip, the preview, the project list) start, and
+// how tall they are: showing, hiding or pinning the editor changes neither
+const AREAS = ['the header', "the editor's pane", 'the preview', 'the project list'];
+const areas = `(() => {
+    const split = document.querySelector('.gutter-horizontal').parentElement;
+    const [editor, , rest] = split.children;
+    const [preview, , project] = rest.firstElementChild.children;
+    const shown = [...editor.children].find(c => c.getClientRects().length);
+    return [split.parentElement.previousElementSibling, shown, preview.firstElementChild, project.firstElementChild]
+        .map(e => { const r = e.getBoundingClientRect(); return [r.top, r.height]; });
+})()`;
+const sameAreas = (now, before, when) => now.forEach(([top, height], i) => {
+    near(top, before[i][0], 0.5, `${when}: the top of ${AREAS[i]}`);
+    near(height, before[i][1], 0.5, `${when}: the height of ${AREAS[i]}`);
+});
 
 export const tests = [
     {
@@ -273,6 +294,56 @@ export const tests = [
             assert(await page.ev(shown), 'the editor should stay while the pointer is on the strip after it');
             await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: gutter[0] + 200, y: gutter[1]});
             await page.until(`!(${shown}) && Math.abs(${width} - ${hidden}) < 5`, 10, 'the editor hidden again, the layout back at its width');
+        },
+    },
+    {
+        name: 'layout: the pinned config editor stays when the pointer leaves it, and hides again once unpinned',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            const shown = `!!document.querySelector('.monaco-editor')?.offsetParent`;
+            const hidden = await page.ev(areas);
+            await page.ev(`document.querySelector('button[title="Show the config editor"]').click()`);
+            await page.until(shown, 10, 'the editor shown');
+            sameAreas(await page.ev(areas), hidden, 'the editor shown');
+            assert(await page.ev(`${pin}?.getAttribute('aria-pressed') === 'false'`), 'the editor should have a pin, up');
+            assert(await page.ev(`(() => { const p = ${pin}.getBoundingClientRect(), g = ${pin}.previousElementSibling;
+                const r = g?.getBoundingClientRect();
+                return g?.textContent === 'Generate' && p.top === r.top && p.height === r.height && p.left > r.right; })()`),
+                "the pin should be where the download button was: on Generate's right, as tall as it");
+            await page.click(await page.center(pin, 'the pin'));
+            assert(await page.ev(`${pin}.getAttribute('aria-pressed') === 'true'`), 'the pin should be down once pressed');
+            assert(await page.ev(`getComputedStyle(${pin}).backgroundColor`) === 'rgb(255, 159, 28)', 'the pin, down, should be in the accent colour');
+            // pinned: the pointer off the editor, over the strip after it and on to the layout, leaves it shown
+            const gutter = await page.center(`document.querySelector('.gutter-horizontal')`, 'the strip after the editor');
+            await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: gutter[0], y: gutter[1]});
+            await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: gutter[0] + 200, y: gutter[1]});
+            await wait(1000);
+            assert(await page.ev(shown), 'the pinned editor should stay once the pointer has left it');
+            sameAreas(await page.ev(areas), hidden, 'the pinned editor, the pointer off it');
+            // unpinned: it stays while the pointer is on it, and hides once the pointer has left it
+            await page.click(await page.center(pin, 'the pin'));
+            assert(await page.ev(`${pin}.getAttribute('aria-pressed') === 'false'`), 'the pin should be up again once pressed again');
+            assert(await page.ev(`getComputedStyle(${pin}).backgroundColor`) !== 'rgb(255, 159, 28)', 'the pin, up, should not be in the accent colour');
+            await wait(600);
+            assert(await page.ev(shown), 'the unpinned editor should stay while the pointer is on it');
+            await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: gutter[0] + 200, y: gutter[1]});
+            await page.until(`!(${shown})`, 10, 'the unpinned editor hidden once the pointer has left it');
+            sameAreas(await page.ev(areas), hidden, 'the editor hidden again');
+        },
+    },
+    {
+        name: 'layout: the config is downloaded from the project list, not from the editor',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            await page.ev(`document.querySelector('button[title="Show the config editor"]').click()`);
+            await page.until(`!!document.querySelector('.monaco-editor')?.offsetParent`, 10, 'the editor shown');
+            assert(!(await page.ev(`!!${editorPane}.querySelector('[title^="Download"]')`)), 'the editor should have no download button');
+            // Config & points (open since openLayout) has the config as typed, downloaded like every other file
+            const link = `document.querySelector('a[title="Download ErgoCai_raw.yaml"]')`;
+            assert(await page.ev(`(async () => (await (await fetch(${link}.href)).text()) === ${config})()`),
+                'ErgoCai_raw.yaml in Config & points should be the config in the editor');
         },
     },
 ];

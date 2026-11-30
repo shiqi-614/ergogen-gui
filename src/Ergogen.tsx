@@ -13,7 +13,7 @@ import {useConfigContext} from "./context/ConfigContext";
 import Button from "./atoms/Button";
 import Loading from "./atoms/Loading";
 import Header from "./atoms/Header";
-import DownloadIcon from "./atoms/DownloadIcon";
+import PinIcon from "./atoms/PinIcon";
 import {ConfigOption, exampleOptions } from "./examples";
 import {colors, radius, shadow} from "./ui/theme";
 import Select, {StylesConfig} from "react-select";
@@ -86,16 +86,13 @@ const IconButton = styled(Button)`
   display: inline-flex;
   align-items: center;
   padding: 0 0.8rem;
-`;
 
-// saves the config as typed in the editor
-const downloadConfig = (fileName: string, content: string) => {
-    const link = document.createElement("a");
-    link.href = window.URL.createObjectURL(new Blob([content], {type: "text/yaml"}));
-    link.download = fileName;
-    link.click();
-    setTimeout(() => window.URL.revokeObjectURL(link.href), 1000);
-};
+  /* a toggle that is on */
+  &[aria-pressed='true'], &[aria-pressed='true']:hover {
+    background-color: ${colors.accent};
+    color: ${colors.accentInk};
+  }
+`;
 
 // the example menu, where the header had the app's name: it reads as that title (its font and size), with a small
 // arrow after it; the list is in the same type, smaller
@@ -228,9 +225,13 @@ const Ergogen = () => {
 
     // the config editor, hidden down to a strip at the left, as the page starts: the preview has the room until ▸
     // Config, or a jump to an error's line, shows it. It hides again once the pointer has left it (and the strip
-    // between it and the preview, which a drag widens it by). The split's sizes it goes back to
+    // between it and the preview, which a drag widens it by), unless it is pinned. The split's sizes it goes back to
     const [editorHidden, setEditorHidden] = useState(true);
     const [openSizes, setOpenSizes] = useState([30, 70]);
+    // the strip's listeners are bound once, with the first render's state, so they cannot see the pin: it overrides
+    // what they set instead
+    const [pinned, setPinned] = useState(false);
+    const hidden = editorHidden && !pinned;
     const hideTimer = useRef<number>();
     const dragging = useRef(false);
     const stay = () => window.clearTimeout(hideTimer.current);
@@ -276,7 +277,7 @@ const Ergogen = () => {
             <StyledSplit
                 direction={"horizontal"}
                 // hidden, the editor's pane shrinks to its minimum: the strip with the button that shows it
-                sizes={editorHidden ? [0, 100] : openSizes}
+                sizes={hidden ? [0, 100] : openSizes}
                 minSize={[FOLDED_WIDTH, 100]}
                 gutterSize={10}
                 snapOffset={0}
@@ -293,9 +294,9 @@ const Ergogen = () => {
                 onDragEnd={(sizes: number[]) => { dragging.current = false; setEditorHidden(false); setOpenSizes(sizes); }}
             >
                 <LeftSplitPane onMouseEnter={stay} onMouseLeave={leave}>
-                    {editorHidden && <ShowButton title="Show the config editor" onClick={() => setEditorHidden(false)}>▸ Config</ShowButton>}
+                    {hidden && <ShowButton title="Show the config editor" onClick={() => setEditorHidden(false)}>▸ Config</ShowButton>}
                     {/* hidden, not unmounted: the editor keeps its undo history */}
-                    <EditorContainer style={editorHidden ? {display: 'none'} : undefined}>
+                    <EditorContainer style={hidden ? {display: 'none'} : undefined}>
                         <ErrorBoundary area="the config editor"><StyledConfigEditor/></ErrorBoundary>
 
                         <GenerateContainer>
@@ -312,13 +313,15 @@ const Ergogen = () => {
                             >
                               {isProcessing ? 'Processing...' : 'Generate'}
                             </GenerateButton>
+                            {/* unpinned, the editor stays until the pointer (on the pin now) leaves it */}
                             <IconButton
                               size={'medium'}
-                              title={'Download the config'}
-                              disabled={!configContext?.configInput}
-                              onClick={() => downloadConfig(`${selectedOptionLabel ?? "config"}_raw.yaml`, configContext?.configInput ?? '')}
+                              aria-pressed={pinned}
+                              title={pinned ? 'Unpin the config editor: it hides again when the pointer leaves it'
+                                  : 'Pin the config editor: it stays shown when the pointer leaves it'}
+                              onClick={() => { setPinned(!pinned); setEditorHidden(false); }}
                             >
-                              <DownloadIcon/>
+                              <PinIcon/>
                             </IconButton>
                         </GenerateContainer>
                         {configContext?.error && (() => {
