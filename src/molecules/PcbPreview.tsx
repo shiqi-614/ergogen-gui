@@ -123,7 +123,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
             <ErrorBoundary area={view === '2d' ? 'the board' : 'the board in 3D'} resetKey={`${view} ${pcb.length}`}>
                 {view === '2d'
                     ? <KicanvasPreview pcb={pcb} name={`${board}_preview.kicad_pcb`} pcbName={board}/>
-                    : <Pcb3dPreview pcb={pcb} fileName={`${board}.glb`} stack={stack} onSave={save} stackCases={stackCases}
+                    : <Pcb3dPreview pcb={pcb} board={board} stack={stack} onSave={save} stackCases={stackCases}
                                     partsTab={assembly && <ErrorBoundary area="the assembly's parts" resetKey={configContext?.configInput}>
                                         <AssemblyParts assembly={assembly} embedded/></ErrorBoundary>}/>}
             </ErrorBoundary>

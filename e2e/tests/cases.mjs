@@ -95,9 +95,10 @@ export const tests = [
             await freshApp(page, url);
             await openPcb(page, 'ergo_cai_right');
             await page.press('3D');
-            await page.until(`!!document.querySelector('canvas') && [...document.querySelectorAll('button')].some(b => b.textContent.includes('.glb'))`, 60, 'the board in 3D');
+            await page.until(drawn, 60, 'the board in 3D');
             await new Promise(r => setTimeout(r, 1500));
             assert(!(await page.ev(`document.body.textContent.includes('Case (')`)), "the board's own 3D view should show no case");
+            assert(!(await page.ev(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('.glb'))`)), 'the 3D view should have no download of its own');
             await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('▸ Assemblies'))?.click()`);
             await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'ergocai_right')?.click()`);
             await page.until(`document.body.textContent.includes('Case (ergocai_right)')`, 120, 'the assembly with its case');

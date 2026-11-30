@@ -386,10 +386,15 @@ export const tests = [
             await page.ev(`document.querySelector('button[title="Show the config editor"]').click()`);
             await page.until(`!!document.querySelector('.monaco-editor')?.offsetParent`, 10, 'the editor shown');
             assert(!(await page.ev(`!!${editorPane}.querySelector('[title^="Download"]')`)), 'the editor should have no download button');
-            // Config & points (open since openLayout) has the config as typed, downloaded like every other file
-            const link = `document.querySelector('a[title="Download ErgoCai_raw.yaml"]')`;
-            assert(await page.ev(`(async () => (await (await fetch(${link}.href)).text()) === ${config})()`),
-                'ErgoCai_raw.yaml in Config & points should be the config in the editor');
+            // Config & points (open since openLayout) has the config as typed, downloaded like every other file: made
+            // when its button is clicked, and caught here instead of saved
+            assert(await page.ev(`new Promise(done => {
+                HTMLAnchorElement.prototype.click = function () {
+                    fetch(this.href).then(r => r.text()).then(text => done(this.download === 'ErgoCai_raw.yaml' && text === ${config}));
+                };
+                setTimeout(() => done(false), 10000);
+                document.querySelector('button[title="Download ErgoCai_raw.yaml"]').click();
+            })`), 'ErgoCai_raw.yaml in Config & points should be the config in the editor');
         },
     },
     {

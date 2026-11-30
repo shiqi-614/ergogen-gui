@@ -2,7 +2,8 @@ import styled, {css} from "styled-components";
 import {Dispatch, SetStateAction} from "react";
 import DownloadIcon from "./DownloadIcon";
 import TrashIcon from "./TrashIcon";
-import {colors} from "../ui";
+import {Button, colors} from "../ui";
+import {saveFile} from "../utils/saveFile";
 
 type Props = {
     fileName: string,
@@ -22,12 +23,18 @@ type Props = {
     // not made yet, or made of an older config: opening it makes it
     state?: 'pending' | 'stale',
     onShowError?: () => void,
+    // a row without content that downloads what this makes (an assembly's .glb), and what its download button says:
+    // what it downloads, or why it cannot yet
+    onDownload?: () => void,
+    downloadTitle?: string,
 };
 
-// a file with a preview shows a hand and lights up under the pointer; the one on show stays marked
+// download, name, whether it is made, delete: every row has the four columns, so that the names and the buttons line
+// up down the list; a file with a preview shows a hand and lights up under the pointer, the one on show stays marked
 const Row = styled.div<{ $previewable: boolean, $active: boolean }>`
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto 1.6rem;
+  column-gap: 0.4rem;
   align-items: center;
   margin-bottom: 0.3em;
   padding: 0.1rem 0.1rem 0.1rem 0.35rem;
@@ -52,7 +59,6 @@ const FileName = styled.div`
 
 // a file with a preview opens it when its name is clicked
 const PreviewLink = styled.button<{ $active: boolean }>`
-    flex-grow: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -71,45 +77,15 @@ const PreviewLink = styled.button<{ $active: boolean }>`
     }
 `;
 
-const DownloadLink = styled.a`
+// the download (green, grey when there is nothing to download) and the delete (outlined in red until pointed at)
+const IconButton = styled(Button)`
     display: inline-flex;
-    flex-shrink: 0;
-    margin-left: 0.5em;
     padding: 0.3rem;
-    border-radius: 0.25rem;
-    background-color: ${colors.go};
-    color: ${colors.strong};
-    transition: background-color .15s ease-in-out;
-
-    &:hover {
-      background-color: ${colors.goHover};
-    }
-`;
-
-// next to the download button: grey until pointed at
-const DeleteButton = styled.button`
-    display: inline-flex;
-    flex-shrink: 0;
-    margin-left: 0.35em;
-    padding: 0.3rem;
-    border: none;
-    border-radius: 0.25rem;
-    background-color: ${colors.button};
-    color: ${colors.text};
-    font: inherit;
-    cursor: pointer;
-    transition: background-color .15s ease-in-out;
-
-    &:hover {
-      background-color: ${colors.danger};
-      color: ${colors.strong};
-    }
+    font-size: inherit;
 `;
 
 // a case or an assembly the preview has not made (again) yet
 const Later = styled.span`
-    flex-shrink: 0;
-    margin-left: 0.4em;
     color: ${colors.muted};
     font-size: 0.8rem;
     cursor: help;
@@ -117,7 +93,6 @@ const Later = styled.span`
 
 // a row of something ergogen could not make: its name in red, the reason under the pointer
 const Failed = styled.div`
-    flex-grow: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -126,10 +101,19 @@ const Failed = styled.div`
     cursor: help;
 `;
 
-const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, onShowError, state}: Props): JSX.Element => {
+const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, onShowError, state,
+                         onDownload, downloadTitle}: Props): JSX.Element => {
     const fullName = label || `${fileName}.${extension}`;
+    const download = content ? () => saveFile(fullName, content) : onDownload;
     return (
         <Row $previewable={!!preview} $active={active}>
+            <IconButton $variant="go" disabled={!download} onClick={download}
+                        title={download ? downloadTitle ?? `Download ${fullName}`
+                            : error ? `${fullName} could not be made: there is nothing to download`
+                            : state === 'pending' ? `${fullName} is not made yet: open it to make it`
+                            : downloadTitle ?? 'Nothing to download'}>
+                <DownloadIcon/>
+            </IconButton>
             {error ? (
                 <Failed title={`${error}\n(click to show it in the config)`} data-failed={fileName} onClick={onShowError}>⚠ {fullName}: could not be made</Failed>
             ) : preview ? (
@@ -147,22 +131,13 @@ const DownloadRow = ({fileName, extension, content, preview, label, active = fal
             ) : (
                 <FileName>{fullName}</FileName>
             )}
-            {state && <Later title={state === 'pending' ? 'not made yet: open it to make it' : 'made before the last change: open it to make it again'}>
-                {state === 'pending' ? 'not made yet' : '↻'}</Later>}
-            {content && (
-                <DownloadLink target={"_blank"}
-                   rel={"noreferrer"}
-                   title={`Download ${fullName}`}
-                   download={fullName}
-                   href={window.URL.createObjectURL(new Blob([content], {type: "octet/stream"}))}>
-                    <DownloadIcon/>
-                </DownloadLink>
-            )}
-            {onDelete && (
-                <DeleteButton title={`Delete ${label || fileName}`} onClick={onDelete}>
+            {state ? <Later title={state === 'pending' ? 'not made yet: open it to make it' : 'made before the last change: open it to make it again'}>
+                {state === 'pending' ? 'not made yet' : '↻'}</Later> : <span/>}
+            {onDelete ? (
+                <IconButton $variant="danger" title={`Delete ${label || fileName}`} onClick={onDelete}>
                     <TrashIcon/>
-                </DeleteButton>
-            )}
+                </IconButton>
+            ) : <span/>}
         </Row>
     );
 };

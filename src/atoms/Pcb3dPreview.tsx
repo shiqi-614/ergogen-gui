@@ -12,7 +12,7 @@ import {loadModel, loadSources} from "../utils/pcb3d/models";
 import {modelMatrix} from "../utils/pcb3d/placement";
 import {exportGlb, InstanceNames} from "../utils/pcb3d/exportGlb";
 import {mm, StackEdit} from "../utils/assemblyEdit";
-import DownloadIcon from "./DownloadIcon";
+import {saveFile} from "../utils/saveFile";
 
 // a case part stacked with the board, as config.assemblies says (z: its bottom's height)
 export type StackedPart = { name: string, z: number, height: number, stl: Blob };
@@ -24,8 +24,8 @@ export type Stack = { name: string, pcb: StackedPcb, parts: StackedPart[], model
 
 type Props = {
     pcb: string,
-    // what the 3D model downloads as, e.g. ergo_cai_right.glb
-    fileName: string,
+    // the board's name in the config, e.g. ergo_cai_right
+    board: string,
     // the case parts around the board, if an assembly in the config holds it
     stack?: Stack | null,
     // writes moved parts back into the config
@@ -114,22 +114,6 @@ const Status = styled.div`
     margin: 0.3rem 0 0;
     padding-left: 1.2rem;
     overflow: auto;
-  }
-`;
-
-// like the download buttons in the project list, in the pane's top right corner
-const Download = styled(Button)`
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
-  font-size: 0.85rem;
-
-  &:disabled {
-    background: ${colors.button};
   }
 `;
 
@@ -268,10 +252,31 @@ const listed = (references: string[]) => {
 // at most this many models download and convert at once
 const PARALLEL = 4;
 
+// The assembly on show in 3D, for its row in the project list, which downloads it: save once the board and its models
+// are in, why not until then.
+export type AssemblyGlb = { assembly: string, save?: () => void, why?: string };
+let assemblyGlb: AssemblyGlb | null = null;
+const glbWatchers = new Set<(glb: AssemblyGlb | null) => void>();
+const showGlb = (glb: AssemblyGlb | null) => {
+    assemblyGlb = glb;
+    glbWatchers.forEach(watch => watch(glb));
+};
+export const useAssemblyGlb = (): AssemblyGlb | null => {
+    const [glb, setGlb] = useState(assemblyGlb);
+    useEffect(() => {
+        glbWatchers.add(setGlb);
+        setGlb(assemblyGlb);
+        return () => {
+            glbWatchers.delete(setGlb);
+        };
+    }, []);
+    return glb;
+};
+
 // A board in 3D: its body, holes and pads, and every footprint's 3D models (from the addresses in ErgoCaiLib's
 // 3dmodels/sources.yaml); in an assembly, also its case parts and other parts. Left drag orbits, right drag pans,
 // the wheel zooms.
-const Pcb3dPreview = ({pcb, fileName, stack, onSave, partsTab, stackCases}: Props): JSX.Element => {
+const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props): JSX.Element => {
     const container = useRef<HTMLDivElement>(null);
     const view = useRef<Built | null>(null);
     // case parts switched off, by name; a ref too, for parts that load after a switch
@@ -590,6 +595,22 @@ const Pcb3dPreview = ({pcb, fileName, stack, onSave, partsTab, stackCases}: Prop
 
     const loading = progress.done < progress.total;
 
+    // the board, its models and the case parts shown, each where the view stacks it, as a file for Blender and other 3D
+    // tools: from the assembly's row in the project list
+    useEffect(() => {
+        if (!stack) return;
+        const save = () => {
+            if (!view.current) return;
+            setExporting(true);
+            exportGlb(view.current.root, stack.name)
+                .then(glb => saveFile(`${stack.name}.glb`, glb, 'model/gltf-binary'))
+                .catch((e: unknown) => setError(`Cannot export the 3D model: ${e instanceof Error ? e.message : e}`))
+                .finally(() => setExporting(false));
+        };
+        showGlb({assembly: stack.name, ...(exporting ? {why: 'Exporting…'} : !built || loading ? {why: 'The models are still loading'} : {save})});
+        return () => showGlb(null);
+    }, [stack, built, loading, exporting]);
+
     const checkCollisions = async () => {
         const v = view.current;
         if (!v) return;
@@ -647,26 +668,8 @@ const Pcb3dPreview = ({pcb, fileName, stack, onSave, partsTab, stackCases}: Prop
             made.forEach(m => m.delete());
         }
     };
-    const download = () => {
-        if (!view.current) return;
-        setExporting(true);
-        exportGlb(view.current.root, fileName.replace(/\.glb$/, '')).then(glb => {
-            const url = URL.createObjectURL(new Blob([glb], {type: 'model/gltf-binary'}));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10000);
-        }).catch((e: unknown) => {
-            setError(`Cannot export the 3D model: ${e instanceof Error ? e.message : e}`);
-        }).finally(() => setExporting(false));
-    };
     return (
         <Container ref={container}>
-            <Download $variant="go" onClick={download} disabled={!built || loading || exporting}
-                      title={loading ? 'The models are still loading' : `Download the board with its models as glTF (${fileName}), for Blender and other 3D tools`}>
-                <DownloadIcon/>{exporting ? 'Exporting…' : '.glb'}
-            </Download>
             {stack && (
                 <Card>
                     <CardHead title={`Case (${stack.name})`} subtitle="from the bottom up: each part's bottom – its top, in mm"
@@ -710,7 +713,7 @@ const Pcb3dPreview = ({pcb, fileName, stack, onSave, partsTab, stackCases}: Prop
                     )}
                     <GroupHead>Board</GroupHead>
                     <Row>
-                        <span>{fileName.replace(/\.glb$/, '')}</span>
+                        <span>{board}</span>
                         <input key={`pcb|${fields}`} type="number" step="0.1" defaultValue={mm(positions.pcb)}
                                title="The height of the board's bottom" onChange={e => moveTo(null, e.target.value)}/>
                         <span className="top">– {mm(positions.pcb + stack.pcb.thickness)}</span>

@@ -6,6 +6,7 @@ import {ConfirmDelete, Deletable} from "./DeleteItem";
 import {colors} from "../ui";
 import {configErrors, revealLine} from "../utils/configErrors";
 import DownloadRow from "../atoms/DownloadRow";
+import {useAssemblyGlb} from "../atoms/Pcb3dPreview";
 import Loading, {Spinner} from "../atoms/Loading";
 import yaml from 'js-yaml';
 import styled from "styled-components";
@@ -102,6 +103,9 @@ type DownloadObj = {
     error?: string,
     // a case or an assembly not made yet, or made of an older config (opening it makes it)
     state?: 'pending' | 'stale',
+    // an assembly's .glb, made from its 3D view, and what its download button says
+    onDownload?: () => void,
+    downloadTitle?: string,
 };
 
 type DownloadArr = Array<DownloadObj>;
@@ -121,6 +125,8 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     const units = useUnits();
     // the row whose delete is being confirmed
     const [deleting, setDeleting] = useState<{ kind: Deletable, name: string } | null>(null);
+    // the assembly whose 3D view is on show: its row downloads it
+    const glb = useAssemblyGlb();
     if(!configContext) return null;
 
     const {configInput, results, error, running} = configContext;
@@ -223,7 +229,8 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
 
 
 
-    // the case parts stacked around a board (config.assemblies): shown in the board's 3D view, which downloads them
+    // the case parts stacked around a board (config.assemblies): shown in the board's 3D view, from which its row
+    // downloads them as .glb
     if (results) {
         const assemblies = section('Assemblies');
         for (const name of Object.keys(configured.assemblies ?? {})) {
@@ -231,8 +238,12 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
             const made = results.assemblies?.[name] as { pcb?: { name: string } } | undefined;
             const board = made?.pcb?.name;
             if (made && (!board || !results?.pcbs?.[board]?.preview?.kicad_pcb)) continue;
+            const shown = glb?.assembly === name ? glb : null;
             assemblies.push({fileName: name, extension: '', content: '', preview: `assemblies.${name}`, label: name,
-                state: !made ? 'pending' : results.casesStale ? 'stale' : undefined});
+                state: !made ? 'pending' : results.casesStale ? 'stale' : undefined,
+                onDownload: shown?.save,
+                downloadTitle: shown?.save ? `Download ${name}.glb: the board, its models and the case parts shown, as glTF for Blender and other 3D tools`
+                    : shown?.why ?? `Open ${name} to download it: its .glb is made from its 3D view`});
         }
     }
 

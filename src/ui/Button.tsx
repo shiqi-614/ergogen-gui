@@ -13,6 +13,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     go: css`
       background: ${colors.go};
       &:hover:not(:disabled) { background: ${colors.goHover}; }
+      &:disabled { background: ${colors.button}; }
     `,
     accent: css`
       background: ${colors.accent};
