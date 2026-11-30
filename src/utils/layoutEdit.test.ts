@@ -315,6 +315,31 @@ it('deletes a part, but not one whose anchor is still used', () => {
     expect(() => deleteOutline(used, 'holes', true)).not.toThrow();
 });
 
+it('deletes a copy that writes an anchor again, but not the anchor an alias takes', () => {
+    const copied = `pcbs:
+  right:
+    modules:
+      joystick:
+        where: &place
+          ref: [a]
+          shift: [-9, -30]
+  trackball:
+    modules:
+      joystick:
+        where:
+          <<: *place
+          rotate: 90
+  copy:
+    modules:
+      joystick:
+        where: &place
+          ref: [a]
+          shift: [-9, -30]
+`;
+    expect(deletePcb(copied, 'copy')).not.toContain('copy:');
+    expect(() => deletePcb(copied, 'right')).toThrow(/&place/);
+});
+
 const pcbConfig = `pcbs:
   right:
     footprints:

@@ -26,7 +26,83 @@ const bareSpot = page => page.ev(`(() => {
     return null;
 })()`);
 
+// The joystick module's place on both boards that have one, and how far the case openings cut for it reach from the
+// mount's middle (JOYSTICK_H1), along the mount's frame: from JOYSTICK_P1 to JOYSTICK_H1 is +x (a module's frame is two
+// of its footprints, not its point's r). Every case is made from the editor's text; a point is in a case's material
+// when a ray up from its mid height crosses its STL's faces an odd number of times.
+const JOYSTICK_CASES = ['right_top', 'right_middle', 'right_switchplate', 'right_top_side'];
+const joystickOpenings = page => page.ev(`(async () => {
+    const c = jsyaml.load(${config});
+    const input = Object.fromEntries(['points', 'units', 'variables', 'outlines', 'pcbs', 'cases', 'assemblies'].map(k => [k, c[k]]));
+    const r = await window.ergogen.process({...input, is_preview: true}, true, () => {}, {tolerant: true});
+    const mount = r.pcbs.ergo_cai_right.modules.joystick, h1 = mount.footprints.JOYSTICK_H1.point, p1 = mount.footprints.JOYSTICK_P1.point;
+    const d = Math.hypot(h1.x - p1.x, h1.y - p1.y), ux = (h1.x - p1.x) / d, uy = (h1.y - p1.y) / d;
+    const reaches = stl => {
+        const view = new DataView(stl.buffer, stl.byteOffset, stl.byteLength);
+        const tris = Array.from({length: view.getUint32(80, true)}, (_, i) =>
+            [0, 1, 2].map(k => [0, 1, 2].map(a => view.getFloat32(84 + 50 * i + 12 + 12 * k + 4 * a, true))));
+        const zs = tris.flat().map(v => v[2]), z = (Math.min(...zs) + Math.max(...zs)) / 2;
+        const solid = (x, y) => tris.filter(([a, b, c]) => {
+            const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+            if (Math.abs(det) < 1e-12) return false;
+            const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
+            return l1 >= 0 && l2 >= 0 && l1 + l2 <= 1 && l1 * a[2] + l2 * b[2] + (1 - l1 - l2) * c[2] > z;
+        }).length % 2 === 1;
+        const reach = (s, t) => {
+            const at = m => solid(h1.x + m * (s * ux - t * uy), h1.y + m * (s * uy + t * ux));
+            let lo = 0, hi = 0;
+            while (hi < 40 && !at(hi)) [lo, hi] = [hi, hi + 0.25];
+            while (hi - lo > 0.005) { const m = (lo + hi) / 2; if (at(m)) hi = m; else lo = m; }
+            return (lo + hi) / 2;
+        };
+        return {'+x': reach(1, 0), '-x': reach(-1, 0), '+y': reach(0, 1), '-y': reach(0, -1)};
+    };
+    const place = p => [p.x, p.y, p.r];
+    return {
+        mount: place(mount.point), trackball: place(r.pcbs.ergo_cai_right_trackball.modules.joystick.point), errors: Object.keys(r.errors ?? {}),
+        openings: Object.fromEntries(${JSON.stringify(JOYSTICK_CASES)}.map(name => [name, reaches(new Uint8Array(r.cases[name].stl))])),
+    };
+})()`);
+
+// The joystick moved on one of the two boards: the mount's place is the trackball board's too, so both move, and every
+// case opening cut for them moves with them, the same size
+const joystickMoves = (board, how, move) => ({
+    name: `pcb: the joystick ${how} on ${board} moves it on both boards, and the case openings cut for it with it`,
+    async run(page, {url}) {
+        await freshApp(page, url);
+        const before = await joystickOpenings(page);
+        await openPcb(page, board);
+        await page.press('Edit parts');
+        await page.press('Modules');
+        await page.ev(`[...document.querySelectorAll('span')].find(e => e.textContent === 'joystick').click()`);
+        await page.until(`document.querySelector('svg polygon.module.chosen')?.querySelector('title').textContent.startsWith('modules.joystick:')`, 10, 'the joystick to be picked');
+        const expected = await move(page);
+        const after = await joystickOpenings(page);
+        assert(!after.errors.length, `ergogen should make everything: ${after.errors}`);
+        for (const name of JOYSTICK_CASES) for (const [side, reach] of Object.entries(after.openings[name]))
+            near(reach, before.openings[name][side], 0.02, `${name}: the opening should reach as far ${side} from the mount as it did`);
+        after.mount.forEach((v, i) => near(v - before.mount[i], expected[i], 0.1, `the mount's ${'xyr'[i]} should change by the move`));
+        [0, 1].forEach(i => near(after.trackball[i], after.mount[i], 1e-6, `the trackball's ${'xy'[i]} should be the mount's`));
+    },
+});
+
 export const tests = [
+    joystickMoves('ergo_cai_right', 'moved 2 mm up with the arrow keys', async page => {
+        for (let i = 0; i < 2; i++) {
+            const shift = JSON.stringify((await right(page)).modules.joystick.where.shift);
+            await arrow(page, 'ArrowUp', true);
+            await page.until(`JSON.stringify(jsyaml.load(${config}).pcbs.ergo_cai_right.modules.joystick.where.shift) !== ${JSON.stringify(shift)}`, 30, 'a step up');
+        }
+        return [0, 2, 0];
+    }),
+    // 1 mm: further left, the openings run into the thumb keys' ones
+    joystickMoves('ergo_cai_right_trackball', 'dragged 1 mm left', async page => {
+        const text = await page.ev(config);
+        const box = await page.titled('modules.joystick:');
+        await page.drag(box, [box[0] - await pxPerMm(page), box[1]]);
+        await page.until(`${config} !== ${JSON.stringify(text)}`, 30, 'the move to be written');
+        return [-1, 0, 0];
+    }),
     {
         name: 'pcb: dragging a module box moves the module on the board',
         async run(page, {url}) {

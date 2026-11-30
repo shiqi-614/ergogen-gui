@@ -523,11 +523,23 @@ const outlinePair = (doc: ReturnType<typeof parseDocument>, name: string) => {
     return index < 0 ? null : {pair: pairs[index], next: pairs[index + 1]};
 };
 
-// YAML anchors (&name) inside the range that something outside of it still uses (*name)
+// YAML anchors (&name) inside the range that an alias (*name) outside of it still uses. An alias takes the last anchor
+// of its name before it, so the name written again in the range (a copied pcb's) is not in use there.
 const anchorsUsedElsewhere = (text: string, range: Range) => {
-    const inside = text.slice(range.start, range.end);
-    const outside = text.slice(0, range.start) + text.slice(range.end);
-    return Array.from(inside.matchAll(/&([\w-]+)/g), m => m[1]).filter(anchor => new RegExp(`\\*${anchor}\\b`).test(outside));
+    const inside = (node: Node) => !!node.range && node.range[0] >= range.start && node.range[1] <= range.end;
+    const used = new Set<string>();
+    const visit = (node: unknown): void => {
+        if (node instanceof Alias) {
+            if (node.range && inside(node.source) && !inside(node)) used.add(text.slice(node.range[0] + 1, node.range[1]));
+        } else if (node instanceof Pair) {
+            visit(node.key);
+            visit(node.value);
+        } else if (node instanceof YAMLMap || node instanceof YAMLSeq) {
+            node.items.forEach(visit);
+        }
+    };
+    visit(parseDocument(text).contents);
+    return Array.from(used);
 };
 
 export const outlineReferences = (text: string, name: string): Reference[] => {

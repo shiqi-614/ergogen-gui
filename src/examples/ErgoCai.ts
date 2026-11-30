@@ -488,13 +488,15 @@ pcbs:
           shift: [-9.5, 21.5]
         asym: clone
       # the joystick module, or the trackball module in its place, by the six pogo pins on its back, on the mount's
-      # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead)
+      # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead). Its
+      # place is ergo_cai_right_trackball's trackball's too (*joystick_place): the cases cut the joystick module of
+      # every board, so a move of one has to be a move of both
       joystick: 
         what: 
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "joystick/joystick-mount-pogo/joystick-mount-pogo.kicad_pcb"
-        where: 
+        where: &joystick_place
           ref: [thumbs_col3_row5]
           # (-9, 2 mm further out than -7: the mount's courtyard 0.1 mm inside the board's edge, 2 mm further
           # from the key matrix)
@@ -554,10 +556,9 @@ pcbs:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "trackball/PMW3610/PMW3610.kicad_pcb"
+        # in the mount's place, turned half a turn from it, as the pogo trackball module is on it
         where:
-          ref: [thumbs_col3_row5]
-          shift: [-9, -30]
-          # turned half a turn from the mount, as the pogo trackball module is on it
+          <<: *joystick_place
           rotate: 90
 
 cases:  
