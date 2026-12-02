@@ -6,7 +6,8 @@ import {ConfirmDelete, Deletable} from "./DeleteItem";
 import {colors} from "../ui";
 import {configErrors, revealLine} from "../utils/configErrors";
 import DownloadRow from "../atoms/DownloadRow";
-import {useAssemblyGlb} from "../atoms/Pcb3dPreview";
+import {exportAssembly, useAssemblyGlb} from "../atoms/Pcb3dPreview";
+import {saveFile} from "../utils/saveFile";
 import Loading, {Spinner} from "../atoms/Loading";
 import yaml from 'js-yaml';
 import styled from "styled-components";
@@ -103,9 +104,11 @@ type DownloadObj = {
     error?: string,
     // a case or an assembly not made yet, or made of an older config (opening it makes it)
     state?: 'pending' | 'stale',
-    // an assembly's .glb, made from its 3D view, and what its download button says
+    // a case's STL or an assembly's .glb, made when it is clicked or from the 3D view on show, and what its download
+    // button says; what is being done while it is made
     onDownload?: () => void,
     downloadTitle?: string,
+    busy?: { what: string, short: string },
 };
 
 type DownloadArr = Array<DownloadObj>;
@@ -127,9 +130,22 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     const [deleting, setDeleting] = useState<{ kind: Deletable, name: string } | null>(null);
     // the assembly whose 3D view is on show: its row downloads it
     const glb = useAssemblyGlb();
+    // the rows whose download is being made, and what is being done
+    const [busy, setBusy] = useState<Record<string, { what: string, short: string }>>({});
     if(!configContext) return null;
 
-    const {configInput, results, error, running} = configContext;
+    const {configInput, results, error, running, makeCases} = configContext;
+    // A download made when it is clicked, of the config as it is then: the row says what is being done until the file is
+    // saved, first what it starts with, drawn before the run that makes the cases keeps the page busy. A case or an
+    // assembly that cannot be made saves nothing: its row says why once the run is in.
+    const making = (row: string, first: string, make: (say: (what: string, short?: string) => void) => Promise<void>) => () => {
+        const say = (what: string, short = '') => setBusy(b => ({...b, [row]: {what, short}}));
+        say(first);
+        new Promise(drawn => requestAnimationFrame(() => setTimeout(drawn)))
+            .then(() => make(say))
+            .catch((e: unknown) => window.alert(`Cannot download ${row}: ${e instanceof Error ? e.message : e}`))
+            .finally(() => setBusy(b => Object.fromEntries(Object.entries(b).filter(([name]) => name !== row))));
+    };
     // what the config has, for the items a run may leave out
     const configured: any = (() => { try { return yaml.load(configInput ?? '') ?? {}; } catch (e: unknown) { return {}; } })();
 
@@ -183,12 +199,21 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
 
     if (results) {
         const cases = section('Cases');
-        // the config's cases, made or not: a preview leaves them out unless one is on show (opening it makes them)
+        // the config's cases, made or not: a preview leaves them out unless one is on show (opening it makes them, and a
+        // download does, of the config as it is then)
         for (const name of Object.keys(configured.cases ?? {})) {
             if (results.errors?.[`cases.${name}`]) continue;
             const made = results.cases?.[name];
-            cases.push({fileName: name, extension: 'stl', content: made?.stl ?? '', preview: `cases.${name}.stl`,
-                state: !made ? 'pending' : results.casesStale ? 'stale' : undefined});
+            const file = `${name}.stl`;
+            cases.push({fileName: name, extension: 'stl', content: '', preview: `cases.${name}.stl`,
+                state: !made ? 'pending' : results.casesStale ? 'stale' : undefined,
+                onDownload: making(file, `Making the cases for ${file}…`, async () => {
+                    const stl = (await makeCases())?.cases?.[name]?.stl;
+                    if (stl) saveFile(file, stl);
+                }),
+                downloadTitle: !made ? `Download ${file}: it is made when clicked`
+                    : results.casesStale ? `Download ${file}: made before the last change, it is made again when clicked` : undefined,
+                busy: busy[file]});
         }
 
     }
@@ -238,12 +263,20 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
             const made = results.assemblies?.[name] as { pcb?: { name: string } } | undefined;
             const board = made?.pcb?.name;
             if (made && (!board || !results?.pcbs?.[board]?.preview?.kicad_pcb)) continue;
+            // on show, the file is what its 3D view shows; else it is made with every case part
             const shown = glb?.assembly === name ? glb : null;
             assemblies.push({fileName: name, extension: '', content: '', preview: `assemblies.${name}`, label: name,
                 state: !made ? 'pending' : results.casesStale ? 'stale' : undefined,
-                onDownload: shown?.save,
-                downloadTitle: shown?.save ? `Download ${name}.glb: the board, its models and the case parts shown, as glTF for Blender and other 3D tools`
-                    : shown?.why ?? `Open ${name} to download it: its .glb is made from its 3D view`});
+                onDownload: shown ? shown.save : making(name, `Making the cases for ${name}.glb…`, async say => {
+                    const now = await makeCases();
+                    if (!now?.assemblies?.[name]) return;
+                    const file = await exportAssembly(now, name, (done, total) => done < total
+                        ? say(`Loading the 3D models of ${name}: ${done} of ${total}`, `${done}/${total}`) : say(`Exporting ${name}.glb…`));
+                    saveFile(`${name}.glb`, file, 'model/gltf-binary');
+                }),
+                downloadTitle: shown ? (shown.save ? `Download ${name}.glb: the board, its models and the case parts shown, as glTF for Blender and other 3D tools` : shown.why)
+                    : `Download ${name}.glb: the board, its models and its case parts, as glTF for Blender and other 3D tools; it is made when clicked`,
+                busy: busy[name]});
         }
     }
 

@@ -2,6 +2,7 @@ import styled, {css} from "styled-components";
 import {Dispatch, SetStateAction} from "react";
 import DownloadIcon from "./DownloadIcon";
 import TrashIcon from "./TrashIcon";
+import {Spinner} from "./Loading";
 import {Button, colors} from "../ui";
 import {saveFile} from "../utils/saveFile";
 
@@ -23,10 +24,12 @@ type Props = {
     // not made yet, or made of an older config: opening it makes it
     state?: 'pending' | 'stale',
     onShowError?: () => void,
-    // a row without content that downloads what this makes (an assembly's .glb), and what its download button says:
-    // what it downloads, or why it cannot yet
+    // a row without content that downloads what this makes (a case's STL, an assembly's .glb), and what its download
+    // button says: what it downloads, or why it cannot yet
     onDownload?: () => void,
     downloadTitle?: string,
+    // its download being made: what is being done, in full and short (how many models are in)
+    busy?: { what: string, short: string },
 };
 
 // download, name, whether it is made, delete: every row has the four columns, so that the names and the buttons line
@@ -102,17 +105,16 @@ const Failed = styled.div`
 `;
 
 const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, onShowError, state,
-                         onDownload, downloadTitle}: Props): JSX.Element => {
+                         onDownload, downloadTitle, busy}: Props): JSX.Element => {
     const fullName = label || `${fileName}.${extension}`;
     const download = content ? () => saveFile(fullName, content) : onDownload;
     return (
         <Row $previewable={!!preview} $active={active}>
-            <IconButton $variant="go" disabled={!download} onClick={download}
-                        title={download ? downloadTitle ?? `Download ${fullName}`
+            <IconButton $variant="go" disabled={!download || !!busy} onClick={download}
+                        title={busy ? busy.what : download ? downloadTitle ?? `Download ${fullName}`
                             : error ? `${fullName} could not be made: there is nothing to download`
-                            : state === 'pending' ? `${fullName} is not made yet: open it to make it`
                             : downloadTitle ?? 'Nothing to download'}>
-                <DownloadIcon/>
+                {busy ? <Spinner $size="1rem" role="status" aria-label={busy.what}/> : <DownloadIcon/>}
             </IconButton>
             {error ? (
                 <Failed title={`${error}\n(click to show it in the config)`} data-failed={fileName} onClick={onShowError}>⚠ {fullName}: could not be made</Failed>
@@ -131,8 +133,10 @@ const DownloadRow = ({fileName, extension, content, preview, label, active = fal
             ) : (
                 <FileName>{fullName}</FileName>
             )}
-            {state ? <Later title={state === 'pending' ? 'not made yet: open it to make it' : 'made before the last change: open it to make it again'}>
-                {state === 'pending' ? 'not made yet' : '↻'}</Later> : <span/>}
+            {busy ? <Later title={busy.what}>{busy.short}</Later>
+                : state ? <Later title={state === 'pending' ? 'not made yet: opening it or its download makes it'
+                    : 'made before the last change: opening it or its download makes it again'}>
+                    {state === 'pending' ? 'not made yet' : '↻'}</Later> : <span/>}
             {onDelete ? (
                 <IconButton $variant="danger" title={`Delete ${label || fileName}`} onClick={onDelete}>
                     <TrashIcon/>

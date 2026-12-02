@@ -28,6 +28,9 @@ type ContextProps = {
     // whether what is on show needs the cases (a case, an assembly): without, a run leaves them out, which is
     // most of its time, and the last ones made stay, marked results.casesStale
     setWantCases: (want: boolean) => void,
+    // the results with the cases and assemblies made of the config as it is now, for a download: the last ones if they
+    // are of this text, else a run's with them (one run for a text, however many ask); null if the config cannot be made
+    makeCases: () => Promise<Results | null>,
 };
 
 type ProcessOptions = {
@@ -44,6 +47,14 @@ function stlBlob(stl: Uint8Array<ArrayBuffer> | string): Blob {
   return new Blob([bytes], { type: 'model/stl' });
 }
 
+// each case's STL as a Blob, in place
+const withBlobs = (results: Results | null) => {
+    for (const caseObj of Object.values((results?.cases ?? {}) as Record<string, Record<string, any>>)) {
+        if (caseObj.stl && !(caseObj.stl instanceof Blob)) caseObj.stl = stlBlob(caseObj.stl);
+    }
+    return results;
+};
+
 
 const GENERATE_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -57,8 +68,13 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
     const [autoGen, setAutoGen] = useState<boolean>(true);
     const [autoGen3D, setAutoGen3D] = useState<boolean>(false);
     const wantCases = useRef(false);
-    // the cases and assemblies of the last run that made them, and the config they were made from
-    const lastCases = useRef<{ text: string | undefined, cases: any, assemblies: any } | null>(null);
+    // the results of the last run that made the cases and assemblies, and the config they were made from
+    const lastCases = useRef<{ text: string | undefined, results: Results } | null>(null);
+    // the run with the cases that a download is waiting for, and the config it makes
+    const making = useRef<{ text: string | undefined, run: Promise<Results | null> } | null>(null);
+    // the config in the editor now, for a run that ends after another edit
+    const textNow = useRef(configInput);
+    textNow.current = configInput;
 
 
     const parseConfig = (inputString: string): [string, { [key: string]: any[] }] => {
@@ -82,6 +98,23 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
         return [type, parsedConfig]
     };
 
+    // What ergogen is given: only these sections of the config. If there is no 'points' key we send the input to
+    // Ergogen as-is, it could be KLE or invalid.
+    const inputOf = (textInput: string | undefined, is_preview: boolean) => {
+        const [,parsedConfig] = parseConfig(textInput ?? '');
+        return {
+            points: {...parsedConfig?.points},
+            units: {...parsedConfig?.units},
+            variables: {...parsedConfig?.variables},
+            outlines: {...parsedConfig?.outlines},
+            pcbs: {...parsedConfig?.pcbs},
+            cases: {...parsedConfig?.cases},
+            assemblies: {...parsedConfig?.assemblies},
+            is_preview,
+            raw: textInput
+        };
+    };
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const processInput = useCallback(
         debounce(async (textInput: string | undefined, 
@@ -90,24 +123,9 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
             }
         ) => {
             let results = null;
-            let inputConfig: string | {} = textInput ?? '';
-            const [,parsedConfig] = parseConfig(textInput ?? '');
+            const inputConfig = inputOf(textInput, options.is_preview);
 
             setError(null);
-
-            // When running this as part of onChange we only send 'points', 'units' and 'variables' to generate a preview
-            // If there is no 'points' key we send the input to Ergogen as-is, it could be KLE or invalid.
-            inputConfig = {
-                points: {...parsedConfig?.points},
-                units: {...parsedConfig?.units},
-                variables: {...parsedConfig?.variables},
-                outlines: {...parsedConfig?.outlines},
-                pcbs: {...parsedConfig?.pcbs},
-                cases: {...parsedConfig?.cases},
-                assemblies: {...parsedConfig?.assemblies},
-                is_preview: options.is_preview,
-                raw: textInput
-            };
 
 
             setRuns(n => n + 1);
@@ -127,12 +145,12 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
                         {tolerant: true, skip: skipCases ? ['cases'] : []}
                     );
                     if (results && skipCases) {
-                        // the cases as they were last made, until one is on show again
-                        results.cases = lastCases.current?.cases;
-                        results.assemblies = lastCases.current?.assemblies;
+                        // the cases as they were last made, until one is on show again or downloaded
+                        results.cases = lastCases.current?.results.cases;
+                        results.assemblies = lastCases.current?.results.assemblies;
                         results.casesStale = !lastCases.current || lastCases.current.text !== textInput;
                     } else if (results) {
-                        lastCases.current = {text: textInput, cases: results.cases, assemblies: results.assemblies};
+                        lastCases.current = {text: textInput, results};
                     }
                 } else {
                     console.log("get result from ergogen api");
@@ -188,13 +206,7 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
             } finally {
                 setRuns(n => n - 1);
             }
-            if (results?.cases) {
-                for (const caseObj of Object.values(results.cases as Record<string, Record<string, any>>)) {
-                    if (caseObj.stl && !(caseObj.stl instanceof Blob)) {
-                        caseObj.stl = stlBlob(caseObj.stl);
-                    }
-                }
-            }
+            withBlobs(results);
             options.setProcessing?.(false);
             setResults(results);
 
@@ -207,6 +219,31 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
         const was = wantCases.current;
         wantCases.current = want;
         if (want && !was && (results?.casesStale || !results) && autoGen) processInput(configInput, {is_preview: true});
+    };
+
+    const makeCases = (): Promise<Results | null> => {
+        const text = configInput;
+        if (lastCases.current?.text === text) return Promise.resolve(lastCases.current.results);
+        if (making.current?.text !== text) {
+            const run = (async () => {
+                setRuns(n => n + 1);
+                try {
+                    const made = withBlobs(await window.ergogen.process(inputOf(text, true), debug, (m: string) => console.log(m), {tolerant: true}));
+                    lastCases.current = {text, results: made as Results};
+                    // the list shows them, unless the config has changed since; the KiCad projects a Generate made stay
+                    if (textNow.current === text) setResults(shown => ({...made, kicad: shown?.kicad}));
+                    return made;
+                } catch (e: unknown) {
+                    console.log(e);
+                    return null;
+                } finally {
+                    setRuns(n => n - 1);
+                    if (making.current?.run === run) making.current = null;
+                }
+            })();
+            making.current = {text, run};
+        }
+        return making.current.run;
     };
 
     useEffect(() => {
@@ -232,6 +269,7 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
                 autoGen3D,
                 setAutoGen3D,
                 setWantCases,
+                makeCases,
             } }
         >
             { children }

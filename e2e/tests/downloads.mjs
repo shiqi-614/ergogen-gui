@@ -1,6 +1,6 @@
 // The project list's rows: download at the left, the name, delete at the right, lined up; a download that cannot be
-// had yet greyed, saying why; an assembly's .glb downloaded from its row
-import {assert, config, deleteFromList, freshApp, near} from '../app.mjs';
+// had greyed, saying why; a case or an assembly not on show made when its download is clicked, of the config as it is
+import {assert, config, deleteFromList, freshApp, near, openLayout} from '../app.mjs';
 
 const open = (page, section) =>
     page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.startsWith(${JSON.stringify(`▸ ${section}`)}))?.click()`);
@@ -23,7 +23,8 @@ const rows = (page, section) => page.ev(`(() => {
 const download = name => `[...document.querySelectorAll('button[title="Preview ${name}"]')].map(b => b.parentElement.firstElementChild)[0]`;
 const enabled = name => `${download(name)}?.disabled === false`;
 
-// what the page downloads, kept instead of saved: the file's name, size, first bytes, and a .glb's node names
+// what the page downloads, kept instead of saved: the file's name, size, first bytes, a .glb's node names and how high
+// the mesh of each of its named nodes reaches (mm, its own z), and an STL's top (mm)
 const catchDownloads = page => page.ev(`(() => {
     window.e2eSaved = [];
     HTMLAnchorElement.prototype.click = function () {
@@ -31,8 +32,15 @@ const catchDownloads = page => page.ev(`(() => {
         const name = this.download;
         fetch(this.href).then(r => r.arrayBuffer()).then(data => {
             const text = new TextDecoder().decode(data.slice(0, 20));
-            const glb = text.startsWith('glTF') && JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, new DataView(data).getUint32(12, true))));
-            window.e2eSaved.push({name, size: data.byteLength, text, nodes: glb ? glb.nodes.map(n => n.name) : null});
+            const view = new DataView(data);
+            const glb = text.startsWith('glTF') && JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))));
+            const heights = glb && Object.fromEntries(glb.nodes.filter(n => n.mesh !== undefined)
+                .map(n => [n.name, glb.accessors[glb.meshes[n.mesh].primitives[0].attributes.POSITION].max[2]]));
+            // a binary STL: an 80 byte header, the count, then 50 bytes a triangle, its normal and its three corners
+            let top = null;
+            if (name.endsWith('.stl')) for (let t = 0; t < view.getUint32(80, true); t++)
+                for (let k = 0; k < 3; k++) top = Math.max(top ?? -Infinity, view.getFloat32(84 + 50 * t + 12 * (k + 1) + 8, true));
+            window.e2eSaved.push({name, size: data.byteLength, text, nodes: glb ? glb.nodes.map(n => n.name) : null, heights, top});
         });
     };
 })()`);
@@ -44,6 +52,31 @@ const clickDownload = async (page, name) => {
     await page.ev(`${download(name)}.scrollIntoView({block: 'center'})`);
     await page.click(await page.center(download(name), `the download of ${name}`));
 };
+
+// right_middle 1 mm lower: its body, combo, extruded 4 mm instead of 5
+const LOWER_MIDDLE = ['  right_middle:\n    - what: outline\n      name: combo\n      extrude: 5', '  right_middle:\n    - what: outline\n      name: combo\n      extrude: 4'];
+const lowerMiddle = async page => {
+    const original = await page.ev(config);
+    assert(original.includes(LOWER_MIDDLE[0]), 'the example should have right_middle extruded 5 mm');
+    await page.ev(`window.monaco.editor.getModels()[0].setValue(${JSON.stringify(original.replace(...LOWER_MIDDLE))})`);
+    await new Promise(r => setTimeout(r, 400));
+};
+// what a row's download says in every frame from now on (disabled or not, its title, the text beside the name), until
+// framesOf is read
+const recordFrames = (page, name) => page.ev(`(() => {
+    window.e2eFrames = [];
+    const frame = () => {
+        const button = ${download(name)};
+        const said = button && [button.disabled, button.title, button.parentElement.children[2].textContent].join(' | ');
+        if (said && said !== window.e2eFrames[window.e2eFrames.length - 1]) window.e2eFrames.push(said);
+        window.e2eRecording = requestAnimationFrame(frame);
+    };
+    frame();
+})()`);
+const framesOf = page => page.ev(`(cancelAnimationFrame(window.e2eRecording), window.e2eFrames)`);
+// the layout editor is on show, no case or assembly
+const inLayout = `document.querySelectorAll('svg title').length > 60 && !document.body.textContent.includes('Case (')`;
+const near01 = (value, expected, what) => assert(Math.abs(value - expected) < 0.01, `${what} should be ${expected} mm high: ${value}`);
 
 export const tests = [
     {
@@ -73,46 +106,94 @@ export const tests = [
             assert(sections['Config & points'].every(r => !r.remove), 'the config and points cannot be deleted');
             for (const section of ['PCBs', 'Cases', 'Assemblies']) assert(sections[section].every(r => r.remove), `every row of ${section} should have a delete`);
 
-            // what there is to download is green, the rest greyed with why
+            // what there is to download is green, a case or an assembly not made yet too (its download makes it), what
+            // cannot be made greyed with why
             const why = (row, words) => assert(!row.enabled && words.test(row.title), `${row.name}: its download should be greyed, saying why: "${row.title}"`);
             assert(sections['Config & points'].every(r => r.enabled) && sections.PCBs.filter(r => !r.name.includes('e2e_broken')).every(r => r.enabled),
                 'the config, points and boards should download');
             why(sections.PCBs.find(r => r.name.includes('e2e_broken')), /e2e_broken could not be made/);
-            sections.Cases.forEach(r => why(r, /is not made yet: open it to make it/));
-            sections.Assemblies.forEach(r => why(r, /is not made yet: open it to make it/));
+            for (const row of [...sections.Cases, ...sections.Assemblies])
+                assert(row.enabled && /is made when clicked/.test(row.title), `${row.name}: not made yet, it should download, saying it is made then: "${row.title}"`);
             await deleteFromList(page, 'PCBs', 'e2e_broken');
             await page.until(`!document.querySelector('[data-failed="e2e_broken"]')`, 120, 'e2e_broken gone');
         },
     },
     {
-        name: 'downloads: a greyed download cannot be clicked; once made, a case downloads, and an assembly once its 3D view is open',
+        name: 'downloads: a case not on show is made when its download is clicked, of the config as it is',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await catchDownloads(page);
+            await open(page, 'Cases');
+            await clickDownload(page, 'right_middle.stl');
+            await page.until(`window.e2eSaved.length === 1`, 120, 'the STL, made');
+            const [first] = await saved(page);
+            assert(first.name === 'right_middle.stl', `it should be right_middle's STL: ${first.name}`);
+            near01(first.top, 5, 'right_middle');
+            assert(await page.ev(inLayout), 'the layout editor should stay on show');
+
+            // the config changed: the next download is made of it, right after the edit, the button busy meanwhile
+            await lowerMiddle(page);
+            await recordFrames(page, 'right_middle.stl');
+            await clickDownload(page, 'right_middle.stl');
+            await page.until(`window.e2eSaved.length === 2`, 120, 'the STL, made again');
+            near01((await saved(page))[1].top, 4, 'right_middle, 1 mm lower in the config,');
+            await new Promise(r => setTimeout(r, 300));
+            const frames = await framesOf(page);
+            assert(frames.some(f => f.startsWith('true | Making the cases for right_middle.stl…')),
+                `while it was made, its download should have been off, saying so: ${frames.join(' / ')}`);
+            assert(frames[frames.length - 1].startsWith('false | Download right_middle.stl'), `after, it should download again: ${frames[frames.length - 1]}`);
+            assert(await page.ev(inLayout), 'the layout editor should still be on show');
+        },
+    },
+    {
+        name: 'downloads: an assembly never opened downloads, its row saying what is being made until the file is saved',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await catchDownloads(page);
+            await open(page, 'Assemblies');
+            await recordFrames(page, 'ergocai_left');
+            await clickDownload(page, 'ergocai_left');
+            await page.until(`window.e2eSaved.length === 1`, 240, 'the .glb, made');
+            await new Promise(r => setTimeout(r, 300));
+            const frames = await framesOf(page);
+            const [glb] = await saved(page);
+            assert(glb.name === 'ergocai_left.glb' && glb.text.startsWith('glTF'), `it should be a glTF file named for the assembly: ${glb.name}`);
+            for (const node of ['ergocai_left', 'board', 'left_bottom', 'left_top', 'e-paper']) assert(glb.nodes.includes(node), `it should have ${node}: ${glb.nodes.slice(0, 12).join(', ')}…`);
+            // the cases made, its models loaded (how many beside its name), the file exported: its download off meanwhile
+            for (const [step, said] of [['the cases', /^true \| Making the cases for ergocai_left\.glb…/],
+                ['the models', /^true \| Loading the 3D models of ergocai_left: \d+ of \d+ \| \d+\/\d+$/], ['the export', /^true \| Exporting ergocai_left\.glb…/]])
+                assert(frames.some(f => said.test(f)), `while ${step} were made, its row should have said so: ${frames.join(' / ')}`);
+            assert(frames[frames.length - 1].startsWith('false | Download ergocai_left.glb'), `after, it should download again: ${frames[frames.length - 1]}`);
+            assert(await page.ev(inLayout), 'the layout editor should stay on show');
+        },
+    },
+    {
+        name: 'downloads: once its 3D view is left, an assembly and its cases still download, made of the config as it is then',
         async run(page, {url}) {
             await freshApp(page, url);
             await catchDownloads(page);
             await open(page, 'Cases');
             await open(page, 'Assemblies');
-            await clickDownload(page, 'right_middle.stl');
-            await new Promise(r => setTimeout(r, 1000));
-            assert(!(await saved(page)).length, 'a case not made yet should download nothing');
-
-            // the case on show: all the cases are made
-            await page.ev(`document.querySelector('button[title="Preview right_middle.stl"]').click()`);
-            await page.until(`${enabled('right_middle.stl')} && ${enabled('left_top.stl')}`, 120, 'the cases to download');
-            await clickDownload(page, 'right_middle.stl');
-            await page.until(`window.e2eSaved.length === 1`, 10, 'the STL');
-            const [stl] = await saved(page);
-            assert(stl.name === 'right_middle.stl' && stl.size > 1000, `it should be right_middle's STL: ${JSON.stringify(stl)}`);
-
-            // an assembly made with them, not on show: greyed until it is
-            const assembly = download('ergocai_right');
-            assert(await page.ev(`${assembly}.disabled && ${assembly}.title === 'Open ergocai_right to download it: its .glb is made from its 3D view'`),
-                `ergocai_right should say to open it: "${await page.ev(`${assembly}.title`)}"`);
             await page.ev(`document.querySelector('button[title="Preview ergocai_right"]').click()`);
-            await page.until(`document.body.textContent.includes('Case (ergocai_right)')`, 120, 'the assembly in 3D');
             await page.until(enabled('ergocai_right'), 240, "ergocai_right's .glb, once its models are in");
-            assert(/^Download ergocai_right\.glb/.test(await page.ev(`${assembly}.title`)), 'it should say what it downloads');
-            assert(await page.ev(`${download('ergocai_left')}.disabled`), 'ergocai_left, not on show, should stay greyed');
+            assert(/^Download ergocai_right\.glb/.test(await page.ev(`${download('ergocai_right')}.title`)), 'it should say what it downloads');
             assert(!(await page.ev(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('.glb'))`)), 'the 3D view should have no download of its own');
+
+            // back in the layout editor, the config changed there
+            await openLayout(page);
+            await page.until(inLayout, 30, 'the layout editor');
+            await lowerMiddle(page);
+            assert(await page.ev(enabled('ergocai_right')), `ergocai_right, no longer on show, should still download: "${await page.ev(`${download('ergocai_right')}.title`)}"`);
+            await clickDownload(page, 'ergocai_right');
+            await page.until(`window.e2eSaved.length === 1`, 240, 'the .glb, made');
+            const [glb] = await saved(page);
+            assert(glb.name === 'ergocai_right.glb' && glb.text.startsWith('glTF'), `it should be a glTF file named for the assembly: ${glb.name}, "${glb.text.slice(0, 4)}"`);
+            for (const node of ['ergocai_right', 'board', 'right_bottom', 'right_middle', 'right_top', 'joystick']) assert(glb.nodes.includes(node), `it should have ${node}: ${glb.nodes.slice(0, 12).join(', ')}…`);
+            near01(glb.heights.right_middle, 4, 'right_middle in the .glb, 1 mm lower in the config,');
+            await clickDownload(page, 'right_middle.stl');
+            await page.until(`window.e2eSaved.length === 2`, 120, 'the STL');
+            near01((await saved(page))[1].top, 4, 'right_middle');
+            assert(await page.ev(inLayout), 'the layout editor should stay on show');
         },
     },
     {

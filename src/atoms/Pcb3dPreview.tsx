@@ -22,6 +22,19 @@ export type StackedModel = { name: string, model: string, x: number, y: number, 
 export type StackedPcb = { z: number, thickness: number, shift: number, top: string | null, on: string | null };
 export type Stack = { name: string, pcb: StackedPcb, parts: StackedPart[], models: StackedModel[] };
 
+// an assembly of a run's results as stacked in 3D, its case parts those that were made; null if the results have no
+// such assembly (on that board, if one is named)
+export const stackOf = (results: any, assembly: string, board?: string): Stack | null => {
+    const found = results?.assemblies?.[assembly];
+    if (!found || (board !== undefined && found.pcb?.name !== board)) return null;
+    const parts = (found.layers || [])
+        .map((l: any) => ({name: l.name, z: l.z, height: l.height, stl: results?.cases?.[l.name]?.stl}))
+        .filter((p: any) => p.stl instanceof Blob);
+    const models = (found.parts || []).map((p: any) => ({name: p.name, model: p.model, x: p.x, y: p.y, r: p.r || 0, z: p.z || 0}));
+    const {z, thickness, shift, top, on} = found.pcb;
+    return {name: assembly, pcb: {z, thickness, shift: shift || 0, top: top || null, on: on || null}, parts, models};
+};
+
 type Props = {
     pcb: string,
     // the board's name in the config, e.g. ergo_cai_right
@@ -191,8 +204,9 @@ const UNHIT = new THREE.Color(1, 1, 1);
 type Placement = { fp: PlacedFootprint, model: Model3d };
 type Missing = { path: string, why: string };
 
-// what the effect built, for the download, the case part switches and the collision check
-type Built = {
+// what buildScene builds, for the view (its download, the case part switches and the collision check) and for a
+// download without the view
+type Scene = {
     root: THREE.Group,
     // the board, its copper and its models, at the board's height in the stack
     onBoard: THREE.Group,
@@ -202,8 +216,8 @@ type Built = {
     parts: Record<string, { mesh: THREE.Mesh, stl: ArrayBuffer, height: number }>,
     // the other parts, by their place in the stack's list, once loaded
     stacked: THREE.Group[],
-    render: () => void,
 };
+type Built = Scene & { render: () => void };
 
 // footprints that run into one case part with the same models by the same amount (the switches, say), their
 // model parts' overlaps summed
@@ -273,6 +287,198 @@ export const useAssemblyGlb = (): AssemblyGlb | null => {
     return glb;
 };
 
+// what a scene being built tells as it goes: something new to draw, the board built or why not, how many of its models
+// are in, one that is not, and how high an other part reaches over its origin
+type SceneEvents = {
+    changed?: () => void,
+    built?: () => void,
+    failed?: (why: string) => void,
+    progress?: (done: number, total: number) => void,
+    missing?: (m: Missing) => void,
+    top?: (i: number, top: number) => void,
+};
+
+// A board in 3D in root, for the view or for a download: its body, holes and pads, every footprint's models, and in an
+// assembly its case parts and other parts, each where at() has it and shown unless hidden() says so when it comes in.
+// ready settles once all of them are in or known to be missing; dispose frees them.
+const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () => Positions,
+                    hidden: () => Record<string, boolean>, on: SceneEvents) => {
+    let disposed = false;
+    const disposables: { dispose: () => void }[] = [];
+    const root = new THREE.Group();
+    const onBoard = new THREE.Group();
+    onBoard.position.z = at().pcb;
+    root.add(onBoard);
+
+    const boardIn = buildBoard(board).then(geometry => {
+        if (disposed) return;
+        const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.6, metalness: 0});
+        disposables.push(geometry.body, body);
+        const named = (mesh: THREE.Mesh, name: string) => {
+            mesh.name = name;
+            onBoard.add(mesh);
+        };
+        named(new THREE.Mesh(geometry.body, body), 'board');
+        if (geometry.front) named(new THREE.Mesh(geometry.front, COPPER), 'copper, front');
+        if (geometry.back) named(new THREE.Mesh(geometry.back, COPPER), 'copper, back');
+        [geometry.front, geometry.back].forEach(side => side && disposables.push(side));
+        on.built?.();
+        on.changed?.();
+    }).catch((e: unknown) => {
+        if (!disposed) on.failed?.(`Cannot build the board: ${e instanceof Error ? e.message : e}`);
+    });
+
+    // every footprint that uses a model, by model; a model is converted once and drawn once per footprint
+    const placements: Record<string, Placement[]> = {};
+    board.footprints.forEach(fp => fp.models.forEach(model => {
+        const key = `${model.opacity < 1 ? model.opacity : 1}|${model.path}`;
+        (placements[key] = placements[key] || []).push({fp, model});
+    }));
+
+    const models: THREE.InstancedMesh[] = [];
+    const parts: Scene['parts'] = {};
+    const stacked: THREE.Group[] = [];
+
+    // the case parts, each at its height in the stack
+    const partsIn = (stack?.parts || []).map((part, i) => part.stl.arrayBuffer().then(stl => {
+        if (disposed) return;
+        const geometry = new STLLoader().parse(stl);
+        const tint = CASE_TINTS[i % CASE_TINTS.length];
+        const material = new THREE.MeshStandardMaterial({
+            color: colour(tint[0], tint[1], tint[2]), roughness: 0.8, metalness: 0,
+            transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = part.name;
+        mesh.position.z = at().parts[part.name] ?? part.z;
+        mesh.visible = !hidden()[part.name];
+        root.add(mesh);
+        parts[part.name] = {mesh, stl, height: part.height};
+        disposables.push(geometry, material);
+        on.changed?.();
+    }).catch((e: unknown) => {
+        if (!disposed) on.missing?.({path: part.name, why: `cannot read its STL: ${e instanceof Error ? e.message : e}`});
+    }));
+
+    // a model's parts, drawn at each of the matrices (in parent's frame), each instance named by its reference
+    const instanced = (parts: MeshPart[], matrices: THREE.Matrix4[], references: string[], opacity: number,
+                       name: string, parent: THREE.Object3D) => {
+        // parts of a model can share their vertices
+        const shared = new Map<Float32Array, THREE.BufferAttribute>();
+        const attribute = (array: Float32Array) => {
+            if (!shared.has(array)) shared.set(array, new THREE.BufferAttribute(array, 3));
+            return shared.get(array) as THREE.BufferAttribute;
+        };
+        for (const part of parts) {
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', attribute(part.position));
+            geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
+            if (part.normal) geometry.setAttribute('normal', attribute(part.normal));
+            else geometry.computeVertexNormals();
+            const material = new THREE.MeshStandardMaterial({
+                color: part.color ? new THREE.Color(part.color[0], part.color[1], part.color[2]) : DEFAULT_COLOUR,
+                roughness: 0.6,
+                metalness: 0.1,
+                // a model's scale can mirror it, which turns its faces inside out
+                side: THREE.DoubleSide,
+                transparent: opacity < 1,
+                opacity,
+            });
+            const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+            matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+            mesh.name = name;
+            (mesh.userData as InstanceNames).footprints = references;
+            mesh.instanceMatrix.needsUpdate = true;
+            // three.js would cull the instances by the model's own bounds, at the origin
+            mesh.frustumCulled = false;
+            parent.add(mesh);
+            models.push(mesh);
+            disposables.push(geometry, material, mesh);
+        }
+        on.changed?.();
+    };
+
+    // one of the assembly's other parts, at its place and the panel's height
+    const showStacked = (parts: MeshPart[], m: StackedModel, i: number) => {
+        const group = new THREE.Group();
+        group.name = m.name;
+        group.position.set(m.x, m.y, at().models[i] ?? m.z);
+        group.rotation.z = THREE.MathUtils.degToRad(m.r);
+        group.visible = !hidden()[modelKey(i)];
+        root.add(group);
+        stacked[i] = group;
+        instanced(parts, [new THREE.Matrix4()], [m.name], 1, m.model.split('/').pop() || m.name, group);
+        let top = -Infinity;
+        parts.forEach(p => {
+            for (let k = 2; k < p.position.length; k += 3) top = Math.max(top, p.position[k]);
+        });
+        on.top?.(i, top);
+    };
+
+    // every model to load: the assembly's other parts, then the footprints' models, the most used first (the
+    // switches and keycaps show up early)
+    const jobs: { path: string, show: (parts: MeshPart[]) => void }[] = [
+        ...(stack?.models || []).map((m, i) => ({path: m.model, show: (parts: MeshPart[]) => showStacked(parts, m, i)})),
+        ...Object.values(placements).sort((a, b) => b.length - a.length).map(where => ({
+            path: where[0].model.path,
+            show: (parts: MeshPart[]) => instanced(parts, where.map(p => modelMatrix(p.fp, p.model, board.thickness)),
+                where.map(p => p.fp.reference), where[0].model.opacity, where[0].model.path.split('/').pop() || 'model', onBoard),
+        })),
+    ];
+    const total = jobs.length;
+    on.progress?.(0, total);
+
+    const modelsIn = loadSources().then(sources => {
+        let done = 0;
+        const next = (): Promise<void> => {
+            const job = jobs.shift();
+            if (!job || disposed) return Promise.resolve();
+            return loadModel(job.path, sources)
+                .then(parts => {
+                    if (!disposed) job.show(parts);
+                })
+                .catch((e: unknown) => {
+                    if (!disposed) on.missing?.({path: job.path, why: e instanceof Error ? e.message : String(e)});
+                })
+                .then(() => {
+                    if (!disposed) on.progress?.(++done, total);
+                    return next();
+                });
+        };
+        return Promise.all(Array.from({length: PARALLEL}, next));
+    }).catch((e: unknown) => {
+        if (disposed) return;
+        on.missing?.({path: 'every model', why: `cannot read the model addresses: ${e instanceof Error ? e.message : e}`});
+        on.progress?.(total, total);
+    });
+
+    return {
+        root, onBoard, board, models, parts, stacked,
+        ready: Promise.all([boardIn, ...partsIn, modelsIn]).then(() => undefined),
+        dispose: () => {
+            disposed = true;
+            disposables.forEach(d => d.dispose());
+        },
+    };
+};
+
+// An assembly's .glb without its view, from a run's results: its board, every model and every case part, as its view
+// first shows them; progress tells how many of the models are in
+export const exportAssembly = async (results: any, assembly: string, progress: (done: number, total: number) => void) => {
+    const stack = stackOf(results, assembly);
+    const pcb = results?.pcbs?.[results?.assemblies?.[assembly]?.pcb?.name]?.preview?.kicad_pcb;
+    if (!stack || !pcb) throw new Error(`${assembly} has no board`);
+    const failures: string[] = [];
+    const built = buildScene(readBoard(pcb), stack, () => positionsOf(stack), () => ({}), {progress, failed: why => failures.push(why)});
+    try {
+        await built.ready;
+        if (failures.length) throw new Error(failures[0]);
+        return await exportGlb(built.root, assembly);
+    } finally {
+        built.dispose();
+    }
+};
+
 // A board in 3D: its body, holes and pads, and every footprint's 3D models (from the addresses in ErgoCaiLib's
 // 3dmodels/sources.yaml); in an assembly, also its case parts and other parts. Left drag orbits, right drag pans,
 // the wheel zooms.
@@ -304,7 +510,6 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
     useEffect(() => {
         const host = container.current;
         if (!host) return;
-        let disposed = false;
         setError(null);
         setMissing([]);
         setProgress({done: 0, total: 0});
@@ -326,11 +531,8 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         scene.add(new THREE.HemisphereLight(0xffffff, 0x606060, 1.1));
         const light = new THREE.DirectionalLight(0xffffff, 0.8);
         scene.add(light);
-        const root = new THREE.Group();
-        scene.add(root);
-        const onBoard = new THREE.Group();
-        onBoard.position.z = positionsNow.current.pcb;
-        root.add(onBoard);
+        // the board's scene, built below once the board is read; the view draws it
+        let built: ReturnType<typeof buildScene> | null = null;
 
         const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10000);
         camera.up.set(0, 0, 1);
@@ -352,13 +554,11 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         const observer = new ResizeObserver(resize);
         observer.observe(host);
 
-        const disposables: { dispose: () => void }[] = [];
         const cleanup = () => {
-            disposed = true;
             view.current = null;
             observer.disconnect();
             controls.dispose();
-            disposables.forEach(d => d.dispose());
+            built?.dispose();
             renderer.dispose();
             // browsers allow only a few live WebGL contexts, and every preview switch mounts a new one
             renderer.forceContextLoss();
@@ -372,6 +572,17 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
             setError(`Cannot read this board: ${e instanceof Error ? e.message : e}`);
             return cleanup;
         }
+        built = buildScene(board, stack, () => positionsNow.current, () => hiddenNow.current, {
+            changed: render,
+            built: () => setBuilt(true),
+            failed: setError,
+            progress: (done, total) => setProgress({done, total}),
+            missing: m => setMissing(ms => ms.concat(m)),
+            top: (i, top) => setTops(t => ({...t, [i]: top})),
+        });
+        const {root} = built;
+        scene.add(root);
+        view.current = {...built, render};
 
         // the board in the middle, seen from the front and above
         const xs: number[] = [], ys: number[] = [];
@@ -400,149 +611,6 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         controls.target.set(0, 0, 0);
         controls.update();
         resize();
-
-        buildBoard(board).then(geometry => {
-            if (disposed) return;
-            const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.6, metalness: 0});
-            disposables.push(geometry.body, body);
-            const named = (mesh: THREE.Mesh, name: string) => {
-                mesh.name = name;
-                onBoard.add(mesh);
-            };
-            named(new THREE.Mesh(geometry.body, body), 'board');
-            if (geometry.front) named(new THREE.Mesh(geometry.front, COPPER), 'copper, front');
-            if (geometry.back) named(new THREE.Mesh(geometry.back, COPPER), 'copper, back');
-            [geometry.front, geometry.back].forEach(side => side && disposables.push(side));
-            setBuilt(true);
-            render();
-        }).catch((e: unknown) => {
-            if (!disposed) setError(`Cannot build the board: ${e instanceof Error ? e.message : e}`);
-        });
-
-        // every footprint that uses a model, by model; a model is converted once and drawn once per footprint
-        const placements: Record<string, Placement[]> = {};
-        board.footprints.forEach(fp => fp.models.forEach(model => {
-            const key = `${model.opacity < 1 ? model.opacity : 1}|${model.path}`;
-            (placements[key] = placements[key] || []).push({fp, model});
-        }));
-
-        const models: THREE.InstancedMesh[] = [];
-        const parts: Built['parts'] = {};
-        const stacked: THREE.Group[] = [];
-        view.current = {root, onBoard, board, models, parts, stacked, render};
-
-        // the case parts, each at its height in the stack
-        (stack?.parts || []).forEach((part, i) => part.stl.arrayBuffer().then(stl => {
-            if (disposed) return;
-            const geometry = new STLLoader().parse(stl);
-            const tint = CASE_TINTS[i % CASE_TINTS.length];
-            const material = new THREE.MeshStandardMaterial({
-                color: colour(tint[0], tint[1], tint[2]), roughness: 0.8, metalness: 0,
-                transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide,
-            });
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.name = part.name;
-            mesh.position.z = positionsNow.current.parts[part.name] ?? part.z;
-            mesh.visible = !hiddenNow.current[part.name];
-            root.add(mesh);
-            parts[part.name] = {mesh, stl, height: part.height};
-            disposables.push(geometry, material);
-            render();
-        }).catch((e: unknown) => {
-            if (!disposed) setMissing(m => m.concat({path: part.name, why: `cannot read its STL: ${e instanceof Error ? e.message : e}`}));
-        }));
-
-        // a model's parts, drawn at each of the matrices (in parent's frame), each instance named by its reference
-        const instanced = (parts: MeshPart[], matrices: THREE.Matrix4[], references: string[], opacity: number,
-                           name: string, parent: THREE.Object3D) => {
-            // parts of a model can share their vertices
-            const shared = new Map<Float32Array, THREE.BufferAttribute>();
-            const attribute = (array: Float32Array) => {
-                if (!shared.has(array)) shared.set(array, new THREE.BufferAttribute(array, 3));
-                return shared.get(array) as THREE.BufferAttribute;
-            };
-            for (const part of parts) {
-                const geometry = new THREE.BufferGeometry();
-                geometry.setAttribute('position', attribute(part.position));
-                geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
-                if (part.normal) geometry.setAttribute('normal', attribute(part.normal));
-                else geometry.computeVertexNormals();
-                const material = new THREE.MeshStandardMaterial({
-                    color: part.color ? new THREE.Color(part.color[0], part.color[1], part.color[2]) : DEFAULT_COLOUR,
-                    roughness: 0.6,
-                    metalness: 0.1,
-                    // a model's scale can mirror it, which turns its faces inside out
-                    side: THREE.DoubleSide,
-                    transparent: opacity < 1,
-                    opacity,
-                });
-                const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-                matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-                mesh.name = name;
-                (mesh.userData as InstanceNames).footprints = references;
-                mesh.instanceMatrix.needsUpdate = true;
-                // three.js would cull the instances by the model's own bounds, at the origin
-                mesh.frustumCulled = false;
-                parent.add(mesh);
-                models.push(mesh);
-                disposables.push(geometry, material, mesh);
-            }
-            render();
-        };
-
-        // one of the assembly's other parts, at its place and the panel's height
-        const showStacked = (parts: MeshPart[], m: StackedModel, i: number) => {
-            const group = new THREE.Group();
-            group.name = m.name;
-            group.position.set(m.x, m.y, positionsNow.current.models[i] ?? m.z);
-            group.rotation.z = THREE.MathUtils.degToRad(m.r);
-            group.visible = !hiddenNow.current[modelKey(i)];
-            root.add(group);
-            stacked[i] = group;
-            instanced(parts, [new THREE.Matrix4()], [m.name], 1, m.model.split('/').pop() || m.name, group);
-            let top = -Infinity;
-            parts.forEach(p => {
-                for (let k = 2; k < p.position.length; k += 3) top = Math.max(top, p.position[k]);
-            });
-            setTops(t => ({...t, [i]: top}));
-        };
-
-        // every model to load: the assembly's other parts, then the footprints' models, the most used first (the
-        // switches and keycaps show up early)
-        const jobs: { path: string, show: (parts: MeshPart[]) => void }[] = [
-            ...(stack?.models || []).map((m, i) => ({path: m.model, show: (parts: MeshPart[]) => showStacked(parts, m, i)})),
-            ...Object.values(placements).sort((a, b) => b.length - a.length).map(where => ({
-                path: where[0].model.path,
-                show: (parts: MeshPart[]) => instanced(parts, where.map(p => modelMatrix(p.fp, p.model, board.thickness)),
-                    where.map(p => p.fp.reference), where[0].model.opacity, where[0].model.path.split('/').pop() || 'model', onBoard),
-            })),
-        ];
-        const total = jobs.length;
-        setProgress({done: 0, total});
-
-        loadSources().then(sources => {
-            let done = 0;
-            const next = (): Promise<void> => {
-                const job = jobs.shift();
-                if (!job || disposed) return Promise.resolve();
-                return loadModel(job.path, sources)
-                    .then(parts => {
-                        if (!disposed) job.show(parts);
-                    })
-                    .catch((e: unknown) => {
-                        if (!disposed) setMissing(m => m.concat({path: job.path, why: e instanceof Error ? e.message : String(e)}));
-                    })
-                    .then(() => {
-                        if (!disposed) setProgress({done: ++done, total});
-                        return next();
-                    });
-            };
-            return Promise.all(Array.from({length: PARALLEL}, next));
-        }).catch((e: unknown) => {
-            if (disposed) return;
-            setMissing([{path: 'every model', why: `cannot read the model addresses: ${e instanceof Error ? e.message : e}`}]);
-            setProgress({done: total, total});
-        });
 
         return cleanup;
     }, [pcb, stack]);
