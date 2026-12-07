@@ -79,6 +79,42 @@ units:
   # foot's long corner)
   tentMidThumbLow: (tentThumbLow + tentBevelThumbLow / 2 - tentLegW / 2) / 2
   tentMidThumbHigh: (tentThumbHigh + tentBevelThumbHigh / 2 - tentLegW / 2) / 2
+  # The side tenting feet (outlines _tent_side_*, cases *_switchplate_tent_side, assemblies *_tent_side*), another
+  # way to tent a half than the folding legs: two feet on its thumb side, the top foot on the straight inner wall and
+  # the thumb foot on the thumbs' outer wall, so that the thumb keys stand over a foot too. Each is a printed block
+  # screwed to its wall and a printed leg on a one-way ratchet on it, sawtooth teeth pressed together by a spring on the
+  # leg's axle (a sleeve that an M3 screw clamps onto an insert in the block): the leg turns one way only, clicking,
+  # and the table's push holds it the other. A half's two feet have the same block and the same leg (the left half's
+  # mirrored). Stowed, a leg lies along the wall; turned on round, over the top, it stands on the table with the half
+  # tilted tentLow or about 15 degrees (14.8) on the bumpers by its outer edge (ErgoCai.modules tent-side/side.js,
+  # which solves the leg, the second tilt and the thumb foot's place, and whose numbers these repeat). Each foot's
+  # pivot is on the case's face, tentSideFace out from the board's edge (outlines.expand), this far along its wall
+  # from the board's corner the wall starts at: the straight wall's top left corner, and the thumbs' corner by
+  # thumbs_col1_row5
+  tentSideFace: 8
+  tentSideTop: 24.3
+  tentSideThumb: 19.29
+  # The block's two M2 countersunk screws are on its pivot's line, this far from it on one side: toward the wall's
+  # corner on the top foot, away from it on the thumb foot, whose block is turned over (side.js BLOCK.screws). They go
+  # into M2 nuts in T-slots of the switchplate, put in before the middle layer goes on: the screw's slot, from the
+  # case's face in; across it the nut's pocket, 0.3 mm wider than the nut's 4 mm across its flats and 0.3 mm more than
+  # its 1.6 mm thickness. In the 5 mm plate the nut's corners point up and down, so it cannot turn; the gap layer and
+  # the middle layer keep it in. The top foot's are in the switchplate's solid corner by the straight wall's top, at
+  # least 3.4 mm of acrylic round them; the thumb foot's in front of the thumbs' switch holes, at least 4.4 mm.
+  tentSideNear: 11
+  tentSideFar: 18.8
+  tentSideSlot: 2.3
+  tentSideSlotDepth: 6.5
+  tentSideNut: 4.3
+  tentSideNutIn: 3.0
+  tentSideNutOut: 4.9
+  # On the pivot's other side, tentSideTab from it (the same way round as the screws), the switchplate has a tab
+  # tentSideTabW wide and tentSideTabOut out of the case's face; a pocket in the block's back fits over it, 0.1 mm
+  # round it and 0.2 over and under it. Should the screws' clamp let the block slip on the wall, the tab stops it
+  # turning past about 1 degree (side.js TAB).
+  tentSideTab: -5.5
+  tentSideTabW: 3
+  tentSideTabOut: 1.5
 points:
   zones:
     matrix:
@@ -384,6 +420,74 @@ outlines:
       where: {ref: thumbs_col1_row5, shift: [-0.75kx, -0.77ky]}
       adjust: {shift: [0, (tentSlotLow + tentSlotHigh) / 2]}
       radius: tentPeg / 2 + 0.1
+  # A side foot's two T-slots in the switchplate for its block's screws (units tentSide*): each the screw's slot, from
+  # 1 mm outside the case's face in, and the nut's pocket across it, their corners round so that the acrylic does not
+  # crack from them. The foot's wall is the board's edge from __from__ shifted [__fx__, __fy__] toward __to__ shifted
+  # [__tx__, __ty__] (two corners of outlines.board); its pivot is __u__ along it, on the case's face, and its screws
+  # tentSideNear and tentSideFar from it, back toward the wall's corner (__s__ -1) or further along (__s__ 1, the block
+  # turned over)
+  _tent_side_slots:
+    $params: [__from__, __fx__, __fy__, __to__, __tx__, __ty__, __u__, __s__]
+    slot_near:
+      what: rectangle
+      where: &tent_side_slots_pivot
+        - {ref: __from__, shift: [__fx__, __fy__]}
+        - {orient: {ref: __to__, shift: [__tx__, __ty__]}}
+        - {shift: [tentSideFace, __u__]}
+      adjust: {shift: [-(tentSideSlotDepth - 1) / 2, __s__ * tentSideNear]}
+      size: [tentSideSlotDepth + 1, tentSideSlot]
+      corner: 0.3
+    nut_near:
+      what: rectangle
+      where: *tent_side_slots_pivot
+      adjust: {shift: [-(tentSideNutIn + tentSideNutOut) / 2, __s__ * tentSideNear]}
+      size: [tentSideNutOut - tentSideNutIn, tentSideNut]
+      corner: 0.3
+    slot_far:
+      what: rectangle
+      where: *tent_side_slots_pivot
+      adjust: {shift: [-(tentSideSlotDepth - 1) / 2, __s__ * tentSideFar]}
+      size: [tentSideSlotDepth + 1, tentSideSlot]
+      corner: 0.3
+    nut_far:
+      what: rectangle
+      where: *tent_side_slots_pivot
+      adjust: {shift: [-(tentSideNutIn + tentSideNutOut) / 2, __s__ * tentSideFar]}
+      size: [tentSideNutOut - tentSideNutIn, tentSideNut]
+      corner: 0.3
+  _tent_side_slots_top:
+    $extends: outlines._tent_side_slots
+    $args: &tent_side_top_args [matrix_col1_row0, -2.75kx, 1ky + 3, matrix_col1_row0, -2.75kx, -4.53ky, tentSideTop, -1]
+  _tent_side_slots_thumb:
+    $extends: outlines._tent_side_slots
+    $args: &tent_side_thumb_args [thumbs_col1_row5, -0.65kx, -0.65ky, matrix_col6_row0, -2.8kx, -4.7ky, tentSideThumb, 1]
+  # the right half's four, for its switchplate (cases *_switchplate_tent_side)
+  _tent_side_nuts:
+    - what: outline
+      name: _tent_side_slots_top
+    - what: outline
+      name: _tent_side_slots_thumb
+  # A side foot's tab of the switchplate, which its block's back fits over (units tentSideTab*): tentSideTab from the
+  # pivot, as the screws (the template's parameters as _tent_side_slots'), from 1 mm inside the case's face (to join
+  # the switchplate) out; and the right half's two
+  _tent_side_tab:
+    $params: [__from__, __fx__, __fy__, __to__, __tx__, __ty__, __u__, __s__]
+    tab:
+      what: rectangle
+      where: *tent_side_slots_pivot
+      adjust: {shift: [(tentSideTabOut - 1) / 2, __s__ * tentSideTab]}
+      size: [tentSideTabOut + 1, tentSideTabW]
+  _tent_side_tab_top:
+    $extends: outlines._tent_side_tab
+    $args: *tent_side_top_args
+  _tent_side_tab_thumb:
+    $extends: outlines._tent_side_tab
+    $args: *tent_side_thumb_args
+  _tent_side_tabs:
+    - what: outline
+      name: _tent_side_tab_top
+    - what: outline
+      name: _tent_side_tab_thumb
 
   
   
@@ -832,6 +936,49 @@ cases:
     mirror:
       from: right_tent_folded
 
+  # The switchplates with the side feet's T-slots and tabs (outlines._tent_side_nuts, _tent_side_tabs), for the
+  # *_tent_side assemblies: each half's switchplate less its slots, with its tabs; and the side trackball's
+  # (right_switchplate_side) so, for that module with the feet. (The left one is not a mirror of the right one: a
+  # mirrored case would take right_switchplate, a case part, unmirrored.)
+  _right_tent_side_slots:
+    - what: outline
+      name: _tent_side_nuts
+      extrude: 5
+  _left_tent_side_slots:
+    mirror:
+      from: _right_tent_side_slots
+  _right_tent_side_tabs:
+    - what: outline
+      name: _tent_side_tabs
+      extrude: 5
+  _left_tent_side_tabs:
+    mirror:
+      from: _right_tent_side_tabs
+  right_switchplate_tent_side:
+    - what: case
+      name: right_switchplate
+    - what: case
+      name: _right_tent_side_slots
+      operation: subtract
+    - what: case
+      name: _right_tent_side_tabs
+  right_switchplate_side_tent_side:
+    - what: case
+      name: right_switchplate_side
+    - what: case
+      name: _right_tent_side_slots
+      operation: subtract
+    - what: case
+      name: _right_tent_side_tabs
+  left_switchplate_tent_side:
+    - what: case
+      name: left_switchplate
+    - what: case
+      name: _left_tent_side_slots
+      operation: subtract
+    - what: case
+      name: _left_tent_side_tabs
+
 # How the case parts stack up around each board, from the bottom up, for the 3D board preview: each part sits on
 # the one below it, and the board's top is level with the top of the gap, the frame it lies in.
 # The right half takes one of three modules on its pogo mount, all on the same keyboard board (the firmware finds
@@ -1006,6 +1153,225 @@ assemblies:
       - name: tent-bumper-bottom
         model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
         where: {ref: mirror_matrix_col6_row0, shift: [0.8kx + 8 - tentBumperD / 2, -4.7ky + 3.6]}
+  # Each half with the side tenting feet (ErgoCai.modules tent-side/side.js) on its thumb side, its switchplate with
+  # their T-slots and tabs (cases *_switchplate_tent_side): stowed; and turned on round to tentLow and about
+  # 15 degrees (_10, _15), the leg's model turned to each foot's gear angle for that tilt (leg-<angle>.glb), as
+  # ergogen turns a part about z only. The case stays level here, and the legs reach down to where the table is with
+  # the half tilted that much on the bumpers by its outer edge. The two feet have the same block, the thumb foot's
+  # turned over (block-turned.glb, with its screws where they are on that foot, its axle and spring), and
+  # the same leg. A foot's models are drawn with x into the case and y along its wall toward the corner it is measured
+  # from, so each goes at its pivot (as outlines._tent_side_slots: the wall's corner, turned along the wall, shifted
+  # out to the case's face and along) turned 180 degrees.
+  ergocai_right_tent_side:
+    stack: [right_bottom, right_gap, right_switchplate_tent_side, right_middle, right_top]
+    pcb:
+      name: ergo_cai_right
+      top: right_gap
+    parts:
+      - &tent_side_right_epaper
+        name: e-paper
+        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
+        at_module: e-paper
+        z: 30
+      - &tent_side_right_joystick
+        name: joystick
+        model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
+        at_module: joystick
+        rotate: 180
+        z: 11.8
+      - &tent_side_right_retainer
+        name: retainer
+        model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/retainer/retainer.glb"
+        at_module: joystick
+        rotate: 180
+        z: 13.4
+      # the feet's blocks and legs, where their pivots are on the case's face
+      - &tent_side_right_block_top
+        name: tent-side-block-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/block.glb"
+        where: &tent_side_right_top
+          - {ref: matrix_col1_row0, shift: [-2.75kx, 1ky + 3]}
+          - {orient: {ref: matrix_col1_row0, shift: [-2.75kx, -4.53ky]}}
+          - {shift: [tentSideFace, tentSideTop]}
+        rotate: 180
+      - &tent_side_right_block_thumb
+        name: tent-side-block-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/block-turned.glb"
+        where: &tent_side_right_thumb
+          - {ref: thumbs_col1_row5, shift: [-0.65kx, -0.65ky]}
+          - {orient: {ref: matrix_col6_row0, shift: [-2.8kx, -4.7ky]}}
+          - {shift: [tentSideFace, tentSideThumb]}
+        rotate: 180
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-0.glb"
+        where: *tent_side_right_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-0.glb"
+        where: *tent_side_right_thumb
+        rotate: 180
+      # the bumpers by the outer edge, as in the tent assemblies; and by the inner edge two more, which the half
+      # stands on with the feet stowed: flush with the straight wall, and by the thumbs, clear of the case's screws
+      # and the tent seats' peg holes in the bottom plate
+      - &tent_side_right_bumper_top
+        name: tent-bumper-top
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: matrix_col6_row0, shift: [0.8kx + 8 - tentBumperD / 2, 1.25ky - 6.25]}
+      - &tent_side_right_bumper_bottom
+        name: tent-bumper-bottom
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: matrix_col6_row0, shift: [0.8kx + 8 - tentBumperD / 2, -4.7ky + 3.6]}
+      - &tent_side_right_side_bumper_top
+        name: tent-side-bumper-top
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: matrix_col0_row0, shift: [-1.75kx - tentSideFace + tentBumperD / 2, 6.5]}
+      - &tent_side_right_side_bumper_thumb
+        name: tent-side-bumper-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: matrix_col0_row0, shift: [-20, -131.5]}
+  ergocai_right_tent_side_10:
+    stack: [right_bottom, right_gap, right_switchplate_tent_side, right_middle, right_top]
+    pcb:
+      name: ergo_cai_right
+      top: right_gap
+    parts:
+      - *tent_side_right_epaper
+      - *tent_side_right_joystick
+      - *tent_side_right_retainer
+      - *tent_side_right_block_top
+      - *tent_side_right_block_thumb
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-140.glb"
+        where: *tent_side_right_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-140.glb"
+        where: *tent_side_right_thumb
+        rotate: 180
+      - *tent_side_right_bumper_top
+      - *tent_side_right_bumper_bottom
+      - *tent_side_right_side_bumper_top
+      - *tent_side_right_side_bumper_thumb
+  ergocai_right_tent_side_15:
+    stack: [right_bottom, right_gap, right_switchplate_tent_side, right_middle, right_top]
+    pcb:
+      name: ergo_cai_right
+      top: right_gap
+    parts:
+      - *tent_side_right_epaper
+      - *tent_side_right_joystick
+      - *tent_side_right_retainer
+      - *tent_side_right_block_top
+      - *tent_side_right_block_thumb
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-110.glb"
+        where: *tent_side_right_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-120.glb"
+        where: *tent_side_right_thumb
+        rotate: 180
+      - *tent_side_right_bumper_top
+      - *tent_side_right_bumper_bottom
+      - *tent_side_right_side_bumper_top
+      - *tent_side_right_side_bumper_thumb
+  ergocai_left_tent_side:
+    stack: [left_bottom, left_gap, left_switchplate_tent_side, left_middle, left_top]
+    pcb:
+      name: ergo_cai_left
+      top: left_gap
+    parts:
+      - &tent_side_left_epaper
+        name: e-paper
+        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
+        at_module: e-paper
+        z: 30
+      # the feet's blocks and legs, where their pivots are on the case's face (the right half's mirror images)
+      - &tent_side_left_block_top
+        name: tent-side-block-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/block-left.glb"
+        where: &tent_side_left_top
+          - {ref: mirror_matrix_col1_row0, shift: [-2.75kx, 1ky + 3]}
+          - {orient: {ref: mirror_matrix_col1_row0, shift: [-2.75kx, -4.53ky]}}
+          - {shift: [tentSideFace, tentSideTop]}
+        rotate: 180
+      - &tent_side_left_block_thumb
+        name: tent-side-block-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/block-turned-left.glb"
+        where: &tent_side_left_thumb
+          - {ref: mirror_thumbs_col1_row5, shift: [-0.65kx, -0.65ky]}
+          - {orient: {ref: mirror_matrix_col6_row0, shift: [-2.8kx, -4.7ky]}}
+          - {shift: [tentSideFace, tentSideThumb]}
+        rotate: 180
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-0-left.glb"
+        where: *tent_side_left_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-0-left.glb"
+        where: *tent_side_left_thumb
+        rotate: 180
+      # the bumpers by the outer edge, as in the tent assemblies; and by the inner edge two more, which the half
+      # stands on with the feet stowed: flush with the straight wall, and by the thumbs, clear of the case's screws
+      # and the tent seats' peg holes in the bottom plate
+      - &tent_side_left_bumper_top
+        name: tent-bumper-top
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: mirror_matrix_col6_row0, shift: [0.8kx + 8 - tentBumperD / 2, 1.25ky - 6.25]}
+      - &tent_side_left_bumper_bottom
+        name: tent-bumper-bottom
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: mirror_matrix_col6_row0, shift: [0.8kx + 8 - tentBumperD / 2, -4.7ky + 3.6]}
+      - &tent_side_left_side_bumper_top
+        name: tent-side-bumper-top
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: mirror_matrix_col0_row0, shift: [-1.75kx - tentSideFace + tentBumperD / 2, 6.5]}
+      - &tent_side_left_side_bumper_thumb
+        name: tent-side-bumper-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent/bumper.glb"
+        where: {ref: mirror_matrix_col0_row0, shift: [-20, -131.5]}
+  ergocai_left_tent_side_10:
+    stack: [left_bottom, left_gap, left_switchplate_tent_side, left_middle, left_top]
+    pcb:
+      name: ergo_cai_left
+      top: left_gap
+    parts:
+      - *tent_side_left_epaper
+      - *tent_side_left_block_top
+      - *tent_side_left_block_thumb
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-140-left.glb"
+        where: *tent_side_left_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-140-left.glb"
+        where: *tent_side_left_thumb
+        rotate: 180
+      - *tent_side_left_bumper_top
+      - *tent_side_left_bumper_bottom
+      - *tent_side_left_side_bumper_top
+      - *tent_side_left_side_bumper_thumb
+  ergocai_left_tent_side_15:
+    stack: [left_bottom, left_gap, left_switchplate_tent_side, left_middle, left_top]
+    pcb:
+      name: ergo_cai_left
+      top: left_gap
+    parts:
+      - *tent_side_left_epaper
+      - *tent_side_left_block_top
+      - *tent_side_left_block_thumb
+      - name: tent-side-leg-top
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-110-left.glb"
+        where: *tent_side_left_top
+        rotate: 180
+      - name: tent-side-leg-thumb
+        model: "github:shiqi-614/ErgoCai.modules/tent-side/leg-120-left.glb"
+        where: *tent_side_left_thumb
+        rotate: 180
+      - *tent_side_left_bumper_top
+      - *tent_side_left_bumper_bottom
+      - *tent_side_left_side_bumper_top
+      - *tent_side_left_side_bumper_thumb
 `
 };
 
