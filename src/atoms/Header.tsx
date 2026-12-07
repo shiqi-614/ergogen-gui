@@ -1,5 +1,6 @@
 import {ReactNode} from "react";
 import styled from "styled-components";
+import {LangMenu} from "../i18n";
 
 const HeaderContainer = styled.div`
       width: 100%;
@@ -19,6 +20,19 @@ const Tools = styled.div`
 `;
 
 const LinkContainer = styled.div`
+      display: flex;
+      align-items: center;
+      gap: 1.5em;
+
+      select {
+        padding: 0.15rem 0.3rem;
+        border: 1px solid #595959;
+        border-radius: 0.2rem;
+        background: #1e1e1e;
+        color: white;
+        font: inherit;
+      }
+
       a {
         color: white;
         text-decoration: none;
@@ -45,6 +59,7 @@ const Header = ({children}: {children?: ReactNode}): JSX.Element => {
                 <a href="https://docs.ergogen.xyz/" target="_blank" rel="noreferrer">
                     Docs
                 </a>
+                <LangMenu/>
             </LinkContainer>
         </HeaderContainer>
     );

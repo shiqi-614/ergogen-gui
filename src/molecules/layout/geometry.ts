@@ -17,6 +17,8 @@ export type Meta = {
     stagger: number,
     spread: number,
     splay: number,
+    // what the column's splay turns about, from its anchor
+    origin?: [number, number],
     mirrored?: boolean,
     row: string,
     zone: { name: string },
@@ -51,7 +53,8 @@ export const rotateAround = (v: Vec, pivot: Vec, degrees: number): Vec => {
     return {x: pivot.x + turned.x, y: pivot.y + turned.y};
 };
 
-export type Computed = { points: Points, units: Units, config: any, paths: Record<string, string>, outlineError?: string };
+// config is the YAML as written, canonical what ergogen made of it (dotted keys nested, $extends merged)
+export type Computed = { points: Points, units: Units, config: any, canonical: any, paths: Record<string, string>, outlineError?: string };
 
 // Only the points (and the outlines, when one is shown) are needed to draw the layout. That still
 // takes ergogen a few hundred milliseconds, so a drag moves things itself and ergogen runs on release.
@@ -72,15 +75,15 @@ export const computePoints = async (text: string, withOutlines: boolean): Promis
                 // origin [0, 0] keeps ergogen's coordinates, with y flipped like the view
                 paths[name] = String((window as any).makerjs.exporter.toSVGPathData(outline.raw, {origin: [0, 0]}));
             }
-            return {points: results.points, units: results.units ?? {}, config, paths};
+            return {points: results.points, units: results.units ?? {}, config, canonical: results.canonical, paths};
         } catch (e: unknown) {
             // a broken outline shouldn't hide the keys
             const results = await window.ergogen.processBasic(input({}), true, () => {});
-            return {points: results.points, units: results.units ?? {}, config, paths: {}, outlineError: String(e)};
+            return {points: results.points, units: results.units ?? {}, config, canonical: results.canonical, paths: {}, outlineError: String(e)};
         }
     }
     const results = await window.ergogen.processBasic(input({}), true, () => {});
-    return {points: results.points, units: results.units ?? {}, config, paths: {}};
+    return {points: results.points, units: results.units ?? {}, config, canonical: results.canonical, paths: {}};
 };
 
 export const evaluator = (units: Units) => (expr: string): number => (window as any).math.evaluate(expr, {...units});

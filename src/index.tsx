@@ -5,6 +5,7 @@ import './index.css';
 
 import Ergogen from './Ergogen';
 import ConfigContextProvider from "./context/ConfigContext";
+import {LangProvider} from "./i18n";
 import Absolem from "./examples/absolem";
 
 const AppContainer = styled.div`
@@ -19,9 +20,11 @@ ReactDOM.render(
   <React.StrictMode>
       <>
           <AppContainer>
+              <LangProvider>
               <ConfigContextProvider initialInput={Absolem.value}>
                 <Ergogen />
               </ConfigContextProvider>
+              </LangProvider>
           </AppContainer>
       </>
   </React.StrictMode>,

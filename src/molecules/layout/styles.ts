@@ -111,6 +111,12 @@ export const OutlineBar = styled.div`
     background: #595959;
   }
 
+  /* a panel the button opens, while it is open */
+  button[aria-pressed=true] {
+    background: #ff9f1c;
+    color: #1e1e1e;
+  }
+
   /* how to edit: under the bar while the pointer (or the keyboard) is on its "?"; clicks go through it */
   .help-text {
     display: none;

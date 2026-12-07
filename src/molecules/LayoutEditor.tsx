@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
+import {Messages, useT} from "../i18n";
 import {
     ATTRS, Attr, Length, addOutline, appendOutline, findAnchorShift, findShift, findSite, findKeySite,
     insertPolygonPoint, isPlainNumber, splitShift, parseLength, plateLines, removePolygonPoint,
@@ -15,6 +16,7 @@ import {
 } from "./layout/styles";
 import ColumnPanel, {Tab} from "./layout/ColumnPanel";
 import OutlinePanel from "./layout/OutlinePanel";
+import HandPanel, {HandOverlay, HandView} from "./layout/HandPanel";
 import {usePanZoom} from "../ui";
 import ErrorBoundary from "../atoms/ErrorBoundary";
 import NewOutline, {OutlineRequest} from "./NewOutline";
@@ -25,8 +27,9 @@ import {Cursor, Drawing, placeNear as placeNearKey, pointAt as snapDrawnPoint} f
 // six decimals: enough for a snapped point to stay exactly in line, and short for round ones
 const exactText = (v: number) => String(Number(v.toFixed(6)));
 
-// what the pointer and the keys do here, shown while the pointer is on the "?" beside the outline menu
-const HELP: [string, string[]][] = [
+// what the pointer and the keys do here, shown while the pointer is on the "?" beside the outline menu (only the
+// Hand's words are in the languages' files so far)
+const HELP = (t: Messages): [string, string[]][] => [
     ['Keys', [
         'Drag a key: moves its column (along it: stagger, across it: spread); the columns after it stay put, hold Shift to take them along',
         "Alt + drag a key: moves its whole zone (the zone's anchor shift)",
@@ -39,6 +42,7 @@ const HELP: [string, string[]][] = [
         'Right-drag: moves the view',
         'Double-click the background, or Fit: the whole board',
     ]],
+    [t.hand.button, [t.hand.help]],
     ['Outlines (pick one in the Outline menu)', [
         'Drag a point (square) or a centre (circle); a point snaps to its neighbours',
         'Click an edge: adds a point there; click a point, then Delete or Backspace: removes it',
@@ -48,6 +52,7 @@ const HELP: [string, string[]][] = [
 
 const LayoutEditor = (): JSX.Element | null => {
     const configContext = useConfigContext();
+    const t = useT();
     const configInput = configContext?.configInput ?? '';
 
     const [points, setPoints] = useState<Points | null>(null);
@@ -62,6 +67,9 @@ const LayoutEditor = (): JSX.Element | null => {
     // the panel's tab: the keys it edits are the ones lit
     const [panelTab, setPanelTab] = useState<Tab>('column');
     const [outline, setOutline] = useState<string>('');
+    // the Hand panel, in the place of the others, and what it draws over the keys
+    const [handOpen, setHandOpen] = useState(false);
+    const [handView, setHandView] = useState<HandView | null>(null);
     const [paths, setPaths] = useState<Record<string, string>>({});
     const [handleAt, setHandleAt] = useState<HandleAt | null>(null);
     const [drawing, setDrawing] = useState<Drawing | null>(null);
@@ -537,6 +545,7 @@ const LayoutEditor = (): JSX.Element | null => {
                             </g>
                         );
                     })}
+                    {handOpen && handView && <HandOverlay view={handView}/>}
                     {outlineInfo?.polygons.filter(() => !!handleAt).map(polygon => (
                         <polygon key={polygon.id} points={polygon.handles.map(h => { const v = handlePosition(h); return `${v.x},${v.y}`; }).join(' ')}
                                  fill="none" stroke="#ff9f1c" strokeWidth={0.4} strokeDasharray="1.5 1" pointerEvents="none"/>
@@ -613,7 +622,14 @@ const LayoutEditor = (): JSX.Element | null => {
                 )}
             </Canvas>
 
-            {!selected && outline && !drawing && (
+            {handOpen && (
+                <ErrorBoundary area="the hand panel" resetKey={configInput}>
+                <HandPanel text={configInput} onCommit={commit} onShow={setHandView} folded={panelFolded} onFold={setPanelFolded}
+                           onClose={() => { setHandOpen(false); setHandView(null); }}/>
+                </ErrorBoundary>
+            )}
+
+            {!handOpen && !selected && outline && !drawing && (
                 <ErrorBoundary area="the outline's panel" resetKey={configInput}>
                 <OutlinePanel outline={outline} text={configInput} onCommit={commit} folded={panelFolded} onFold={setPanelFolded}
                               dxf={configContext.results?.outlines?.[outline]?.dxf} onLight={setLitPart}
@@ -624,7 +640,7 @@ const LayoutEditor = (): JSX.Element | null => {
                 </ErrorBoundary>
             )}
 
-            {selected && (
+            {!handOpen && selected && (
                 <ErrorBoundary area="the panel" resetKey={`${JSON.stringify(selected)} ${configInput}`}>
                 <ColumnPanel
                     column={selected}
@@ -656,9 +672,11 @@ const LayoutEditor = (): JSX.Element | null => {
                     <button title="A new outline" disabled={!!drawing || !points} onClick={() => setNewOutline(true)}>+</button>
                     <button className="secondary" title="Fit the whole board in the view (a double click on the background does it too)"
                             disabled={!points} onClick={fitAll}>Fit</button>
+                    <button className="secondary" aria-pressed={handOpen} disabled={!points} title={t.hand.buttonTitle}
+                            onClick={() => { setHandOpen(!handOpen); setHandView(null); }}>{t.hand.button}</button>
                     <button className="secondary help" aria-label="How to edit the layout" aria-describedby="layout-help">?</button>
                     <div className="help-text" id="layout-help" role="tooltip">
-                        {HELP.map(([title, lines]) => <div key={title}><b>{title}</b>{lines.map(line => <div key={line}>{line}</div>)}</div>)}
+                        {HELP(t).map(([title, lines]) => <div key={title}><b>{title}</b>{lines.map(line => <div key={line}>{line}</div>)}</div>)}
                     </div>
                 </div>
                 {newOutline && <NewOutline onCancel={() => setNewOutline(false)} onCreate={request => { setNewOutline(false); create(request); }}/>}
@@ -677,9 +695,9 @@ const LayoutEditor = (): JSX.Element | null => {
             </OutlineBar>
 
             {/* only when there is something to say: an error, how drawing goes, or what an edit did. The outline's
-                panel is 20rem wide, a column's 16rem, both 0.75rem in */}
+                panel is 20rem wide, the hand's 19rem, a column's 16rem, all 0.75rem in */}
             {(error || drawing || hint) && (
-                <StatusBar $right={selected ? '17.5rem' : outline && !drawing ? '21.5rem' : undefined}>
+                <StatusBar $right={handOpen ? '20.5rem' : selected ? '17.5rem' : outline && !drawing ? '21.5rem' : undefined}>
                     {error ? <ErrorText>{error}</ErrorText> : <span>{drawing
                         ? `Drawing ${drawing.name}: click to add points (each one is a shift from its nearest key), `
                             + 'click the first point or press Enter to finish, Backspace to undo, Esc to cancel'
