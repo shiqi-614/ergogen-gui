@@ -5,6 +5,7 @@ import TrashIcon from "./TrashIcon";
 import {Spinner} from "./Loading";
 import {Button, colors} from "../ui";
 import {saveFile} from "../utils/saveFile";
+import {useT} from "../i18n";
 
 type Props = {
     fileName: string,
@@ -106,22 +107,23 @@ const Failed = styled.div`
 
 const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, onShowError, state,
                          onDownload, downloadTitle, busy}: Props): JSX.Element => {
+    const t = useT();
     const fullName = label || `${fileName}.${extension}`;
     const download = content ? () => saveFile(fullName, content) : onDownload;
     return (
         <Row $previewable={!!preview} $active={active}>
             <IconButton $variant="go" disabled={!download || !!busy} onClick={download}
-                        title={busy ? busy.what : download ? downloadTitle ?? `Download ${fullName}`
-                            : error ? `${fullName} could not be made: there is nothing to download`
-                            : downloadTitle ?? 'Nothing to download'}>
+                        title={busy ? busy.what : download ? downloadTitle ?? t.project.download(fullName)
+                            : error ? t.project.failedDownload(fullName)
+                            : downloadTitle ?? t.project.nothing}>
                 {busy ? <Spinner $size="1rem" role="status" aria-label={busy.what}/> : <DownloadIcon/>}
             </IconButton>
             {error ? (
-                <Failed title={`${error}\n(click to show it in the config)`} data-failed={fileName} onClick={onShowError}>⚠ {fullName}: could not be made</Failed>
+                <Failed title={t.project.showError(error)} data-failed={fileName} onClick={onShowError}>⚠ {t.project.failed(fullName)}</Failed>
             ) : preview ? (
                 <PreviewLink
                     $active={active}
-                    title={`Preview ${fullName}`}
+                    title={t.project.preview(fullName)}
                     aria-current={active || undefined}
                     onClick={()=>{
                         setPreview(preview);
@@ -134,11 +136,10 @@ const DownloadRow = ({fileName, extension, content, preview, label, active = fal
                 <FileName>{fullName}</FileName>
             )}
             {busy ? <Later title={busy.what}>{busy.short}</Later>
-                : state ? <Later title={state === 'pending' ? 'not made yet: opening it or its download makes it'
-                    : 'made before the last change: opening it or its download makes it again'}>
-                    {state === 'pending' ? 'not made yet' : '↻'}</Later> : <span/>}
+                : state ? <Later title={state === 'pending' ? t.project.pendingTitle : t.project.staleTitle}>
+                    {state === 'pending' ? t.project.pending : '↻'}</Later> : <span/>}
             {onDelete ? (
-                <IconButton $variant="danger" title={`Delete ${label || fileName}`} onClick={onDelete}>
+                <IconButton $variant="danger" title={t.project.remove(label || fileName)} onClick={onDelete}>
                     <TrashIcon/>
                 </IconButton>
             ) : <span/>}

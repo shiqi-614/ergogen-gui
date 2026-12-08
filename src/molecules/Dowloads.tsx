@@ -14,6 +14,7 @@ import styled from "styled-components";
 import {useConfigContext} from "../context/ConfigContext";
 import {useContext, useState} from "react";
 import {TabContext} from "../organisms/Tabs";
+import {Messages, useT} from "../i18n";
 
 
 const DownloadsContainer = styled.div`
@@ -80,11 +81,11 @@ const SectionHeader = styled.div`
   }
 `;
 
-// the config section of each project section that holds items ergogen makes
-const SECTION_OF: Record<string, string> = {outlines: 'Outlines', pcbs: 'PCBs', cases: 'Cases', assemblies: 'Assemblies'};
+// the project's sections, each named for the part of the config it holds
+type SectionKey = keyof Omit<Messages['project']['sections'], 'units'>;
 
 // the sections a new item can be added to, and what it is called
-const NEW_ITEM: Record<string, string> = {PCBs: 'PCB', Cases: 'case', Assemblies: 'assembly'};
+const NEW_ITEM: Partial<Record<SectionKey, Deletable>> = {pcbs: 'PCB', cases: 'case', assemblies: 'assembly'};
 
 type Props = {
     setPreview: (key: string) => void,
@@ -114,11 +115,12 @@ type DownloadObj = {
 type DownloadArr = Array<DownloadObj>;
 
 type DownloadSection = {
-    title: string,
+    key: SectionKey,
     items: DownloadArr
 };
 
 const Downloads = ({setPreview, label, previewKey}: Props) => {
+    const t = useT();
     const configContext = useConfigContext();
     const tabContext = useContext(TabContext);
     // sections start closed, a click on the title opens one
@@ -143,22 +145,22 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
         say(first);
         new Promise(drawn => requestAnimationFrame(() => setTimeout(drawn)))
             .then(() => make(say))
-            .catch((e: unknown) => window.alert(`Cannot download ${row}: ${e instanceof Error ? e.message : e}`))
+            .catch((e: unknown) => window.alert(t.project.cannotDownload(row, String(e instanceof Error ? e.message : e))))
             .finally(() => setBusy(b => Object.fromEntries(Object.entries(b).filter(([name]) => name !== row))));
     };
     // what the config has, for the items a run may leave out
     const configured: any = (() => { try { return yaml.load(configInput ?? '') ?? {}; } catch (e: unknown) { return {}; } })();
 
     const sections: Array<DownloadSection> = [];
-    const section = (title: string) => {
+    const section = (key: SectionKey) => {
         const items: DownloadArr = [];
-        sections.push({title, items});
+        sections.push({key, items});
         return items;
     };
 
     if (results?.demo) {
         let rawFileName = label + "_raw";
-        section('Config & points').push({
+        section('config').push({
                 fileName: rawFileName,
                 extension: 'yaml',
                 content: configInput ?? ''
@@ -182,7 +184,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     }
 
     if (results) {
-        const pcbs = section('PCBs');
+        const pcbs = section('pcbs');
         for (const [pcb_name, pcb_data] of Object.entries((results.pcbs ?? {}) as Record<string, { preview?: { kicad_pcb?: string } }>)) {
             if (pcb_data?.preview?.kicad_pcb) {
                 pcbs.push({
@@ -198,7 +200,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
 
 
     if (results) {
-        const cases = section('Cases');
+        const cases = section('cases');
         // the config's cases, made or not: a preview leaves them out unless one is on show (opening it makes them, and a
         // download does, of the config as it is then)
         for (const name of Object.keys(configured.cases ?? {})) {
@@ -207,12 +209,11 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
             const file = `${name}.stl`;
             cases.push({fileName: name, extension: 'stl', content: '', preview: `cases.${name}.stl`,
                 state: !made ? 'pending' : results.casesStale ? 'stale' : undefined,
-                onDownload: making(file, `Making the cases for ${file}…`, async () => {
+                onDownload: making(file, t.project.making(file), async () => {
                     const stl = (await makeCases())?.cases?.[name]?.stl;
                     if (stl) saveFile(file, stl);
                 }),
-                downloadTitle: !made ? `Download ${file}: it is made when clicked`
-                    : results.casesStale ? `Download ${file}: made before the last change, it is made again when clicked` : undefined,
+                downloadTitle: !made ? t.project.madeWhenClicked(file) : results.casesStale ? t.project.madeAgain(file) : undefined,
                 busy: busy[file]});
         }
 
@@ -223,12 +224,12 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
         const [kind, ...rest] = item.split('.');
         // a part of an item (pcbs.right.footprints.diodes) is in the error box: the item itself was made
         if (rest.length !== 1) continue;
-        const found = sections.find(s => s.title === SECTION_OF[kind]);
+        const found = sections.find(s => s.key === kind);
         if (found) found.items.push({fileName: rest.join('.'), extension: '', content: '', label: rest.join('.'), error: message});
     }
 
     if (results?.kicad) {
-        const kicad = section('KiCad projects');
+        const kicad = section('kicad');
         for (const [name, content] of Object.entries(results.kicad)) {
             if (typeof content === "string") {
                 const binaryString = atob(content);
@@ -257,7 +258,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     // the case parts stacked around a board (config.assemblies): shown in the board's 3D view, from which its row
     // downloads them as .glb
     if (results) {
-        const assemblies = section('Assemblies');
+        const assemblies = section('assemblies');
         for (const name of Object.keys(configured.assemblies ?? {})) {
             if (results.errors?.[`assemblies.${name}`]) continue;
             const made = results.assemblies?.[name] as { pcb?: { name: string } } | undefined;
@@ -267,15 +268,14 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
             const shown = glb?.assembly === name ? glb : null;
             assemblies.push({fileName: name, extension: '', content: '', preview: `assemblies.${name}`, label: name,
                 state: !made ? 'pending' : results.casesStale ? 'stale' : undefined,
-                onDownload: shown ? shown.save : making(name, `Making the cases for ${name}.glb…`, async say => {
+                onDownload: shown ? shown.save : making(name, t.project.making(`${name}.glb`), async say => {
                     const now = await makeCases();
                     if (!now?.assemblies?.[name]) return;
                     const file = await exportAssembly(now, name, (done, total) => done < total
-                        ? say(`Loading the 3D models of ${name}: ${done} of ${total}`, `${done}/${total}`) : say(`Exporting ${name}.glb…`));
+                        ? say(t.project.loadingModels(name, done, total), `${done}/${total}`) : say(t.project.exporting(`${name}.glb`)));
                     saveFile(`${name}.glb`, file, 'model/gltf-binary');
                 }),
-                downloadTitle: shown ? (shown.save ? `Download ${name}.glb: the board, its models and the case parts shown, as glTF for Blender and other 3D tools` : shown.why)
-                    : `Download ${name}.glb: the board, its models and its case parts, as glTF for Blender and other 3D tools; it is made when clicked`,
+                downloadTitle: shown ? (shown.save ? t.project.glbShown(`${name}.glb`) : shown.why?.(t)) : t.project.glb(`${name}.glb`),
                 busy: busy[name]});
         }
     }
@@ -283,11 +283,11 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     return (
       <DownloadsContainer>
           <Title>
-              Project
+              {t.project.title}
               {/* a run after the first: the files below are about to change */}
-              {running && results && <Spinner $size="0.9rem" title="Generating…" role="status" aria-label="Generating"/>}
+              {running && results && <Spinner $size="0.9rem" title={t.project.generating} role="status" aria-label={t.project.generatingLabel}/>}
           </Title>
-          {!results && !error && <Loading text="Generating…"/>}
+          {!results && !error && <Loading text={t.project.generating}/>}
           {deleting && (
               // what the preview showed goes with it: Ergogen.tsx then goes back to the layout editor
               <ConfirmDelete kind={deleting.kind} name={deleting.name} onDone={() => setDeleting(null)}/>
@@ -296,19 +296,19 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
           {results && (
               <SectionContainer>
                   <SectionHeader>
-                      <button className="toggle" aria-expanded={!!open.Units} onClick={() => setOpen({...open, Units: !open.Units})}>
-                          <span>{open.Units ? '▾' : '▸'} Units</span>
+                      <button className="toggle" aria-expanded={!!open.units} onClick={() => setOpen({...open, units: !open.units})}>
+                          <span>{open.units ? '▾' : '▸'} {t.project.sections.units}</span>
                           <span>{units.length}</span>
                       </button>
-                      <button className="new" title="A new unit" aria-pressed={adding === 'Units'}
-                              onClick={() => { setAdding('Units'); setOpen({...open, Units: true}); }}>+</button>
+                      <button className="new" title={t.project.add.units} aria-pressed={adding === 'units'}
+                              onClick={() => { setAdding('units'); setOpen({...open, units: true}); }}>+</button>
                   </SectionHeader>
-                  {adding === 'Units' && <NewUnit onClose={() => setAdding(null)}/>}
-                  {open.Units && <UnitList/>}
+                  {adding === 'units' && <NewUnit onClose={() => setAdding(null)}/>}
+                  {open.units && <UnitList/>}
               </SectionContainer>
           )}
           {
-              sections.map(({title, items}) => {
+              sections.map(({key: title, items}) => {
                   const shown = items.filter(download => !download.fileName.startsWith("_"));
                   const what = NEW_ITEM[title];
                   const addable = !!what;
@@ -319,27 +319,26 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
                       <SectionContainer key={title}>
                           <SectionHeader>
                               <button className="toggle" aria-expanded={isOpen} onClick={() => setOpen({...open, [title]: !isOpen})}>
-                                  <span>{isOpen ? '▾' : '▸'} {title}</span>
+                                  <span>{isOpen ? '▾' : '▸'} {t.project.sections[title]}</span>
                                   <span>{shown.length}</span>
                               </button>
                               {addable && (
-                                  <button className="new" title={`A new ${what}`} aria-pressed={adding === title}
+                                  <button className="new" title={t.project.add[title as keyof typeof t.project.add]} aria-pressed={adding === title}
                                           onClick={() => { setAdding(title); setOpen({...open, [title]: true}); }}>+</button>
                               )}
                           </SectionHeader>
-                          {adding === title && title === 'Cases' &&
+                          {adding === title && title === 'cases' &&
                               <NewCase onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
-                          {adding === title && title === 'PCBs' &&
+                          {adding === title && title === 'pcbs' &&
                               <NewPcb onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
-                          {adding === title && title === 'Assemblies' &&
+                          {adding === title && title === 'assemblies' &&
                               <NewAssembly onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
                           {isOpen && shown.map((download, i) =>
                               <DownloadRow key={i} {...download} setPreview={setPreview} setTabIndex={tabContext?.setTabIndex}
                                            active={!!download.preview && download.preview === previewKey}
-                                           onDelete={what ? () => setDeleting({kind: what as Deletable, name: download.fileName}) : undefined}
+                                           onDelete={what ? () => setDeleting({kind: what, name: download.fileName}) : undefined}
                                            onShowError={download.error ? () => {
-                                               const kind = Object.entries(SECTION_OF).find(([, t]) => t === title)?.[0];
-                                               const at = configErrors(configInput ?? '', null, {[`${kind}.${download.fileName}`]: download.error as string})[0];
+                                               const at = configErrors(configInput ?? '', null, {[`${title}.${download.fileName}`]: download.error as string})[0];
                                                if (at) revealLine(at.line, at.column);
                                            } : undefined}/>
                           )}

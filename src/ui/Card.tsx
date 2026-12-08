@@ -3,6 +3,7 @@ import * as RadixTabs from "@radix-ui/react-tabs";
 import styled from "styled-components";
 import {Button} from "./Button";
 import {colors, fontSize, radius, shadow} from "./theme";
+import {useT} from "../i18n";
 
 // A card over a view (the layout editor's panel, a board's parts): a head with its title and a fold arrow, tabs, and a
 // body of fields, notes and a row of actions. Where it sits is up to whoever uses it: styled(CardShell)`top: …`.
@@ -84,8 +85,9 @@ type HeadProps = {
 };
 
 export const CardHead = ({title, subtitle, folded, onFold, actions, foldAt = 'right'}: HeadProps): JSX.Element => {
+    const t = useT();
     const fold = (
-        <Button $variant="ghost" title={folded ? 'Show the card' : 'Fold the card away'} onClick={() => onFold(!folded)}>
+        <Button $variant="ghost" title={folded ? t.unfold : t.fold} onClick={() => onFold(!folded)}>
             {folded ? '▸' : '▾'}
         </Button>
     );

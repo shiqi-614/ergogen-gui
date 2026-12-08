@@ -1,12 +1,14 @@
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useMemo, useState} from "react";
 import styled from "styled-components";
 import {useLocalStorage} from "react-use";
 import {Messages, Msg, useT} from "../../i18n";
-import {About, Actions, Button, CardHead, CardShell, CardTabs, Field, Gap, Section, Status, Tip, colors, fontSize} from "../../ui";
+import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Field, Gap, Section, Status, Tip, colors, fontSize} from "../../ui";
 import {applyEdits} from "../../utils/layoutEdit";
 import {Points, Vec, computePoints} from "./geometry";
-import {DEFAULT_HAND, FINGERS, Fit, Hand, HandShape, Mapping, fitLayout, isMsg, mirrorAxis, mirrorShape} from "./handFit";
-import MeasureFigure, {Measure} from "./MeasureFigure";
+import {
+    DEFAULT_HAND, FINGERS, Finger, Fit, Hand, HandShape, Mapping, PAIRS, estimatedDots, fitLayout, isMsg, mirrorAxis, mirrorShape, withDefaults,
+} from "./handFit";
+import MeasureFigure, {Measure, PaperSide} from "./MeasureFigure";
 
 export const HAND_STORAGE_KEY = 'LOCAL_STORAGE_HAND';
 
@@ -30,7 +32,7 @@ const MEASURES: { section: keyof Messages['hand']['sections'], boxes: [Measure, 
     {section: 'tip', boxes: FINGERS.map(f => [`tip.${f}`, t => t.hand.finger[f]])},
     {section: 'finger', boxes: FINGERS.map(f => [`finger.${f}`, t => t.hand.finger[f]])},
     {section: 'palm', boxes: [['palm', t => t.hand.boxes.palm], ['span', t => t.hand.boxes.span]]},
-    {section: 'thumb', boxes: [['thumb.index', t => t.hand.boxes.thumbIndex], ['thumb.pinky', t => t.hand.boxes.thumbPinky]]},
+    {section: 'thumb', boxes: [['thumb.index', t => t.hand.boxes.thumbIndex], ['thumb.pinky', t => t.hand.boxes.thumbPinky], ['thumb.wrist', t => t.hand.boxes.thumbWrist]]},
 ];
 
 const valueAt = (hand: Hand, path: string): number => path.split('.').reduce((v: any, k) => v?.[k], hand);
@@ -80,7 +82,8 @@ const Table = styled.table`
 const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JSX.Element => {
     const t = useT();
     const [stored, setHand] = useLocalStorage<Hand>(HAND_STORAGE_KEY, DEFAULT_HAND);
-    const hand = stored ?? DEFAULT_HAND;
+    // a new hand only when the kept one changes: the fit runs again for every new one
+    const hand = useMemo(() => withDefaults(stored), [stored]);
     const [tab, setTab] = useState<Tab>('hand');
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     // the measurement the picture shows: the one pointed at, else the last one gone into
@@ -135,10 +138,11 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
             return rest;
         });
     };
-    const box = (path: string, label: string, unit: string, help?: string) => (
-        <Field key={path} label={label} unit={unit} title={help}>
+    const box = (path: string, label: string, unit: string, help?: string, disabled = false) => (
+        <Field key={path} label={label} unit={unit} title={disabled ? t.hand.unused : help}>
             <input
                 name={path}
+                disabled={disabled}
                 inputMode="decimal"
                 value={drafts[path] ?? String(valueAt(hand, path) ?? '')}
                 onChange={e => setDrafts({...drafts, [path]: e.target.value})}
@@ -148,12 +152,14 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
         </Field>
     );
     // a measurement's box, which the picture shows while it is pointed at, or since it was gone into
-    const measured = (path: Measure, label: string) => (
+    const measured = (path: Measure, label: string, disabled = false) => (
         <div key={path} className={path === measure ? 'measuring' : undefined}
              onFocus={() => setFocused(path)} onMouseEnter={() => setPointed(path)} onMouseLeave={() => setPointed(null)}>
-            {box(path, label, 'mm')}
+            {box(path, label, 'mm', undefined, disabled)}
         </div>
     );
+    // the dots on paper on or off: the first time on, their boxes start from where the span and reach rest the tips
+    const setPaper = (paper: boolean) => setHand({...hand, ...(paper && !(hand.line && hand.between) ? estimatedDots(hand) : {}), paper});
 
     const apply = () => {
         onCommit(fitted);
@@ -189,6 +195,12 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
                         {choices.zones.map(zone => <option key={zone} value={zone}>{zone}</option>)}
                     </select>
                 </Field>
+                {used.thumbs && (
+                    <Check title={t.hand.fanTitle}>
+                        <input type="checkbox" name="fan" checked={used.fan} onChange={e => setMapping({...used, fan: e.target.checked})}/>
+                        {t.hand.fan}
+                    </Check>
+                )}
                 {items.length ? (
                     <Table>
                         <thead><tr><th/><th>{t.hand.setting}</th><th>{t.hand.now}</th><th>{t.hand.fitted}</th></tr></thead>
@@ -235,9 +247,24 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
                                 {MEASURES.map(({section, boxes}) => (
                                     <React.Fragment key={section}>
                                         <Section>{t.hand.sections[section]}</Section>
-                                        {boxes.map(([path, label]) => measured(path, label(t)))}
+                                        {boxes.map(([path, label]) => measured(path, label(t), path === 'span' && hand.paper))}
                                     </React.Fragment>
                                 ))}
+                                <Section>{t.hand.sections.paper}</Section>
+                                <Check title={t.hand.paperTitle}>
+                                    <input type="checkbox" name="paper" checked={hand.paper} onChange={e => setPaper(e.target.checked)}/>
+                                    {t.hand.paper}
+                                </Check>
+                                {hand.paper && (
+                                    <>
+                                        {/* the finger of the dot's box on show, else the middle one */}
+                                        <PaperSide hand={hand} finger={/^(line|between)\./.test(measure) ? measure.split('.')[1] as Finger : 'middle'}/>
+                                        <About>{t.hand.toLine}</About>
+                                        {FINGERS.map(f => measured(`line.${f}`, t.hand.finger[f]))}
+                                        <About>{t.hand.toNext}</About>
+                                        {PAIRS.map(p => measured(`between.${p}`, t.hand.pair[p]))}
+                                    </>
+                                )}
                                 <Actions>
                                     <Button onClick={() => setHand(DEFAULT_HAND)}>{t.hand.defaults}</Button>
                                     <Gap/>
@@ -248,8 +275,12 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
                         {tab === 'recommended' && (
                             <>
                                 {/* reach first: it stays when the fit can't be made, so that it can be changed back */}
-                                {box('reach', t.hand.reach, '%', t.hand.how.reach)}
-                                <MeasureFigure hand={hand} measure="reach"/>
+                                {hand.paper ? <About>{t.hand.paperUsed}</About> : (
+                                    <>
+                                        {box('reach', t.hand.reach, '%', t.hand.how.reach)}
+                                        <MeasureFigure hand={hand} measure="reach"/>
+                                    </>
+                                )}
                                 {typeof fit === 'object' && fit ? fitBody(fit) : <Status>{isMsg(fit) ? fit(t) : t.hand.fitting}</Status>}
                             </>
                         )}
@@ -274,8 +305,9 @@ export const HandOverlay = ({view}: { view: HandView }): JSX.Element => {
             {view.hands.map((hand, i) => (
                 <g key={i}>
                     <polygon points={line(hand.palm)} fill="rgba(77, 171, 247, 0.12)" stroke="#4dabf7" strokeWidth={0.4}/>
+                    {/* each finger from its knuckle, the thumb from the joint at its base it swings about */}
                     {hand.fingers.map(f => (
-                        <line key={f.name} x1={f.from.x} y1={f.from.y} x2={f.to.x} y2={f.to.y}
+                        <line key={f.name} data-finger={i === 0 ? f.name : undefined} x1={f.from.x} y1={f.from.y} x2={f.to.x} y2={f.to.y}
                               stroke="rgba(77, 171, 247, 0.22)" strokeWidth={f.width} strokeLinecap="round"/>
                     ))}
                     {/* where each tip rests: the middle of the key under it */}

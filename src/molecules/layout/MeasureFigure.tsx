@@ -5,20 +5,23 @@ import styled from "styled-components";
 import {Messages, useT} from "../../i18n";
 import {colors, fontSize} from "../../ui";
 import {Vec, rotate} from "./geometry";
-import {DEFAULT_HAND, FINGERS, Finger, Hand, HandModel, Placement, handModel, handShape, isMsg} from "./handFit";
+import {DEFAULT_HAND, FINGERS, Finger, Hand, HandModel, PAIRS, Pair, Placement, handModel, handShape, isMsg} from "./handFit";
 
-export type Measure = `tip.${Finger}` | `finger.${Finger}` | 'palm' | 'span' | 'thumb.index' | 'thumb.pinky' | 'reach';
+export type Measure = `tip.${Finger}` | `finger.${Finger}` | 'palm' | 'span' | 'thumb.index' | 'thumb.pinky' | 'thumb.wrist'
+    | `line.${Finger}` | `between.${Pair}` | 'reach';
 
 // the figure's height on the card (px), and how far the relaxed thumb turns out from the hand's axis when flat
 const HEIGHT = 150, REACH_HEIGHT = 80, THUMB_OUT = 35;
 const ARROW = 'hand-measure-arrow';
 
 // the words for each measurement: those of a finger say which, the others are their own
-const KEYS = {palm: 'palm', span: 'span', 'thumb.index': 'thumbIndex', 'thumb.pinky': 'thumbPinky', reach: 'reach'} as const;
+const KEYS = {palm: 'palm', span: 'span', 'thumb.index': 'thumbIndex', 'thumb.pinky': 'thumbPinky', 'thumb.wrist': 'thumbWrist', reach: 'reach'} as const;
 
 const words = (t: Messages, measure: Measure): { name: string, how: string } => {
-    const [kind, finger] = measure.split('.') as ['tip' | 'finger', Finger];
-    if (kind === 'tip' || kind === 'finger') return {name: t.hand.name[kind](finger), how: t.hand.how[kind](finger)};
+    const [kind, finger] = measure.split('.') as ['tip' | 'finger' | 'line' | 'between', Finger & Pair];
+    if (kind === 'tip' || kind === 'finger' || kind === 'line' || kind === 'between') {
+        return {name: t.hand.name[kind](finger), how: t.hand.how[kind](finger)};
+    }
     const key = KEYS[measure as keyof typeof KEYS];
     return {name: t.hand.name[key], how: t.hand.how[key]};
 };
@@ -62,9 +65,10 @@ const frame = (points: Vec[], pad: number) => {
     return {viewBox: `${x} ${y} ${Math.max(...xs) + pad - x} ${Math.max(...ys) + pad - y}`, aspect: (Math.max(...xs) + pad - x) / (Math.max(...ys) + pad - y)};
 };
 
-// The hand, flat and palm up (its thumb on the right) or resting on the keys from above (palm down)
+// The hand, flat and palm up (its thumb on the right), or resting on the keys from above (palm down) with the line along
+// its wrist crease
 const HandDrawing = ({model, hand, measure, label}: { model: HandModel, hand: Hand, measure: Measure, label: string }) => {
-    const flat = !['span', 'thumb.index', 'thumb.pinky'].includes(measure);
+    const flat = /^(tip|finger)\.|^palm$/.test(measure);
     // flat, the fingers are straight and together: each tip straight ahead of its knuckle, the thumb out to its side
     const tip = flat ? Object.fromEntries(FINGERS.map(f => [f, {x: model.knuckle[f].x, y: hand.tip[f]}])) as Record<Finger, Vec> : model.tip;
     const out = rotate({x: 0, y: Math.hypot(model.thumb.x - model.pivot.x, model.thumb.y - model.pivot.y)}, THUMB_OUT);
@@ -79,14 +83,16 @@ const HandDrawing = ({model, hand, measure, label}: { model: HandModel, hand: Ha
         return {...f, end: {x: f.to.x - (f.to.x - f.from.x) * back, y: f.to.y - (f.to.y - f.from.y) * back}};
     });
     // from where to where the measurement goes
-    const [kind, finger] = measure.split('.') as [string, Finger];
+    const [kind, finger] = measure.split('.') as [string, Finger & Pair];
     const knuckles = Math.min(model.knuckle.index.y, model.knuckle.pinky.y) - 4;
     const lines: Record<string, () => [Vec, Vec]> = {
         tip: () => [{x: tip[finger].x, y: 0}, tip[finger]],
+        line: () => [{x: tip[finger].x, y: 0}, tip[finger]],
+        between: () => [tip[finger], tip[FINGERS[PAIRS.indexOf(finger) + 1]]],
         finger: () => [model.knuckle[finger], tip[finger]],
         palm: () => [{x: -model.palm / 2, y: knuckles}, {x: model.palm / 2, y: knuckles}],
         span: () => [tip.index, tip.pinky],
-        thumb: () => [thumb, tip[finger]],
+        thumb: () => [thumb, measure === 'thumb.wrist' ? model.pivot : tip[finger]],
     };
     const [from, to] = lines[kind]();
     // framed with each finger's width about its ends
@@ -104,8 +110,11 @@ const HandDrawing = ({model, hand, measure, label}: { model: HandModel, hand: Ha
                     {fingers.slice(0, 4).map(f => <line key={f.name} x1={f.from.x - f.width / 2} y1={f.from.y} x2={f.from.x + f.width / 2} y2={f.from.y}/>)}
                 </g>
             ) : (
-                // where the tips rest
-                [...FINGERS.map(f => tip[f]), thumb].map(screen).map((v, i) => <circle key={i} cx={v.x} cy={v.y} r={2} fill={TIP}/>)
+                <>
+                    {/* the line along the wrist crease, from its end on the thumb's side, and where the tips rest */}
+                    <line x1={model.pivot.x} y1={0} x2={0.45 * model.palm} y2={0} stroke={CREASE} strokeWidth={0.8}/>
+                    {[...FINGERS.map(f => tip[f]), thumb].map(screen).map((v, i) => <circle key={i} cx={v.x} cy={v.y} r={2} fill={TIP}/>)}
+                </>
             )}
             <Span a={screen(from)} b={screen(to)}/>
         </svg>
@@ -155,6 +164,70 @@ const ReachDrawing = ({hand, label}: { hand: Hand, label: string }) => {
             <rect x={tip.x - 9} y={tip.y + width / 2} width={18} height={5} rx={1} fill="none" stroke={colors.label} strokeWidth={0.8}/>
             <Span a={{x: 0, y: under}} b={{x: tip.x, y: under}}/>
         </svg>
+    );
+};
+
+// how much each joint of a finger resting on the keys bends (degrees: at its knuckle, its middle joint and its last), and
+// the side view's height (px)
+const CURL = [30, 40, 20], SIDE_HEIGHT = 70;
+
+const Side = styled.div`
+  margin-bottom: 0.4rem;
+  color: ${colors.muted};
+  font-size: ${fontSize.small};
+`;
+
+// The hand from the side, resting on paper the way it rests on the keys, to show where the dots and the line go: the
+// forearm and the wrist on the paper, the wrist crease right over the line; the finger's joints bent as in typing (CURL),
+// the palm tilted up just enough for the tip to rest on the paper, on its dot. The arrow is the length to take, on the
+// paper from the line to the dot. Drawn to the finger's and the palm's sizes; the bend is a typical one, not the dot's.
+export const PaperSide = ({hand, finger}: { hand: Hand, finger: Finger }): JSX.Element => {
+    const t = useT();
+    const sizes = isMsg(handModel(hand, 1)) ? DEFAULT_HAND : hand;
+    // how thick, from the side: the wrist, the palm at the knuckles, and each of the finger's bones
+    const wrist = 0.45 * sizes.palm, width = 0.85 * sizes.palm / 4, knuckle = 1.5 * width, bones = [1, 0.9, 0.8].map(b => b * width);
+    // the palm to the knuckle, then the finger's bones (about 45, 30 and 25 % of it)
+    const lengths = [sizes.tip[finger] - sizes.finger[finger], ...[0.45, 0.3, 0.25].map(b => b * sizes.finger[finger])];
+    // the wrist's middle, the knuckle, the two joints and the tip, the palm tilted up by tilt degrees (y down, the paper's
+    // top at 0)
+    const joints = (tilt: number) => lengths.reduce((at, length, i) => {
+        const last = at[at.length - 1], a = (tilt - CURL.slice(0, i).reduce((sum, c) => sum + c, 0)) * Math.PI / 180;
+        return [...at, {x: last.x + length * Math.cos(a), y: last.y - length * Math.sin(a)}];
+    }, [{x: 0, y: -wrist / 2}]);
+    // a halving search finds the tilt that rests the tip on the paper
+    let [low, high] = [-30, 60];
+    for (let step = 0; step < 30; step++) {
+        const middle = (low + high) / 2;
+        if (joints(middle)[4].y > -bones[2] / 2) low = middle;
+        else high = middle;
+    }
+    const at = joints(low), dot = at[4].x, back = -0.5 * lengths[0], under = 6;
+    // the palm, as thick as the wrist where it starts and narrowing to the knuckle
+    const [w, k] = at, n = {x: (k.y - w.y) / lengths[0], y: (w.x - k.x) / lengths[0]};
+    const palm = [[w, wrist], [k, knuckle], [k, -knuckle], [w, -wrist]].map(([v, thick]) => {
+        const [p, half] = [v as Vec, (thick as number) / 2];
+        return `${p.x + n.x * half},${p.y + n.y * half}`;
+    });
+    const {viewBox} = frame([{x: back - wrist / 2, y: Math.min(-wrist, k.y - knuckle)}, {x: dot + width / 2, y: under + 3}], 2);
+    return (
+        <Side data-side={finger}>
+            <svg viewBox={viewBox} width="100%" height={SIDE_HEIGHT} role="img" aria-label={t.hand.side}>
+                <Arrows/>
+                <rect x={back - wrist / 2} y={0} width={dot + width / 2 - back + wrist / 2} height={1.5} fill={colors.label}/>
+                <line x1={back} y1={-wrist / 2} x2={0} y2={-wrist / 2} stroke={HAND} strokeWidth={wrist} strokeLinecap="round"/>
+                <polygon points={palm.join(' ')} fill={HAND}/>
+                <circle cx={k.x} cy={k.y} r={knuckle / 2} fill={HAND}/>
+                {bones.map((thick, i) => (
+                    <line key={i} data-bone={i} x1={at[i + 1].x} y1={at[i + 1].y} x2={at[i + 2].x} y2={at[i + 2].y} stroke={HAND} strokeWidth={thick}
+                          strokeLinecap="round"/>
+                ))}
+                {/* the line along the wrist crease, seen end on, and the dot under the fingertip */}
+                <line x1={0} y1={-2} x2={0} y2={under + 2} stroke={CREASE} strokeWidth={0.8}/>
+                <circle cx={dot} cy={0} r={2} fill={TIP}/>
+                <Span a={{x: 0, y: under}} b={{x: dot, y: under}}/>
+            </svg>
+            {t.hand.side}
+        </Side>
     );
 };
 

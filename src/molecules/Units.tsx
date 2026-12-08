@@ -4,6 +4,7 @@ import styled from "styled-components";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field, colors, fontSize, radius} from "../ui";
 import {appendEntry, applyEdits, deleteUnit, isPlainNumber, nudge, unitEntries, unitMentions} from "../utils/layoutEdit";
+import {useT} from "../i18n";
 
 // The config's units and variables, at the top of the project list: what each is written as, what an expression comes to
 // and how often the config uses it. A changed value is written as typed and everything made again, so the preview
@@ -96,6 +97,7 @@ export const useUnits = () => {
 };
 
 export const UnitList = (): JSX.Element | null => {
+    const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
     const entries = useUnits();
@@ -108,7 +110,7 @@ export const UnitList = (): JSX.Element | null => {
 
     const write = (index: number, value: string) => {
         const site = entries[index].site;
-        if (typeof site === 'string') return setNote(`Can't change ${entries[index].name}: ${site}`);
+        if (typeof site === 'string') return setNote(t.project.units.cantChange(entries[index].name, site));
         if (value === site.raw) return;
         setNote(null);
         configContext.setConfigInput(applyEdits(text, [{site, value}]));
@@ -121,18 +123,18 @@ export const UnitList = (): JSX.Element | null => {
     const remove = (index: number) => {
         const {name, section} = entries[index];
         const uses = unitMentions(text, name);
-        const shown = uses.slice(0, 8).map(u => `  ${u}`).join('\n') + (uses.length > 8 ? `\n  … ${uses.length - 8} more` : '');
-        if (!window.confirm(`Delete ${section}.${name}?` + (uses.length ? `\nThese lines use it and will need another value:\n${shown}` : ''))) return;
+        const shown = uses.slice(0, 8).map(u => `  ${u}`).join('\n') + (uses.length > 8 ? `\n  ${t.project.units.more(uses.length - 8)}` : '');
+        if (!window.confirm(t.project.units.confirm(`${section}.${name}`) + (uses.length ? `\n${t.project.units.usedBy}\n${shown}` : ''))) return;
         try {
             configContext.setConfigInput(deleteUnit(text, section, name));
         } catch (err: unknown) {
-            setNote(`Can't delete ${name}: ${err instanceof Error ? err.message : String(err)}`);
+            setNote(t.project.units.cantDelete(name, err instanceof Error ? err.message : String(err)));
         }
     };
 
     return (
         <List ref={list} className={width && width < NARROW ? 'narrow' : undefined}>
-            {entries.length === 0 && <div className="group">no units of its own</div>}
+            {entries.length === 0 && <div className="group">{t.project.units.none}</div>}
             {entries.map((entry, index) => {
                 const uses = unitMentions(text, entry.name);
                 const first = index === 0 || entries[index - 1].section !== entry.section;
@@ -142,7 +144,7 @@ export const UnitList = (): JSX.Element | null => {
                         <div className="unit">
                             <span className={`name${entry.comment ? ' documented' : ''}`} title={entry.comment || entry.name}>{entry.name}</span>
                             <input value={drafts[entry.name] ?? entry.raw} aria-label={entry.name} disabled={typeof entry.site === 'string'}
-                                   title={typeof entry.site === 'string' ? entry.site : '↑ ↓ nudge by 0.1 (Shift 1, Alt 0.01)'}
+                                   title={typeof entry.site === 'string' ? entry.site : t.project.units.nudge}
                                    onChange={e => setDrafts({...drafts, [entry.name]: e.target.value})}
                                    onBlur={() => commit(index)}
                                    onKeyDown={e => {
@@ -156,9 +158,9 @@ export const UnitList = (): JSX.Element | null => {
                                        }
                                    }}/>
                             {/* what an expression comes to; a plain number is that already */}
-                            <span className="value" title="what it comes to">{isPlainNumber(entry.raw) ? '' : `= ${format(values[entry.name])}`}</span>
-                            <span className={`uses${uses.length ? '' : ' unused'}`} title={uses.length ? uses.join('\n') : 'nothing uses it'}>{uses.length} use{uses.length === 1 ? '' : 's'}</span>
-                            <Button $variant="ghost" title={`Delete ${entry.name}`} onClick={() => remove(index)}>×</Button>
+                            <span className="value" title={t.project.units.value}>{isPlainNumber(entry.raw) ? '' : `= ${format(values[entry.name])}`}</span>
+                            <span className={`uses${uses.length ? '' : ' unused'}`} title={uses.length ? uses.join('\n') : t.project.units.unused}>{t.project.units.uses(uses.length)}</span>
+                            <Button $variant="ghost" title={t.project.remove(entry.name)} onClick={() => remove(index)}>×</Button>
                         </div>
                     </div>
                 );
@@ -172,6 +174,7 @@ type NewProps = { onClose: () => void };
 
 // a new unit, at the end of the units (where it can use all the others)
 export const NewUnit = ({onClose}: NewProps): JSX.Element | null => {
+    const t = useT();
     const configContext = useConfigContext();
     const entries = useUnits();
     const [name, setName] = useState('');
@@ -180,31 +183,31 @@ export const NewUnit = ({onClose}: NewProps): JSX.Element | null => {
     if (!configContext) return null;
     const create = () => {
         const n = name.trim(), v = value.trim();
-        if (!/^[A-Za-z_$][\w$]*$/.test(n)) return setNote('Name it with letters, digits or _, starting with a letter');
-        if (entries.some(e => e.name === n)) return setNote(`There already is a unit called ${n}`);
-        if (!v) return setNote('Give it a value: a number, or an expression of other units, like 2kx or funnelWide + 2');
+        if (!/^[A-Za-z_$][\w$]*$/.test(n)) return setNote(t.project.newUnit.nameRule);
+        if (entries.some(e => e.name === n)) return setNote(t.project.newUnit.exists(n));
+        if (!v) return setNote(t.project.newUnit.noValue);
         try {
             configContext.setConfigInput(appendEntry(configContext.configInput ?? '', ['units'], n, [], v));
             onClose();
         } catch (err: unknown) {
-            setNote(`Can't add it: ${err instanceof Error ? err.message : String(err)}`);
+            setNote(t.project.newUnit.cantAdd(err instanceof Error ? err.message : String(err)));
         }
     };
     return (
-        <Dialog title="New unit" onClose={onClose}>
-            <Field label="Name">
-                <input autoFocus placeholder="unit name" value={name} onChange={e => setName(e.target.value)}
+        <Dialog title={t.project.newUnit.title} onClose={onClose}>
+            <Field label={t.project.name}>
+                <input autoFocus placeholder={t.project.newUnit.placeholder} value={name} onChange={e => setName(e.target.value)}
                        onKeyDown={e => e.key === 'Enter' && create()}/>
             </Field>
-            <Field label="Value">
-                <input placeholder="e.g. 1.75, 2kx, funnelWide + 2" value={value} onChange={e => setValue(e.target.value)}
+            <Field label={t.project.newUnit.value}>
+                <input placeholder={t.project.newUnit.valuePlaceholder} value={value} onChange={e => setValue(e.target.value)}
                        onKeyDown={e => e.key === 'Enter' && create()}/>
             </Field>
-            <div className="hint">in mm; it can use any unit above it, and the ones after it can use it</div>
+            <div className="hint">{t.project.newUnit.hint}</div>
             {note && <div className="note">{note}</div>}
             <div className="buttons">
-                <Button onClick={onClose}>Cancel</Button>
-                <Button $variant="go" onClick={create}>Add</Button>
+                <Button onClick={onClose}>{t.project.cancel}</Button>
+                <Button $variant="go" onClick={create}>{t.project.create}</Button>
             </div>
         </Dialog>
     );

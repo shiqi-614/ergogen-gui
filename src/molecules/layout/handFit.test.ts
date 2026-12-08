@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {
-    Anchor, DEFAULT_HAND, FINGERS, Hand, HandModel, attrsBetween, fitThumb, handModel, handProblem, isMsg, nextColumn, placeHand, stretchDrop,
-    zoneAnchor,
+    Anchor, DEFAULT_HAND, FINGERS, Hand, HandModel, PAIRS, attrsBetween, bend, estimatedDots, fitThumb, handModel, handProblem, isMsg,
+    nextColumn, placeHand, straighten, stretchDrop, withDefaults, zoneAnchor,
 } from "./handFit";
 import {rotate} from "./geometry";
 import en from "../../i18n/en";
@@ -60,7 +60,8 @@ describe('hand', () => {
         expect(handProblem(hand({palm: 0}))?.(en)).toMatch(/above 0/);
         expect(handProblem(hand({finger: {...DEFAULT_HAND.finger, ring: 200}}))?.(en)).toMatch(/ring/);
         expect(handProblem(hand({reach: 30}))?.(en)).toMatch(/Reach/);
-        expect(handProblem(hand({thumb: {index: 110, pinky: 100}}))?.(en)).toMatch(/thumb/);
+        expect(handProblem(hand({thumb: {index: 110, pinky: 100, wrist: 122}}))?.(en)).toMatch(/thumb/);
+        expect(handProblem(hand({thumb: {...DEFAULT_HAND.thumb, wrist: 0}}))?.(en)).toMatch(/above 0/);
     });
 
     it('says it in the language picked', () => {
@@ -103,9 +104,26 @@ describe('hand', () => {
             // the gap is the least that keeps the columns a pitch apart at the top row
             const nearest = Math.min(...FINGERS.slice(1).map((f, i) =>
                 model.gap + rows.above * (Math.sin(model.angle[f] * Math.PI / 180) - Math.sin(model.angle[FINGERS[i]] * Math.PI / 180))));
-            expect(model.gap).toBeGreaterThan(model.spanGap);
+            expect(model.gap).toBeGreaterThan(model.ownGap);
             near(nearest, 19, 4);
         }
+    });
+
+    it("swings the thumb about the point of the wrist crease the thumb's length from its tip, nearer the crease's end", () => {
+        const model = modelOf(DEFAULT_HAND, 19);
+        near(model.pivot.y, 0);
+        near(Math.hypot(model.thumb.x - model.pivot.x, model.thumb.y - model.pivot.y), DEFAULT_HAND.thumb.wrist);
+        // of the two points of the crease that far from the tip, the one nearer the crease's end on the thumb's side
+        const [end, other] = [-0.4 * DEFAULT_HAND.palm, 2 * model.thumb.x - model.pivot.x];
+        expect(Math.abs(model.pivot.x - end)).toBeLessThan(Math.abs(other - end));
+        // a longer thumb with its tip where it was comes from further along the crease
+        const longer = modelOf(hand({thumb: {...DEFAULT_HAND.thumb, wrist: 130}}), 19);
+        near(Math.hypot(longer.thumb.x - longer.pivot.x, longer.thumb.y), 130);
+        expect(longer.pivot.x).toBeGreaterThan(model.pivot.x);
+        // a thumb shorter than its tip is ahead of the crease doesn't reach it
+        const short = handModel(hand({thumb: {...DEFAULT_HAND.thumb, wrist: model.thumb.y - 1}}), 19);
+        expect(isMsg(short) && short(en)).toMatch(/wrist crease/);
+        expect(isMsg(short) && short(zh)).toMatch(/^拇指尖到手腕横纹/);
     });
 
     it("says when a span can't hold the stagger", () => {
@@ -132,6 +150,61 @@ describe('hand', () => {
             const across = rotate({x: 1, y: 0}, 10);
             expect(Math.sign((pinky.x - tip.x) * across.x + (pinky.y - tip.y) * across.y)).toBe(side);
         }
+    });
+});
+
+describe('dots on paper', () => {
+    const line = {index: 170, middle: 181, ring: 175, pinky: 152};
+    const between = {index: 22, middle: 21, ring: 30};
+    const paper = (change: Partial<Hand> = {}) => hand({paper: true, line, between, ...change});
+
+    it('rests each tip as far from the crease as its dot is from the line, the dots as far apart as measured, centred', () => {
+        // a pitch the dots are all further apart than: they aren't spread
+        const model = modelOf(paper(), 15);
+        for (const f of FINGERS) near(model.tip[f].y, line[f]);
+        PAIRS.forEach((f, i) => {
+            const next = model.tip[FINGERS[i + 1]];
+            near(Math.hypot(next.x - model.tip[f].x, next.y - model.tip[f].y), between[f]);
+        });
+        near(FINGERS.reduce((sum, f) => sum + model.tip[f].x, 0) / 4, 0);
+        near(model.gap, model.ownGap);
+        // the span and the reach aren't used
+        const other = modelOf(paper({span: 40, reach: 30}), 15);
+        for (const f of FINGERS) near(other.tip[f].x, model.tip[f].x);
+    });
+
+    it('spreads the dots out about the middle when two are nearer than a pitch, as little as keeps them a pitch apart', () => {
+        const model = modelOf(paper(), 21);
+        const nearest = Math.min(...PAIRS.map((f, i) => model.tip[FINGERS[i + 1]].x - model.tip[f].x));
+        near(nearest, 21, 4);
+        expect(model.gap).toBeGreaterThan(model.ownGap);
+        near(FINGERS.reduce((sum, f) => sum + model.tip[f].x, 0) / 4, 0);
+        for (const f of FINGERS) near(model.tip[f].y, line[f]);
+    });
+
+    it('uses the dots only when they are on and all there', () => {
+        const reach = modelOf(DEFAULT_HAND, 19);
+        expect(modelOf(hand({line, between}), 19).tip).toEqual(reach.tip);
+        expect(modelOf(withDefaults({...DEFAULT_HAND, paper: true, line}), 19).tip).toEqual(reach.tip);
+    });
+
+    it('starts the dots where the span and the reach rest the tips, so that turning them on changes little', () => {
+        const dots = estimatedDots(DEFAULT_HAND);
+        const [reach, own] = [modelOf(DEFAULT_HAND, 0), modelOf(paper(dots), 0)];
+        for (const f of FINGERS) {
+            near(own.tip[f].x, reach.tip[f].x, 1);
+            near(own.tip[f].y, reach.tip[f].y, 1);
+        }
+    });
+
+    it('says what is wrong with the dots, in the language picked', () => {
+        expect(handProblem(paper({line: {...line, ring: 0}}))?.(en)).toMatch(/above 0/);
+        expect(handProblem(paper({line: {...line, ring: 190}}))?.(en)).toMatch(/ring/);
+        expect(handProblem(paper({line: {...line, ring: 190}}))?.(zh)).toMatch(/无名指/);
+        // two dots no further apart than one is ahead of the other
+        const apart = handModel(paper({between: {...between, middle: 5}}), 19);
+        expect(isMsg(apart) && apart(en)).toMatch(/^The middle and ring dots can't be 5 mm apart/);
+        expect(isMsg(apart) && apart(zh)).toMatch(/^中指和无名指的点相距 5 mm/);
     });
 });
 
@@ -168,5 +241,54 @@ describe('thumbs', () => {
         const row = rotate({x: 1, y: 0}, keys[solved.home].r + solved.rotate - rotateNow);
         near(row.x * (tip.x - pivot.x) + row.y * (tip.y - pivot.y), 0);
         expect(Math.abs(solved.rotate - rotateNow)).toBeLessThan(90);
+    });
+});
+
+describe('fan', () => {
+    const pivot = {x: 30, y: -100}, tip = {x: 0, y: 0};
+    const radius = Math.hypot(tip.x - pivot.x, tip.y - pivot.y);
+    // the direction whose up points out from the pivot at the tip: a key there stands square to the arc
+    const square = Math.atan2(-(tip.x - pivot.x), tip.y - pivot.y) * 180 / Math.PI;
+    const along = rotate({x: 1, y: 0}, square), out = rotate({x: 0, y: 1}, square);
+    const at = (s: number, n: number) => ({x: tip.x + s * along.x + n * out.x, y: tip.y + s * along.y + n * out.y});
+
+    it('bends a place onto the arc: as far along it as along the tangent, as far out as from it, turned with it', () => {
+        const home = bend(tip, pivot, {at: tip, r: square});
+        near(home.at.x, tip.x);
+        near(home.at.y, tip.y);
+        near(home.r, square);
+        for (const [s, n] of [[19, 0], [-38, 0], [20, 9.5], [-21, -9.5]]) {
+            const bent = bend(tip, pivot, {at: at(s, n), r: square});
+            near(Math.hypot(bent.at.x - pivot.x, bent.at.y - pivot.y), radius + n);
+            // turned by the angle of the arc between: still square to it
+            near(bent.r - square, -s / radius * 180 / Math.PI);
+            const radial = Math.atan2(-(bent.at.x - pivot.x), bent.at.y - pivot.y) * 180 / Math.PI;
+            near(bent.r, radial);
+        }
+    });
+
+    it('straightens what it bent back to the row it was, whichever way the keys face, and leaves a row not bent as it is', () => {
+        // a row of keys with steps and staggers, all turned as the home key (the third) is
+        const steps = [[0, 0], [19, 9.5], [21, -4], [17, 0], [19, 6]];
+        for (const flip of [0, 180]) {
+            const r = square + flip, sign = flip ? -1 : 1;
+            let [s, n] = [-57, 3];
+            const row = steps.map(([ds, dn]) => {
+                [s, n] = [s + sign * ds, n + sign * dn];
+                return {at: at(s - (-57 + sign * 40), n - (3 + sign * 5.5)), r};
+            });
+            near(row[2].at.x, tip.x);
+            const bent = row.map(key => bend(tip, pivot, key));
+            const back = straighten(bent, 2);
+            row.forEach((key, i) => {
+                near(back[i].x, key.at.x);
+                near(back[i].y, key.at.y);
+            });
+            const straight = straighten(row, 2);
+            row.forEach((key, i) => {
+                near(straight[i].x, key.at.x);
+                near(straight[i].y, key.at.y);
+            });
+        }
     });
 });

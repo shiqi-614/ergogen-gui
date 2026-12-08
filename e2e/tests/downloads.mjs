@@ -226,4 +226,44 @@ export const tests = [
             assert(pcb.name === 'ergo_cai_right.kicad_pcb' && pcb.text.startsWith('(kicad_pcb'), `it should be the board: ${pcb.name}, "${pcb.text}"`);
         },
     },
+    {
+        name: 'downloads: the list and the forms it opens follow the language menu, in Chinese and back in English',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            const headers = `[...document.querySelectorAll('button.toggle')].map(b => b.firstElementChild.textContent)`;
+            const dialog = `(() => { const d = document.querySelector('[role="dialog"]'); return d && {
+                title: d.querySelector('.head span').textContent, close: d.querySelector('.head button').title,
+                labels: [...d.querySelectorAll('.field > :first-child')].map(e => e.textContent),
+                buttons: [...d.querySelectorAll('.buttons button')].map(b => b.textContent)} })()`;
+            await page.choose(`document.querySelector('select[aria-label="Language"]')`, 'zh-CN');
+            await page.until(`${headers}.join() === '▸ 单位,▸ 配置和点位,▸ PCB,▸ 外壳,▸ 装配'`, 10, 'the sections in Chinese');
+            assert(await page.ev(`document.querySelector('h3').firstChild.textContent`) === '项目', 'the list\'s title');
+            const adds = await page.ev(`[...document.querySelectorAll('button.new')].map(b => b.title).join()`);
+            assert(adds === '新建单位,新建 PCB,新建外壳,新建装配', `what each + adds: ${adds}`);
+
+            await page.ev(`[...document.querySelectorAll('button.toggle')].find(b => b.textContent.startsWith('▸ 单位')).click()`);
+            await page.until(`/^\\d+ 处使用$/.test(document.querySelector('.unit .uses')?.textContent)`, 10, 'how often a unit is used');
+            await open(page, 'PCB');
+            const row = await page.ev(`(() => { const r = document.querySelector('button[title="预览 ergo_cai_right.kicad_pcb"]').parentElement;
+                return [...r.querySelectorAll('button')].map(b => b.title) })()`);
+            assert(row.join() === '下载 ergo_cai_right.kicad_pcb,预览 ergo_cai_right.kicad_pcb,删除 ergo_cai_right', `a row's buttons: ${row}`);
+
+            await page.ev(`document.querySelector('button[title="新建 PCB"]').click()`);
+            await page.until(`${dialog}?.title === '新建 PCB'`, 10, 'the new PCB form');
+            const form = await page.ev(dialog);
+            assert(form.close === '关闭' && form.buttons.join() === '取消,添加' && form.labels.join() === '名称,创建方式,PCB,镜像', `the form: ${JSON.stringify(form)}`);
+            await page.ev(`[...document.querySelectorAll('[role="dialog"] .buttons button')].find(b => b.textContent === '取消').click()`);
+            await page.until(`!document.querySelector('[role="dialog"]')`, 10, 'the form closed');
+            await page.ev(`document.querySelector('button[title="删除 ergo_cai_right"]').click()`);
+            await page.until(`${dialog}?.title === '删除 PCB ergo_cai_right？'`, 10, 'the delete, asked');
+            assert((await page.ev(dialog)).buttons.join() === '取消,删除', 'its buttons');
+            assert(await page.ev(`document.querySelector('[role="dialog"]').innerText.includes('一起删掉的还有：')`), 'what goes with it');
+            await page.ev(`[...document.querySelectorAll('[role="dialog"] .buttons button')].find(b => b.textContent === '取消').click()`);
+            await page.until(`!document.querySelector('[role="dialog"]')`, 10, 'the delete, not done');
+
+            await page.choose(`document.querySelector('select[aria-label="语言"]')`, 'en');
+            await page.until(`${headers}.join() === '▾ Units,▸ Config & points,▾ PCBs,▸ Cases,▸ Assemblies'`, 10, 'the sections back in English');
+            assert(await page.ev(`!!document.querySelector('button[title="Preview ergo_cai_right.kicad_pcb"]')`), 'a row, in English');
+        },
+    },
 ];

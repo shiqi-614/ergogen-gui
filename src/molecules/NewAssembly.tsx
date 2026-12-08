@@ -4,6 +4,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
 import {AssemblyPart, appendEntry, assemblyLines} from "../utils/layoutEdit";
+import {useT} from "../i18n";
 
 // A new assembly (assemblies.<name>), from the "+" on the project list's Assemblies: a board and the cases
 // stacked around it, from the bottom up, the board's top level with one of them; on a split board with the same
@@ -17,6 +18,7 @@ type Props = {
 };
 
 const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
+    const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
     const config = useMemo(() => {
@@ -59,13 +61,13 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const name = form.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote('Name it with letters, digits, _ or -, starting with a letter');
-        if (config?.assemblies?.[name]) return setNote(`There already is an assembly called ${name}`);
-        if (!form.pcb) return setNote('An assembly needs a board');
+        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.project.nameRule);
+        if (config?.assemblies?.[name]) return setNote(t.project.newAssembly.exists(name));
+        if (!form.pcb) return setNote(t.project.newAssembly.noBoard);
         const mirror = form.mirror && canMirror;
-        if (mirror && (config?.assemblies?.[other] || other === name || !other)) return setNote('Give the other half\'s assembly a name of its own');
+        if (mirror && (config?.assemblies?.[other] || other === name || !other)) return setNote(t.project.newAssembly.otherNameOwn);
         const parts = form.parts.map(p => ({name: p.name.trim(), model: p.model.trim(), at_module: p.at_module || undefined, z: p.z?.trim() || undefined}));
-        if (parts.some(p => !p.model)) return setNote('Every part needs a model: github:owner/repo/file, a URL, or a path like ${ERGOCAI_MODULES}/…');
+        if (parts.some(p => !p.model)) return setNote(t.project.newAssembly.noModel);
         try {
             let next = appendEntry(text, ['assemblies'], name, assemblyLines(form.stack, form.pcb, form.top || undefined, parts));
             if (mirror) {
@@ -75,23 +77,23 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`assemblies.${name}`);
         } catch (err: unknown) {
-            setNote(`Can't add the assembly: ${err instanceof Error ? err.message : String(err)}`);
+            setNote(t.project.newAssembly.cantAdd(err instanceof Error ? err.message : String(err)));
         }
     };
 
     return (
-        <Dialog title="New assembly" onClose={onCancel}>
-            <Field label="Name">
-                <input autoFocus placeholder="assembly name" value={form.name}
+        <Dialog title={t.project.newAssembly.title} onClose={onCancel}>
+            <Field label={t.project.name}>
+                <input autoFocus placeholder={t.project.newAssembly.placeholder} value={form.name}
                        onChange={e => setForm({...form, name: e.target.value})} onKeyDown={e => e.key === 'Enter' && create()}/>
             </Field>
-            <Field label="Board">
-                <select value={form.pcb} title="the pcb it holds" onChange={e => setForm({...form, pcb: e.target.value})}>
+            <Field label={t.project.newAssembly.board}>
+                <select value={form.pcb} title={t.project.newAssembly.boardTitle} onChange={e => setForm({...form, pcb: e.target.value})}>
                     {pcbs.map(([p]) => <option key={p} value={p}>{p}</option>)}
                 </select>
             </Field>
-            <Field label="Stack">
-                <div className="controls checks" title="the cases stacked around the board, from the bottom up">
+            <Field label={t.project.newAssembly.stack}>
+                <div className="controls checks" title={t.project.newAssembly.stackTitle}>
                     {cases.map(([c]) => (
                         <label key={c}>
                             <input type="checkbox" checked={form.stack.includes(c)} onChange={e => toggle(c, e.target.checked)}/> {c}
@@ -100,49 +102,49 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
                     ))}
                 </div>
             </Field>
-            <div className="hint">tick them from the bottom up: {form.stack.length ? form.stack.join(' → ') : 'none yet'}</div>
-            <Field label="Board level">
-                <select value={form.top} title="the case whose top the board's top is level with" onChange={e => setForm({...form, top: e.target.value})}>
-                    <option value="">at the bottom (z 0)</option>
-                    {form.stack.map(c => <option key={c} value={c}>top with {c}'s top</option>)}
+            <div className="hint">{t.project.newAssembly.order(form.stack)}</div>
+            <Field label={t.project.newAssembly.level}>
+                <select value={form.top} title={t.project.newAssembly.levelTitle} onChange={e => setForm({...form, top: e.target.value})}>
+                    <option value="">{t.project.newAssembly.levelBottom}</option>
+                    {form.stack.map(c => <option key={c} value={c}>{t.project.newAssembly.levelWith(c)}</option>)}
                 </select>
             </Field>
-            <Field label="Parts">
+            <Field label={t.project.newAssembly.parts}>
                 <div className="controls">
-                    <Button title="Another 3D model on the board, e.g. a module board on standoffs"
-                            onClick={() => setForm({...form, parts: [...form.parts, {name: '', model: '', at_module: modules[0] ?? '', z: '0'}]})}>+ Part</Button>
+                    <Button title={t.project.newAssembly.partTitle}
+                            onClick={() => setForm({...form, parts: [...form.parts, {name: '', model: '', at_module: modules[0] ?? '', z: '0'}]})}>{t.project.newAssembly.part}</Button>
                 </div>
             </Field>
             {form.parts.map((part, i) => (
                 <div key={i} className="part">
                     <div className="row">
-                        <input placeholder="name" value={part.name} title="what it is called in the view" onChange={e => setPart(i, {name: e.target.value})}/>
-                        <select value={part.at_module ?? ''} title="where it goes: at this module of the pcb, turned with it" onChange={e => setPart(i, {at_module: e.target.value})}>
-                            <option value="">at the board's origin</option>
-                            {modules.map(m => <option key={m} value={m}>at {m}</option>)}
+                        <input placeholder={t.project.newAssembly.partName} value={part.name} title={t.project.newAssembly.partNameTitle} onChange={e => setPart(i, {name: e.target.value})}/>
+                        <select value={part.at_module ?? ''} title={t.project.newAssembly.atTitle} onChange={e => setPart(i, {at_module: e.target.value})}>
+                            <option value="">{t.project.newAssembly.atOrigin}</option>
+                            {modules.map(m => <option key={m} value={m}>{t.project.newAssembly.at(m)}</option>)}
                         </select>
-                        z <input className="short" value={part.z ?? ''} title="the height of the model's z = 0, in mm" onChange={e => setPart(i, {z: e.target.value})}/>
-                        <Button $variant="ghost" title="Leave this part out" onClick={() => setForm({...form, parts: form.parts.filter((_, j) => j !== i)})}>×</Button>
+                        z <input className="short" value={part.z ?? ''} title={t.project.newAssembly.zTitle} onChange={e => setPart(i, {z: e.target.value})}/>
+                        <Button $variant="ghost" title={t.project.newAssembly.leaveOut} onClick={() => setForm({...form, parts: form.parts.filter((_, j) => j !== i)})}>×</Button>
                     </div>
-                    <input className="model" placeholder="github:owner/repo/model.glb, https://…, or ${VAR}/…" value={part.model}
-                           title="its model: a path as footprints name them (glb, step, wrl), a URL, or github:owner/repo/file"
+                    <input className="model" placeholder={t.project.newAssembly.model} value={part.model}
+                           title={t.project.newAssembly.modelTitle}
                            onChange={e => setPart(i, {model: e.target.value})}/>
                 </div>
             ))}
             {canMirror && (
-                <Field label="Other half">
+                <Field label={t.project.newAssembly.otherHalf}>
                     <div className="controls">
-                        <input type="checkbox" checked={form.mirror} title={`The same with ${otherPcb} and the mirrored cases`}
+                        <input type="checkbox" checked={form.mirror} title={t.project.newAssembly.otherHalfTitle(String(otherPcb))}
                                onChange={e => setForm({...form, mirror: e.target.checked})}/>
-                        <input value={other} disabled={!form.mirror} title="the other half's assembly" placeholder="its name"
+                        <input value={other} disabled={!form.mirror} title={t.project.newAssembly.otherName} placeholder={t.project.newAssembly.otherPlaceholder}
                                onChange={e => setForm({...form, mirrorName: e.target.value})}/>
                     </div>
                 </Field>
             )}
             {note && <div className="note">{note}</div>}
             <div className="buttons">
-                <Button onClick={onCancel}>Cancel</Button>
-                <Button $variant="go" onClick={create}>Add</Button>
+                <Button onClick={onCancel}>{t.project.cancel}</Button>
+                <Button $variant="go" onClick={create}>{t.project.create}</Button>
             </div>
         </Dialog>
     );

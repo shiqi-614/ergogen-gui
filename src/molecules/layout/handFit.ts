@@ -1,5 +1,6 @@
 // "Fit to your hand" on a flat board, the 2D way: a hand measured with a ruler, where its fingertips rest in typing
-// posture, and the columns' spread, stagger and splay and the thumb zone's anchor that put a key under each.
+// posture, and the columns' spread, stagger and splay and the thumb zone's anchor that put a key under each, the thumb's
+// keys along the arc it swings on.
 //
 // The hand is a right hand seen from above, palm down, in millimetres: x across it toward the pinky, y along it from the
 // wrist crease toward the fingers. A left hand is its mirror image.
@@ -11,6 +12,9 @@ import {Point, Points, Units, Vec, columnFrame, columnOrder, format, rotate, rou
 
 export const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
 export type Finger = typeof FINGERS[number];
+// a finger and the next one toward the pinky
+export type Pair = Exclude<Finger, 'pinky'>;
+export const PAIRS: Pair[] = ['index', 'middle', 'ring'];
 
 export type Hand = {
     // from the wrist crease to the fingertip, straight along the hand: palm up, fingers straight and together
@@ -21,11 +25,17 @@ export type Hand = {
     palm: number,
     // from the index fingertip to the pinky's, resting in typing posture
     span: number,
-    // from the thumb tip to the index fingertip and to the pinky's, in typing posture
-    thumb: { index: number, pinky: number },
+    // from the thumb tip to the index fingertip, to the pinky's and to the wrist crease's end on the thumb's side, in
+    // typing posture
+    thumb: { index: number, pinky: number, wrist: number },
     // how far forward of its knuckle a fingertip rests, as a share of the finger's length (%): 100 for fingers nearly
     // straight, less for curled ones
     reach: number,
+    // the fingertips dotted on paper in typing posture, with a line drawn along the wrist crease: each dot's distance
+    // from the line, and from the next finger's dot. With paper on, they place the fingertips in place of span and reach.
+    paper: boolean,
+    line?: Record<Finger, number>,
+    between?: Record<Pair, number>,
 };
 
 // a hand of about the middle of adults' sizes
@@ -34,12 +44,21 @@ export const DEFAULT_HAND: Hand = {
     finger: {index: 70, middle: 78, ring: 73, pinky: 57},
     palm: 82,
     span: 60,
-    thumb: {index: 68, pinky: 102},
+    thumb: {index: 68, pinky: 102, wrist: 122},
     reach: 100,
+    paper: false,
 };
 
-// where each finger's knuckle is across the palm, in quarters of its width from the middle
+// a hand kept from before a measurement was added takes the default one
+export const withDefaults = (hand?: Partial<Hand>): Hand => ({...DEFAULT_HAND, ...hand, thumb: {...DEFAULT_HAND.thumb, ...hand?.thumb}});
+
+// the dots on paper, when they place the fingertips
+const dotsOf = (hand: Hand) => hand.paper && hand.line && hand.between ? {line: hand.line, between: hand.between} : null;
+
+// where each finger's knuckle is across the palm, in quarters of its width from the middle, and the wrist crease's ends,
+// in widths
 const ACROSS: Record<Finger, number> = {index: -1.5, middle: -0.5, ring: 0.5, pinky: 1.5};
+const WRIST = 0.4;
 // how far the thumb swings comfortably about where it rests (degrees, both ways together): how many keys fit its arc
 const THUMB_SWEEP = 40;
 
@@ -49,6 +68,8 @@ export const isMsg = (value: unknown): value is Msg => typeof value === 'functio
 
 const radians = (degrees: number) => degrees * Math.PI / 180;
 const degrees = (rad: number) => rad * 180 / Math.PI;
+// an angle as the turn nearest to nought it comes to, from -180 up to 180
+const wrap = (angle: number) => ((angle % 360) + 540) % 360 - 180;
 const byFinger = <T>(f: (finger: Finger) => T) => Object.fromEntries(FINGERS.map(n => [n, f(n)])) as Record<Finger, T>;
 const plus = (a: Vec, b: Vec): Vec => ({x: a.x + b.x, y: a.y + b.y});
 const minus = (a: Vec, b: Vec): Vec => ({x: a.x - b.x, y: a.y - b.y});
@@ -61,51 +82,64 @@ export type HandModel = {
     tip: Record<Finger, Vec>,
     // which way each finger points, in degrees from the hand's axis toward the pinky
     angle: Record<Finger, number>,
-    // from one fingertip to the next, across the hand, and what the span alone gives
+    // from one fingertip to the next across the hand, on average, and what the hand alone gives (its span, or its dots)
     gap: number,
-    spanGap: number,
+    ownGap: number,
     // where the thumb tip rests, and the joint at its base it swings about
     thumb: Vec,
     pivot: Vec,
 };
 
+// The dots on paper that the span and the reach rest the tips on (before they are spread for the keys), to a tenth of a
+// millimetre: what the boxes start from, to be measured over
+export const estimatedDots = (hand: Hand): Required<Pick<Hand, 'line' | 'between'>> => {
+    const model = handModel({...hand, paper: false}, 0);
+    const {tip} = isMsg(model) ? handModel(DEFAULT_HAND, 0) as HandModel : model;
+    const tenth = (mm: number) => Math.round(mm * 10) / 10;
+    return {
+        line: byFinger(f => tenth(tip[f].y)),
+        between: Object.fromEntries(PAIRS.map((f, i) => [f, tenth(distance(tip[f], tip[FINGERS[i + 1]]))])) as Record<Pair, number>,
+    };
+};
+
 export const handProblem = (hand: Hand): Msg | null => {
-    const lengths = [...Object.values(hand.tip), ...Object.values(hand.finger), hand.palm, hand.span, hand.thumb.index, hand.thumb.pinky];
+    const dots = dotsOf(hand);
+    const lengths = [
+        ...Object.values(hand.tip), ...Object.values(hand.finger), hand.palm, hand.span, ...Object.values(hand.thumb),
+        ...(dots ? [...Object.values(dots.line), ...Object.values(dots.between)] : []),
+    ];
     if (lengths.some(v => !Number.isFinite(v) || v <= 0)) return t => t.hand.fit.positive;
     const long = FINGERS.find(f => hand.finger[f] >= hand.tip[f]);
     if (long) return t => t.hand.fit.tooLong(long);
-    if (!(hand.reach >= 50 && hand.reach <= 100)) return t => t.hand.fit.reach;
+    const far = dots && FINGERS.find(f => dots.line[f] > hand.tip[f]);
+    if (far) return t => t.hand.fit.dotTooFar(far);
+    if (!dots && !(hand.reach >= 50 && hand.reach <= 100)) return t => t.hand.fit.reach;
     if (hand.thumb.index >= hand.thumb.pinky) return t => t.hand.fit.thumbSide;
     return null;
 };
 
-// Where the fingertips rest. Each tip is reach × its length forward of its knuckle, and the tips are a gap apart across
-// the hand: the span, less how far the index tip is ahead of the pinky tip, over the three gaps, but no less than the
-// keys' pitch. A finger whose tip is not straight ahead of its knuckle points that way (the column it bends along is
-// splayed with it). rows: how far the columns go above and below the home row, where neighbouring columns that close up
-// have to stay a pitch apart too.
-export const handModel = (hand: Hand, pitch: number, rows = {above: 0, below: 0}): HandModel | Msg => {
-    const problem = handProblem(hand);
-    if (problem) return problem;
+type Rows = { above: number, below: number };
+// the fingertips, which way each finger points, and the gaps between the tips as in HandModel
+type Fingers = Pick<HandModel, 'tip' | 'angle' | 'gap' | 'ownGap'>;
+// how much more than a pitch the columns of a pair of fingers need, where they close up at the top row or the bottom one
+type Closing = (angle: Record<Finger, number>, pair: number) => number;
+
+// Each tip reach × its length forward of its knuckle, the tips a gap apart across the hand: the span, less how far the
+// index tip is ahead of the pinky tip, over the three gaps, but no less than the keys' pitch
+const fromReach = (hand: Hand, knuckle: Record<Finger, Vec>, pitch: number, closing: Closing, rows: Rows): Fingers | Msg => {
     const share = hand.reach / 100;
-    const knuckle = byFinger(f => ({x: ACROSS[f] * hand.palm / 4, y: hand.tip[f] - hand.finger[f]}));
     const ahead = (f: Finger, angle: number) => knuckle[f].y + share * hand.finger[f] * Math.cos(radians(angle));
     // each finger's direction for tips a gap apart: its sideways reach from its knuckle over its length
     const anglesFor = (gap: number) => {
         const sines = byFinger(f => ACROSS[f] * (gap - hand.palm / 4) / (share * hand.finger[f]));
         return FINGERS.some(f => Math.abs(sines[f]) > 0.9) ? null : byFinger(f => degrees(Math.asin(sines[f])));
     };
-    // how much more than a pitch neighbouring columns need, where they close up at the top row or the bottom one
-    const closing = (angle: Record<Finger, number>) => Math.max(0, ...FINGERS.slice(1).map((f, i) => {
-        const opening = Math.sin(radians(angle[f])) - Math.sin(radians(angle[FINGERS[i]]));
-        return Math.max(-rows.above * opening, rows.below * opening);
-    }));
     // the gap the span gives, or the least one at which the columns close up no nearer than a pitch: the further
     // apart the tips, the less the fingers turn, so between the two a halving search finds it
     const gapFor = (spanGap: number): number | null => {
         const tight = (gap: number) => {
             const angle = anglesFor(gap);
-            return angle && gap < pitch + closing(angle);
+            return angle && gap < pitch + Math.max(0, ...PAIRS.map((f, i) => closing(angle, i)));
         };
         let [low, high] = [Math.max(spanGap, pitch), Math.max(spanGap, pitch) + rows.above + rows.below];
         if (!anglesFor(low)) return null;
@@ -134,19 +168,74 @@ export const handModel = (hand: Hand, pitch: number, rows = {above: 0, below: 0}
         }
         [gap, angle] = [found, turned];
     }
-    const tip = byFinger(f => ({x: ACROSS[f] * gap, y: ahead(f, angle[f])}));
+    return {tip: byFinger(f => ({x: ACROSS[f] * gap, y: ahead(f, angle[f])})), angle, gap, ownGap: spanGap};
+};
+
+// Each tip as far from the wrist crease as its dot is from the line along it; across, the dots centred on the hand's
+// axis, as the knuckles are. Tips nearer than a pitch (where their columns close up too) are spread out about the
+// middle, as little as keeps every two a pitch apart.
+const fromPaper = (dots: { line: Record<Finger, number>, between: Record<Pair, number> }, knuckle: Record<Finger, Vec>,
+                   pitch: number, closing: Closing, rows: Rows): Fingers | Msg => {
+    const {line, between} = dots;
+    const across = [0];
+    for (let i = 0; i < PAIRS.length; i++) {
+        const f = PAIRS[i], rise = Math.abs(line[FINGERS[i + 1]] - line[f]);
+        if (between[f] <= rise) return t => t.hand.fit.dots(f, between[f], format(rise));
+        across.push(across[i] + Math.sqrt(between[f] ** 2 - rise ** 2));
+    }
+    const middle = across.reduce((sum, x) => sum + x) / 4;
+    const spread = (scale: number) => {
+        const tip = byFinger(f => ({x: scale * (across[FINGERS.indexOf(f)] - middle), y: line[f]}));
+        const angle = byFinger(f => degrees(Math.atan2(tip[f].x - knuckle[f].x, tip[f].y - knuckle[f].y)));
+        return {tip, angle, tight: PAIRS.some((f, i) => tip[FINGERS[i + 1]].x - tip[f].x < pitch + closing(angle, i))};
+    };
+    // as far apart as every gap, at its narrowest, takes a pitch and the most two columns can close up by: not tight
+    let [low, high] = [1, Math.max(1, (pitch + 2 * (rows.above + rows.below)) / Math.min(...PAIRS.map((f, i) => across[i + 1] - across[i])))];
+    if (spread(low).tight) {
+        for (let step = 0; step < 50; step++) {
+            const mid = (low + high) / 2;
+            if (spread(mid).tight) low = mid;
+            else high = mid;
+        }
+        low = high;
+    }
+    const own = (across[3] - across[0]) / 3;
+    const {tip, angle} = spread(low);
+    return {tip, angle, gap: low * own, ownGap: own};
+};
+
+// Where the fingertips rest: from their dots on paper when the hand has them on, else from its span and reach. A finger
+// whose tip is not straight ahead of its knuckle points that way (the column it bends along is splayed with it). rows:
+// how far the columns go above and below the home row, where neighbouring columns that close up have to stay a pitch
+// apart too. The thumb swings about the joint at its base (its CMC), taken at the wrist crease's end on the thumb's
+// side: the point of the crease the thumb's length from its tip (Glove80's thumb arc: about the CMC, the thumb's length
+// out).
+export const handModel = (hand: Hand, pitch: number, rows: Rows = {above: 0, below: 0}): HandModel | Msg => {
+    const problem = handProblem(hand);
+    if (problem) return problem;
+    const knuckle = byFinger(f => ({x: ACROSS[f] * hand.palm / 4, y: hand.tip[f] - hand.finger[f]}));
+    const closing: Closing = (angle, pair) => {
+        const opening = Math.sin(radians(angle[FINGERS[pair + 1]])) - Math.sin(radians(angle[FINGERS[pair]]));
+        return Math.max(-rows.above * opening, rows.below * opening);
+    };
+    const dots = dotsOf(hand);
+    const fingers = dots ? fromPaper(dots, knuckle, pitch, closing, rows) : fromReach(hand, knuckle, pitch, closing, rows);
+    if (isMsg(fingers)) return fingers;
 
     // the thumb tip is where its two distances meet, on the wrist's side of the line from the index tip to the pinky's
-    const [a, b] = [tip.index, tip.pinky];
+    const [a, b] = [fingers.tip.index, fingers.tip.pinky];
     const d = distance(a, b);
     const along = (hand.thumb.index ** 2 - hand.thumb.pinky ** 2 + d ** 2) / (2 * d);
     const off = hand.thumb.index ** 2 - along ** 2;
     if (off < 0) return t => t.hand.fit.thumbTip(hand.thumb.index, hand.thumb.pinky, format(d));
     const e = {x: (b.x - a.x) / d, y: (b.y - a.y) / d};
     const thumb = {x: a.x + along * e.x + Math.sqrt(off) * e.y, y: a.y + along * e.y - Math.sqrt(off) * e.x};
-    // the joint at the thumb's base (its CMC), from the hand's proportions: under the index finger, near the wrist
-    const pivot = {x: -3 / 8 * hand.palm, y: hand.tip.middle / 12};
-    return {palm: hand.palm, knuckle, tip, angle, gap, spanGap, thumb, pivot};
+    // of the two points on the crease, the one nearer where the crease ends
+    const aside = hand.thumb.wrist ** 2 - thumb.y ** 2;
+    if (aside < 0) return t => t.hand.fit.thumbWrist(hand.thumb.wrist, format(thumb.y));
+    const pivot = [1, -1].map(side => ({x: thumb.x + side * Math.sqrt(aside), y: 0}))
+        .reduce((best, p) => Math.abs(p.x + WRIST * hand.palm) < Math.abs(best.x + WRIST * hand.palm) ? p : best);
+    return {palm: hand.palm, knuckle, ...fingers, thumb, pivot};
 };
 
 // how much lower a column one step aside of a finger's is: the finger swings about its knuckle to reach it
@@ -208,19 +297,55 @@ export type ThumbZone = {
     rotate: number,
 };
 
+// The anchor shift and rotate that move a zone's anchor from where it is to a place. The anchor is ref + shift in the
+// frame of ref (and orient), and the zone turns about it by that frame plus rotate (anchor.js): its frame is the zone's
+// turn less the rotate.
+export const anchorTo = (zone: ThumbZone, now: Anchor, next: Anchor): { shift: Vec, rotate: number } =>
+    ({shift: plus(zone.shift, rotate(minus(next.at, now.at), -(now.r - zone.rotate))), rotate: zone.rotate + next.r - now.r});
+
 // The anchor shift and rotate that put the zone's key nearest the thumb tip on it, its row along the arc the thumb
-// swings on there. The anchor is ref + shift in the frame of ref (and orient), and the zone turns about it by
-// that frame plus rotate (anchor.js): its frame is the zone's turn less the rotate.
+// swings on there
 export const fitThumb = (zone: ThumbZone, tip: Vec, pivot: Vec): { shift: Vec, rotate: number, home: number } => {
-    const {at: anchor, r: turn} = zoneAnchor(zone.first, zone.stagger, zone.splay, zone.origin);
+    const anchor = zoneAnchor(zone.first, zone.stagger, zone.splay, zone.origin);
     const home = zone.keys.reduce((best, key, i) => distance(key, tip) < distance(zone.keys[best], tip) ? i : best, 0);
-    const offset = rotate(minus(zone.keys[home], anchor), -turn);
+    const offset = rotate(minus(zone.keys[home], anchor.at), -anchor.r);
     const radial = minus(tip, pivot);
     const row = zone.keys[home].r;
     const side = Math.cos(radians(row)) * radial.y - Math.sin(radians(row)) * radial.x >= 0 ? 1 : -1;
-    const turned = turn + (((degrees(Math.atan2(side * -radial.x, side * radial.y)) - row) % 360 + 540) % 360 - 180);
-    const moved = rotate(minus(minus(tip, rotate(offset, turned)), anchor), -(turn - zone.rotate));
-    return {shift: plus(zone.shift, moved), rotate: zone.rotate + turned - turn, home};
+    const turned = anchor.r + wrap(degrees(Math.atan2(side * -radial.x, side * radial.y)) - row);
+    return {...anchorTo(zone, anchor, {at: minus(tip, rotate(offset, turned)), r: turned}), home};
+};
+
+// A place bent onto the thumb's arc about pivot, through tip: as far along the arc from the tip as it is along the
+// tangent there, as far out from the arc as it is from the tangent, turned as the arc turns between them
+export const bend = (tip: Vec, pivot: Vec, place: Anchor): Anchor => {
+    const radius = distance(tip, pivot);
+    const out = {x: (tip.x - pivot.x) / radius, y: (tip.y - pivot.y) / radius};
+    const d = minus(place.at, tip);
+    const turn = degrees((out.x * d.y - out.y * d.x) / radius);
+    const far = radius + out.x * d.x + out.y * d.y;
+    return {at: plus(pivot, rotate({x: out.x * far, y: out.y * far}, turn)), r: place.r + turn};
+};
+
+// The row a fan is bent from: each column's key (at, and r the way its column goes) as far along from the one before it
+// as the arc between them is long, as far out from the home key as it is, all turned as the home column is, which stays
+// where it is. Two keys ν_a and ν_b out from an arc of radius R, their columns square to it and 2φ apart, are
+// (2R + ν_a + ν_b)·sin φ along and (ν_b - ν_a)·cos φ out from each other in the frame halfway between theirs: what
+// bend makes of keys 2Rφ along and ν_b - ν_a out. A row not bent (φ = 0) stays as it is.
+export const straighten = (row: Anchor[], home: number): Vec[] => {
+    const at = row.map(key => key.at);
+    for (const way of [-1, 1]) {
+        let out = 0;
+        for (let a = home, b = home + way; b >= 0 && b < row.length; a = b, b += way) {
+            const turn = wrap(row[b].r - row[a].r), half = -radians(turn) / 2;
+            const step = rotate(minus(row[b].at, row[a].at), -(row[a].r + turn / 2));
+            const next = out + step.y / Math.cos(half);
+            const along = step.x * (half === 0 ? 1 : half / Math.sin(half)) - (out + next) * half;
+            at[b] = plus(at[a], rotate({x: along, y: next - out}, row[home].r));
+            out = next;
+        }
+    }
+    return at;
 };
 
 // The outline drawn for the hand, on the board
@@ -230,7 +355,7 @@ export const handShape = (model: HandModel, place: Placement): HandShape => {
     const {palm: width, knuckle, tip} = model;
     const edge = (f: Finger, side: number) => ({x: knuckle[f].x + side * width / 8, y: knuckle[f].y});
     const palm = [
-        {x: -0.4 * width, y: 0}, {x: 0.4 * width, y: 0}, {x: 0.5 * width, y: 0.7 * knuckle.pinky.y}, edge('pinky', 1),
+        {x: -WRIST * width, y: 0}, {x: WRIST * width, y: 0}, {x: 0.5 * width, y: 0.7 * knuckle.pinky.y}, edge('pinky', 1),
         ...[...FINGERS].reverse().map(f => knuckle[f]), edge('index', -1), {x: -0.5 * width, y: 0.6 * knuckle.index.y},
     ];
     return {
@@ -253,8 +378,9 @@ export const mirrorAxis = (points: Points): number | null => {
     return key ? (key[1].x + points[`mirror_${key[0]}`].x) / 2 : null;
 };
 
-// Which columns the fingers rest on, the home row, and the zone of the thumb's keys
-export type Mapping = { zone: string, index: string, toward: 1 | -1, home: string, thumbs: string | null };
+// Which columns the fingers rest on, the home row, the zone of the thumb's keys, and whether those keys fan out along
+// the thumb's arc (else the zone only moves and turns)
+export type Mapping = { zone: string, index: string, toward: 1 | -1, home: string, thumbs: string | null, fan: boolean };
 
 const sourceKeys = (points: Points, zone: string, col?: string) => Object.values(points)
     .filter(p => !p.meta.mirrored && p.meta.zone.name === zone && (col === undefined || p.meta.col.name === col));
@@ -284,7 +410,7 @@ const guessMapping = (points: Points, config: any): Mapping | null => {
     const index = cols[toward === 1 ? fromThumb : cols.length - 1 - fromThumb];
     const rows = rowOrder(config, {zone, col: index});
     const home = rows.find(r => /home/i.test(r)) ?? rows[Math.floor((rows.length - 1) / 2)];
-    return {zone, index, toward, home, thumbs};
+    return {zone, index, toward, home, thumbs, fan: true};
 };
 
 // what the mapping can be: four columns in a row of a zone (index to pinky, either way), a row, a zone for the thumbs
@@ -345,6 +471,20 @@ const writable = (text: string, units: Units, zone: string, col: string, attr: k
     if (site.raw === undefined) return {site, like: null};
     const like = attr === 'splay' ? null : parseLength(site.raw, units);
     return (attr === 'splay' ? isPlainNumber(site.raw) : like) ? {site, like} : t => t.hand.fit.written(site.raw!);
+};
+
+// A column's setting written as value: rounded to its step, in the unit it is written in, with the item that writes it
+// (or says why it can't be), and what it comes to; the one there now when it is as near as a rounded one would be
+const settle = (text: string, units: Units, zone: string, col: string, attr: keyof Attrs, value: number, current: number): { mm: number, item?: Item } => {
+    const [unit, step] = attr === 'splay' ? ['°', ANGLE_STEP] : ['', LENGTH_STEP];
+    if (Math.abs(value - current) <= step / 2) return {mm: current};
+    const next = round(value, step);
+    const site = writable(text, units, zone, col, attr);
+    const now = (isMsg(site) ? undefined : site.site.raw) ?? format(current);
+    const item = {key: `${zone}.${col}.${attr}`, label: `${col} ${attr}`, now: now + unit};
+    if (isMsg(site)) return {mm: current, item: {...item, next: format(next) + unit, edits: [], problem: site}};
+    const written = formatLength(next, site.like);
+    return {mm: parseLength(written, units)?.mm ?? next, item: {...item, next: written + unit, edits: [{site: site.site, value: written}]}};
 };
 
 // A zone's anchor shift and rotate as written, and where to write them
@@ -457,23 +597,11 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
     const fitColumns = (start: number) => {
         const found: Item[] = [], said: Msg[] = [];
         let blocked = -1;
-        // the value written for a column's setting, and what it comes to: the one there now when it is as near as a
-        // rounded one would be
-        const settle = (i: number, attr: keyof Attrs, value: number, current: number): number => {
-            const [unit, step] = attr === 'splay' ? ['°', ANGLE_STEP] : ['', LENGTH_STEP];
-            if (Math.abs(value - current) <= step / 2) return current;
-            const next = round(value, step);
-            const site = writable(text, units, zone, cols[i], attr);
-            const now = (isMsg(site) ? undefined : site.site.raw) ?? format(current);
-            const item = {key: `${zone}.${cols[i]}.${attr}`, label: `${cols[i]} ${attr}`, now: now + unit};
-            if (isMsg(site)) {
-                found.push({...item, next: format(next) + unit, edits: [], problem: site});
-                blocked = i;
-                return current;
-            }
-            const written = formatLength(next, site.like);
-            found.push({...item, next: written + unit, edits: [{site: site.site, value: written}]});
-            return parseLength(written, units)?.mm ?? next;
+        const settled = (i: number, attr: keyof Attrs, value: number, current: number): number => {
+            const {mm, item} = settle(text, units, zone, cols[i], attr, value, current);
+            if (item) found.push(item);
+            if (item?.problem) blocked = i;
+            return mm;
         };
         // ergogen staggers and splays the first column from the zone's anchor but leaves out its spread: moving it
         // across is moving the anchor, whose shift is in the frame of its ref, which the zone turns from by its rotate
@@ -499,9 +627,9 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
             if (i === 0) prev = across(target);
             const exact = attrsBetween(prev, target, origin);
             prev = nextColumn(prev, {
-                spread: i === 0 ? 0 : settle(i, 'spread', exact.spread, attrs.spread),
-                stagger: settle(i, 'stagger', exact.stagger, attrs.stagger),
-                splay: settle(i, 'splay', exact.splay, attrs.splay),
+                spread: i === 0 ? 0 : settled(i, 'spread', exact.spread, attrs.spread),
+                stagger: settled(i, 'stagger', exact.stagger, attrs.stagger),
+                splay: settled(i, 'splay', exact.splay, attrs.splay),
             }, origin);
         }
         return {found, said, blocked};
@@ -520,35 +648,47 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
         notes.push(blocked > start ? t => t.hand.fit.leftAsTheyAre(from, to) : t => t.hand.fit.leftAsItIs(to));
         start = blocked + 1;
     }
-    if (model.gap > model.spanGap + 0.05) {
-        notes.push(t => t.hand.fit.wider(format(model.gap), format(pitch)));
+    if (model.gap > model.ownGap + 0.05) {
+        notes.push(t => t.hand.fit.wider(format(model.gap), format(pitch), !!dotsOf(hand)));
     }
 
     const tips = {...byFinger(f => place.at(model.tip[f])), thumb: place.at(model.thumb)};
     const fit: Fit = {mapping, choices: choicesOf(points, config, mapping), items, hand: handShape(model, place), tips, axis: mirrorAxis(points), notes};
     if (mapping.thumbs && config.points.zones[mapping.thumbs]) {
         const fitted = items.some(i => i.edits.length) ? await run(applyEdits(text, items.flatMap(i => i.edits))) : now;
-        const thumbs = fitThumbs(text, fitted.points, fitted.canonical, units, mapping.thumbs, tips.thumb, place.at(model.pivot));
+        const thumbs = fitThumbs(text, fitted.points, fitted.canonical, units, mapping.thumbs, tips.thumb, place.at(model.pivot), mapping.fan);
         if (isMsg(thumbs)) notes.push(t => t.hand.fit.noThumbs(thumbs(t)));
         else {
             items.push(...thumbs.items);
-            const [keys, zone] = [thumbKeys(model, pitch), mapping.thumbs];
-            notes.push(t => t.hand.fit.thumbKeys(keys, format(pitch), THUMB_SWEEP, zone, thumbs.count, thumbs.home));
+            if (thumbs.note) notes.push(thumbs.note);
+            const [keys, radius, zone] = [thumbKeys(model, pitch), format(distance(model.thumb, model.pivot)), mapping.thumbs];
+            notes.push(t => t.hand.fit.thumbKeys(keys, format(pitch), THUMB_SWEEP, radius, zone, thumbs.count, thumbs.home));
         }
     }
     return fit;
 };
 
-// the thumb zone's anchor shift and rotate (written where they are in text), from where the zone is in points
-const fitThumbs = (text: string, points: Points, config: any, units: Units, zone: string, tip: Vec, pivot: Vec): Msg | { items: Item[], count: number, home: string } => {
+// The thumb zone's anchor shift and rotate (written where they are in text), from where the zone is in points, and with
+// fan each column's spread, stagger and splay after the first: the zone's row through the home key straightened (out of
+// the fan it may be in already, so that a fan fitted and written back fits as it is), then bent along the thumb's arc,
+// each column's key as far along the arc as it is along the row and square to it. A fan that can't be written gives way
+// to the zone only moved and turned, with a note that says why.
+const fitThumbs = (text: string, points: Points, config: any, units: Units, zone: string, tip: Vec, pivot: Vec, fan: boolean):
+    Msg | { items: Item[], count: number, home: string, note?: Msg } => {
     const keys = sourceKeys(points, zone);
-    const cols = columnsOf(config, points, zone), first = cols[0];
-    const firstKeys = keys.filter(p => p.meta.col.name === first);
-    const frame = columnFrame(firstKeys, rowOrder(config, {zone, col: first}));
-    if (!frame) return t => t.hand.fit.noFirst(first);
+    const cols = columnsOf(config, points, zone);
+    const columns = cols.map(col => {
+        const own = keys.filter(p => p.meta.col.name === col);
+        const frame = columnFrame(own, rowOrder(config, {zone, col}));
+        return frame && {
+            own, frame: {at: frame.pivot, r: frame.theta}, origin: originOf(own[0]),
+            attrs: {spread: own[0].meta.spread, stagger: own[0].meta.stagger, splay: own[0].meta.splay},
+        };
+    });
+    const first = columns[0];
+    if (!first) return t => t.hand.fit.noFirst(cols[0]);
     const sites = anchorSites(text, units, zone);
     if (isMsg(sites)) return sites;
-    const meta = firstKeys[0].meta;
     // the direction the zone's row runs at a key: from the key of the column before it to that of the column after it
     // (in its row), else its own column's (a key turned in its place, like a wide one standing up, doesn't turn the row)
     const rowAt = (p: Point) => {
@@ -557,19 +697,71 @@ const fitThumbs = (text: string, points: Points, config: any, units: Units, zone
         const [a, b] = [inRow(cols[i - 1]), inRow(cols[i + 1])];
         return a === b ? p.r - p.meta.orient - p.meta.rotate : degrees(Math.atan2(b.y - a.y, b.x - a.x));
     };
-    const solved = fitThumb({
-        first: {at: frame.pivot, r: frame.theta}, stagger: meta.stagger, splay: meta.splay, origin: originOf(firstKeys[0]),
+    const thumbZone: ThumbZone = {
+        first: first.frame, stagger: first.attrs.stagger, splay: first.attrs.splay, origin: first.origin,
         keys: keys.map(p => ({x: p.x, y: p.y, r: rowAt(p)})), shift: {x: sites.now[0].mm, y: sites.now[1].mm}, rotate: sites.turn,
-    }, tip, pivot);
-    const items: Item[] = [];
-    const {item} = shiftItem(zone, sites, units, solved.shift, KEEP);
-    if (item) items.push(item);
-    const turn = round(solved.rotate, ANGLE_STEP);
-    if (Math.abs(turn - sites.turn) >= KEEP) {
-        items.push({
-            key: `${zone}.anchor.rotate`, label: `${zone} rotate`, now: `${format(sites.turn)}°`, next: `${format(turn)}°`,
-            edits: [{site: sites.rotate, value: format(turn)}],
-        });
+    };
+    const anchor = zoneAnchor(first.frame, first.attrs.stagger, first.attrs.splay, first.origin);
+    // the items that write the anchor's shift and rotate, and where the zone's anchor comes to as written
+    const anchorItems = (to: { shift: Vec, rotate: number }) => {
+        const items: Item[] = [];
+        const {item, written} = shiftItem(zone, sites, units, to.shift, KEEP);
+        if (item) items.push(item);
+        const turn = round(to.rotate, ANGLE_STEP);
+        const turned = Math.abs(turn - sites.turn) >= KEEP;
+        if (turned) {
+            items.push({
+                key: `${zone}.anchor.rotate`, label: `${zone} rotate`, now: `${format(sites.turn)}°`, next: `${format(turn)}°`,
+                edits: [{site: sites.rotate, value: format(turn)}],
+            });
+        }
+        const at = plus(anchor.at, rotate(minus(written, thumbZone.shift), anchor.r - sites.turn));
+        return {items, at: {at, r: anchor.r + (turned ? turn - sites.turn : 0)}};
+    };
+    const solved = fitThumb(thumbZone, tip, pivot);
+    const home = keys[solved.home];
+    const rigid = {items: anchorItems(solved).items, count: keys.length, home: home.meta.name};
+    // the columns fanned out: up to the last with keys on this half (any after it have none to place), and none before
+    // that without keys, which there would be no knowing where to put
+    const last = columns.reduce((found, c, i) => c ? i : found, -1);
+    if (!fan || last < 1) return rigid;
+    const keyless = columns.slice(0, last + 1).findIndex(c => !c);
+    if (keyless >= 0) return {...rigid, note: t => t.hand.fit.noFan(t.hand.fit.keyless(cols[keyless]))};
+
+    // where each column goes: its key in the home key's row, the row straightened out of any fan it is in, moved with its
+    // home key onto the thumb tip and turned so that the home column stands square to the arc there (pointing out from
+    // the pivot or in, whichever is the lesser turn), then bent onto the arc
+    const row = columns.slice(0, last + 1).map(c => {
+        const key = c!.own.find(p => p.meta.row === home.meta.row) ?? c!.own[0];
+        return {at: {x: key.x, y: key.y}, r: c!.frame.r, offset: rotate(minus(key, c!.frame.at), -c!.frame.r)};
+    });
+    const h = cols.indexOf(home.meta.col.name);
+    const straight = straighten(row, h);
+    const out = degrees(Math.atan2(-(tip.x - pivot.x), tip.y - pivot.y));
+    const turn = [0, 180].map(flip => wrap(out + flip - row[h].r)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
+    const targets = row.map((key, i) => {
+        const bent = bend(tip, pivot, {at: plus(tip, rotate(minus(straight[i], straight[h]), turn)), r: row[h].r + turn});
+        return {at: minus(bent.at, rotate(key.offset, bent.r)), r: bent.r, offset: key.offset};
+    });
+    const placed = anchorItems(anchorTo(thumbZone, anchor, zoneAnchor(targets[0], first.attrs.stagger, first.attrs.splay, first.origin)));
+    const items = [...placed.items];
+    let prev = nextColumn(placed.at, {...first.attrs, spread: 0}, first.origin);
+    for (let i = 1; i <= last; i++) {
+        const {attrs, origin} = columns[i]!;
+        const asIs = nextColumn(prev, attrs, origin);
+        if (near(asIs, targets[i], targets[i].offset)) {
+            prev = asIs;
+            continue;
+        }
+        const exact = attrsBetween(prev, targets[i], origin);
+        // labelled with the zone: its columns may be named as the fingers' are
+        const to = (attr: keyof Attrs) => {
+            const {mm, item} = settle(text, units, zone, cols[i], attr, exact[attr], attrs[attr]);
+            if (item) items.push({...item, label: `${zone} ${item.label}`});
+            return mm;
+        };
+        prev = nextColumn(prev, {spread: to('spread'), stagger: to('stagger'), splay: to('splay')}, origin);
     }
-    return {items, count: keys.length, home: keys[solved.home].meta.name};
+    const blocked = items.find(item => item.problem);
+    return blocked ? {...rigid, note: t => t.hand.fit.noFan(t.hand.fit.unwritable(blocked.label, blocked.problem!(t)))} : {...rigid, items};
 };

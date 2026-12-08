@@ -1190,9 +1190,11 @@ export const keyMentions = (text: string, keys: string[]): string[] => {
     return text.split('\n').flatMap((line, i) => pattern.test(line.replace(/#.*/, '')) ? [`${i + 1}: ${line.trim()}`] : []);
 };
 
+// from the end of the text back, so that each edit leaves where the ones before it go as it was; of those at one place
+// (lines added there), the last first, so that they come out in the order given
 export const applyEdits = (text: string, edits: Edit[]) =>
-    [...edits]
-        .sort((a, b) => b.site.start - a.site.start)
+    edits.map((edit, i) => ({...edit, i}))
+        .sort((a, b) => b.site.start - a.site.start || b.i - a.i)
         .reduce((out, {site, value}) => out.slice(0, site.start) + site.render(value) + out.slice(site.end), text);
 
 export const isPlainNumber = (raw: string) => /^-?\d+(\.\d+)?$/.test(raw.trim());

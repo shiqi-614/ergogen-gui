@@ -2,6 +2,7 @@ import {ReactNode} from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import styled from "styled-components";
 import {colors, shadow} from "./theme";
+import {useT} from "../i18n";
 
 // A form over the page: a title, labelled fields, and the buttons at the bottom. Radix keeps the focus inside while
 // it is open and gives it back after; Escape, the × or a click beside it closes it.
@@ -190,6 +191,9 @@ type Props = {
     children: ReactNode,
 };
 
+// the × in the head, in the language picked
+const Close = () => <RadixDialog.Close asChild><button title={useT().close}>×</button></RadixDialog.Close>;
+
 const Dialog = ({title, onClose, children}: Props): JSX.Element => (
     <RadixDialog.Root open onOpenChange={open => !open && onClose()}>
         <RadixDialog.Portal>
@@ -203,7 +207,7 @@ const Dialog = ({title, onClose, children}: Props): JSX.Element => (
                  }}>
                 <div className="head">
                     <RadixDialog.Title asChild><span>{title}</span></RadixDialog.Title>
-                    <RadixDialog.Close asChild><button title="Close">×</button></RadixDialog.Close>
+                    <Close/>
                 </div>
                 {children}
             </Box>

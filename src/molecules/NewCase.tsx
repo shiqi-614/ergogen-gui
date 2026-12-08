@@ -3,6 +3,7 @@ import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {appendEntry, caseLines, insertIntoStack, mirrorCaseLines} from "../utils/layoutEdit";
+import {useT} from "../i18n";
 
 // A new case (cases.<name>), from the "+" on the project list's Cases: a copy of another case's parts, or an
 // outline extruded; on a split board with a mirrored case for the other half too; and put into an assembly's
@@ -24,6 +25,7 @@ export const mirrorName = (name: string) => {
 };
 
 const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
+    const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
     const config = useMemo(() => {
@@ -59,9 +61,9 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const name = form.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote('Name it with letters, digits, _ or -, starting with a letter');
-        if (config?.cases?.[name]) return setNote(`There already is a case called ${name}`);
-        if (form.mirror && (config?.cases?.[other] || other === name)) return setNote(`There already is a case called ${other}`);
+        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.project.nameRule);
+        if (config?.cases?.[name]) return setNote(t.project.newCase.exists(name));
+        if (form.mirror && (config?.cases?.[other] || other === name)) return setNote(t.project.newCase.exists(other));
         try {
             const lines = form.start === 'copy'
                 ? caseLines(text, form.copy)
@@ -83,61 +85,61 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`cases.${name}.stl`);
         } catch (err: unknown) {
-            setNote(`Can't add the case: ${err instanceof Error ? err.message : String(err)}`);
+            setNote(t.project.newCase.cantAdd(err instanceof Error ? err.message : String(err)));
         }
     };
 
     return (
-        <Dialog title="New case" onClose={onCancel}>
-            <Field label="Name">
-                <input autoFocus placeholder="case name" value={form.name}
+        <Dialog title={t.project.newCase.title} onClose={onCancel}>
+            <Field label={t.project.name}>
+                <input autoFocus placeholder={t.project.newCase.placeholder} value={form.name}
                        onChange={e => setForm({...form, name: e.target.value})} onKeyDown={e => e.key === 'Enter' && create()}/>
             </Field>
-            <Field label="Starts as">
+            <Field label={t.project.startsAs}>
                 <div className="controls">
-                    <select value={form.start} title="how it starts" onChange={e => setForm({...form, start: e.target.value as 'copy' | 'outline'})}>
-                        <option value="copy">a copy of a case</option>
-                        <option value="outline">an outline, extruded</option>
+                    <select value={form.start} title={t.project.howItStarts} onChange={e => setForm({...form, start: e.target.value as 'copy' | 'outline'})}>
+                        <option value="copy">{t.project.newCase.copy}</option>
+                        <option value="outline">{t.project.newCase.outline}</option>
                     </select>
                 </div>
             </Field>
             {form.start === 'copy'
-                ? <Field label="Case">
-                    <select value={form.copy} onChange={e => setForm({...form, copy: e.target.value})} title="the case whose parts it starts with">
+                ? <Field label={t.project.newCase.case}>
+                    <select value={form.copy} onChange={e => setForm({...form, copy: e.target.value})} title={t.project.newCase.caseTitle}>
                         {ownCases.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                 </Field>
                 : <div className="field">
-                    <span>Outline</span>
+                    <span>{t.project.newCase.outlineLabel}</span>
                     <div className="controls">
-                        <select value={form.outline} onChange={e => setForm({...form, outline: e.target.value})} title="the outline it is made from">
+                        <select value={form.outline} onChange={e => setForm({...form, outline: e.target.value})} title={t.project.newCase.outlineTitle}>
                             {outlines.map(o => <option key={o} value={o}>{o}</option>)}
                         </select>
-                        <input className="short" value={form.thick} title="how thick, in mm" onChange={e => setForm({...form, thick: e.target.value})}/> mm
+                        <input className="short" value={form.thick} title={t.project.newCase.thickTitle} onChange={e => setForm({...form, thick: e.target.value})}/> mm
                     </div>
                 </div>}
-            <Field label="Mirrored">
+            <Field label={t.project.mirrored}>
                 <div className="controls">
-                    <input type="checkbox" checked={form.mirror} title="A mirrored case for the other half of a split board"
+                    <input type="checkbox" checked={form.mirror} title={t.project.newCase.mirrorTitle}
                            onChange={e => setForm({...form, mirror: e.target.checked})}/>
-                    <input value={other} disabled={!form.mirror} title="the mirrored case's name" placeholder="its mirrored name"
+                    <input value={other} disabled={!form.mirror} title={t.project.newCase.mirroredTitle} placeholder={t.project.mirroredName}
                            onChange={e => setForm({...form, mirrorName: e.target.value})}/>
                 </div>
             </Field>
             {assemblies.length > 0 && (
-                <Field label="Assembly">
+                <Field label={t.project.newCase.assembly}>
                     <div className="controls">
                         <select value={form.assembly} onChange={e => {
                             const stack = stackOf(e.target.value);
                             setForm({...form, assembly: e.target.value, above: stack[stack.length - 1] ?? ''});
                         }}>
-                            <option value="">none</option>
+                            <option value="">{t.project.newCase.noAssembly}</option>
                             {assemblies.map(([a]) => <option key={a} value={a}>{a}</option>)}
                         </select>
                         {form.assembly && (
-                            <select value={form.above} onChange={e => setForm({...form, above: e.target.value})} title="where in the stack, from the bottom up">
-                                <option value="">at the bottom</option>
-                                {stackOf(form.assembly).map(l => <option key={l} value={l}>above {l}</option>)}
+                            <select value={form.above} onChange={e => setForm({...form, above: e.target.value})} title={t.project.newCase.aboveTitle}>
+                                <option value="">{t.project.newCase.bottom}</option>
+                                {stackOf(form.assembly).map(l => <option key={l} value={l}>{t.project.newCase.above(l)}</option>)}
                             </select>
                         )}
                     </div>
@@ -145,8 +147,8 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
             )}
             {note && <div className="note">{note}</div>}
             <div className="buttons">
-                <Button onClick={onCancel}>Cancel</Button>
-                <Button $variant="go" onClick={create}>Add</Button>
+                <Button onClick={onCancel}>{t.project.cancel}</Button>
+                <Button $variant="go" onClick={create}>{t.project.create}</Button>
             </div>
         </Dialog>
     );

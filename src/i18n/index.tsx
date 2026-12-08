@@ -1,6 +1,6 @@
 // The GUI's languages. Each one's words are in a file of their own, with the same keys as English's (Messages); the
 // language picked is kept in the browser, and until one is picked it is the browser's own, if it is one of these.
-// So far the Hand panel is the only part of the GUI that has its words here.
+// So far the Hand panel and the project list (with the forms it opens) have their words here; the rest is in English.
 import {ReactNode, createContext, useContext, useEffect} from "react";
 import {useLocalStorage} from "react-use";
 import en, {Messages} from "./en";

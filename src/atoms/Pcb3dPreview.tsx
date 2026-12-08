@@ -13,6 +13,7 @@ import {modelMatrix} from "../utils/pcb3d/placement";
 import {exportGlb, InstanceNames} from "../utils/pcb3d/exportGlb";
 import {mm, StackEdit} from "../utils/assemblyEdit";
 import {saveFile} from "../utils/saveFile";
+import type {Msg} from "../i18n";
 
 // a case part stacked with the board, as config.assemblies says (z: its bottom's height)
 export type StackedPart = { name: string, z: number, height: number, stl: Blob };
@@ -267,8 +268,8 @@ const listed = (references: string[]) => {
 const PARALLEL = 4;
 
 // The assembly on show in 3D, for its row in the project list, which downloads it: save once the board and its models
-// are in, why not until then.
-export type AssemblyGlb = { assembly: string, save?: () => void, why?: string };
+// are in, why not until then (in the row's language).
+export type AssemblyGlb = { assembly: string, save?: () => void, why?: Msg };
 let assemblyGlb: AssemblyGlb | null = null;
 const glbWatchers = new Set<(glb: AssemblyGlb | null) => void>();
 const showGlb = (glb: AssemblyGlb | null) => {
@@ -675,7 +676,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
                 .catch((e: unknown) => setError(`Cannot export the 3D model: ${e instanceof Error ? e.message : e}`))
                 .finally(() => setExporting(false));
         };
-        showGlb({assembly: stack.name, ...(exporting ? {why: 'Exporting…'} : !built || loading ? {why: 'The models are still loading'} : {save})});
+        showGlb({assembly: stack.name, ...(exporting ? {why: t => t.project.glbExporting} : !built || loading ? {why: t => t.project.glbLoading} : {save})});
         return () => showGlb(null);
     }, [stack, built, loading, exporting]);
 
