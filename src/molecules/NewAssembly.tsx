@@ -77,7 +77,7 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`assemblies.${name}`);
         } catch (err: unknown) {
-            setNote(t.project.newAssembly.cantAdd(err instanceof Error ? err.message : String(err)));
+            setNote(t.project.newAssembly.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
 

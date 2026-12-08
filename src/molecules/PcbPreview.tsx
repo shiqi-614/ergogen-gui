@@ -8,6 +8,7 @@ import AssemblyParts from "./AssemblyParts";
 import {StackEdit, writeStack} from "../utils/assemblyEdit";
 import {applyEdits, findValue, insertIntoStack, moveInStack, removeFromStack} from "../utils/layoutEdit";
 import yaml from "js-yaml";
+import {useT} from "../i18n";
 
 type Props = {
     pcb: string,
@@ -57,6 +58,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
     // an assembly is shown in 3D only
     const view: View = assembly ? '3d' : chosen;
     const configContext = useConfigContext();
+    const t = useT();
     const results = configContext?.results as any;
     // the case parts around this board, when it is shown as one of config.assemblies
     const stack = useMemo(() => assembly ? stackOf(results, assembly, board) : null, [results, board, assembly]);
@@ -66,7 +68,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
         try {
             configContext.setConfigInput(writeStack(configContext.configInput, stack.name, edit));
         } catch (e) {
-            window.alert(`Cannot write the stack into the config: ${e instanceof Error ? e.message : e}`);
+            window.alert(t.view3d.cantWriteStack(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
     // the cases this assembly's stack can take: the config's, less those in it
@@ -82,7 +84,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
         try {
             configContext.setConfigInput(change(configContext.configInput));
         } catch (e) {
-            window.alert(`Cannot change the stack: ${e instanceof Error ? e.message : e}`);
+            window.alert(t.view3d.cantChangeStack(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
     const stackCases = stack ? {
@@ -105,16 +107,16 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
         <Wrapper>
             {/* an assembly is a 3D thing: only a board has its 2D view too */}
             {!assembly && (
-                <Switch role="group" aria-label="Board view">
+                <Switch role="group" aria-label={t.pcb.view}>
                     <SwitchButton $active={view === '2d'} aria-pressed={view === '2d'} onClick={() => choose('2d')}>2D</SwitchButton>
                     <SwitchButton $active={view === '3d'} aria-pressed={view === '3d'} onClick={() => choose('3d')}>3D</SwitchButton>
                 </Switch>
             )}
-            <ErrorBoundary area={view === '2d' ? 'the board' : 'the board in 3D'} resetKey={`${view} ${pcb.length}`}>
+            <ErrorBoundary area={view === '2d' ? 'board' : 'board3d'} resetKey={`${view} ${pcb.length}`}>
                 {view === '2d'
                     ? <KicanvasPreview pcb={pcb} name={`${board}_preview.kicad_pcb`} pcbName={board}/>
                     : <Pcb3dPreview pcb={pcb} board={board} stack={stack} onSave={save} stackCases={stackCases}
-                                    partsTab={assembly && <ErrorBoundary area="the assembly's parts" resetKey={configContext?.configInput}>
+                                    partsTab={assembly && <ErrorBoundary area="assemblyParts" resetKey={configContext?.configInput}>
                                         <AssemblyParts assembly={assembly} embedded/></ErrorBoundary>}/>}
             </ErrorBoundary>
         </Wrapper>

@@ -101,7 +101,7 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
     useEffect(() => {
         let current = true;
         const timer = setTimeout(() => fitLayout(text, hand, mapping, config => computePoints(config, false))
-            .then(result => current && setFit(() => result), e => current && setFit(() => () => String(e))), 250);
+            .then(result => current && setFit(() => result), e => current && setFit(() => (words: Messages) => words.reason(String(e)))), 250);
         return () => {
             current = false;
             clearTimeout(timer);

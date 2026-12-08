@@ -1,5 +1,7 @@
 import React, {ReactNode} from "react";
 import styled from "styled-components";
+import en from "../i18n/en";
+import {Messages, useT} from "../i18n";
 
 // One part of the page that failed to draw, in place of that part only: the rest of the page, and the config
 // editor, keep working. It tries again when resetKey changes (the config, the file shown) or on the button.
@@ -39,9 +41,11 @@ const Box = styled.div`
   }
 `;
 
+// what the part is: the message names it in the language picked, the tests by its English name ("the case's parts")
+type Area = keyof Messages['boundary']['areas'];
+
 type Props = {
-    // what the part is, as the message names it: "the preview", "the case's parts"
-    area: string,
+    area: Area,
     resetKey?: unknown,
     children: ReactNode,
 };
@@ -54,6 +58,18 @@ const Breaker = ({area}: { area: string }): null => {
     return null;
 };
 
+// what shows in place of the part, in the language picked
+const Failed = ({area, error, retry}: { area: Area, error: Error, retry: () => void }): JSX.Element => {
+    const t = useT();
+    return (
+        <Box data-error-boundary={en.boundary.areas[area]}>
+            <strong>{t.boundary.cantShow(t.boundary.areas[area])}</strong>
+            <code>{error.message || String(error)}</code>
+            <button onClick={retry}>{t.boundary.retry}</button>
+        </Box>
+    );
+};
+
 class ErrorBoundary extends React.Component<Props, State> {
     state: State = {error: null};
 
@@ -62,7 +78,7 @@ class ErrorBoundary extends React.Component<Props, State> {
     }
 
     componentDidCatch(error: Error, info: React.ErrorInfo) {
-        console.error(`${this.props.area} failed to draw:`, error, info.componentStack);
+        console.error(`${en.boundary.areas[this.props.area]} failed to draw:`, error, info.componentStack);
     }
 
     componentDidUpdate(previous: Props) {
@@ -71,14 +87,8 @@ class ErrorBoundary extends React.Component<Props, State> {
 
     render() {
         const {error} = this.state;
-        if (!error) return <><Breaker area={this.props.area}/>{this.props.children}</>;
-        return (
-            <Box data-error-boundary={this.props.area}>
-                <strong>Can't show {this.props.area}</strong>
-                <code>{error.message || String(error)}</code>
-                <button onClick={() => this.setState({error: null})}>Try again</button>
-            </Box>
-        );
+        if (!error) return <><Breaker area={en.boundary.areas[this.props.area]}/>{this.props.children}</>;
+        return <Failed area={this.props.area} error={error} retry={() => this.setState({error: null})}/>;
     }
 }
 

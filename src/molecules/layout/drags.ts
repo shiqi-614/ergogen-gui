@@ -2,10 +2,12 @@ import {AnchorShift, Attr, Edit, EditSite, Length, applyEdits, formatLength, nud
 import {OutlineHandle} from "../../utils/outlineGeometry";
 import {fromFrame, toFrame} from "../../utils/keyFrame";
 import {Column, Side, Site, Transform, Units, Vec, editableLength, format, rotate, round} from "./geometry";
+import type {Msg} from "../../i18n";
 
 // What dragging in the layout editor does, kept apart from the editor that runs it: a drag starts with what it
 // moves and the config as it was, and every step works out, from where the pointer is now, how the view shows
-// it (a transform of the keys, or where an outline point is), the config text it comes to, and the hint.
+// it (a transform of the keys, or where an outline point is), the config text it comes to, and the hint (in the
+// language the editor shows).
 
 export type ColumnDrag = {
     kind: 'column',
@@ -88,7 +90,7 @@ export type Drag = ColumnDrag | RotateDrag | ZoneDrag | HandleDrag | KeyDrag;
 export type HandleAt = { key: string, at: Vec, guides: [Vec, Vec][] };
 
 // one step of a drag: what the view shows (undefined: leave it), the config text it comes to, and the hint
-export type DragStep = { transform?: Transform | null, handleAt?: HandleAt, text?: string, hint: string };
+export type DragStep = { transform?: Transform | null, handleAt?: HandleAt, text?: string, hint: Msg };
 
 // where the pointer is, in board coordinates; Shift; how close (in board units) an outline point snaps
 export type DragInput = { now: Vec, shiftKey: boolean, snap: number, units: Units };
@@ -109,9 +111,9 @@ const moveColumn = (d: ColumnDrag, {now, shiftKey, units}: DragInput): DragStep 
     // Shift drags the columns after this one along, as ergogen's own stagger and spread do
     const alone = !shiftKey && !!d.next;
     const own = editableLength(d.sites[axis], units);
-    if (typeof own === 'string') return {hint: `Can't drag the ${axis} of ${d.column.col}: ${own}`};
+    if (typeof own === 'string') return {hint: t => t.layout.drag.cantDrag(axis, d.column.col, t.reason(own))};
     const next = alone && d.next ? editableLength(d.next.sites[axis], units) : null;
-    if (typeof next === 'string') return {hint: `Can't keep ${d.next?.col} in place: ${next}. Hold Shift to move it too`};
+    if (typeof next === 'string') return {hint: t => t.layout.drag.cantKeep(String(d.next?.col), t.reason(next))};
 
     const value = round(d.base[axis] + (axis === 'stagger' ? along : across), 0.1);
     const change = value - d.base[axis];
@@ -122,7 +124,8 @@ const moveColumn = (d: ColumnDrag, {now, shiftKey, units}: DragInput): DragStep 
     return {
         transform: {names: alone ? d.own : d.withRest, dx: move.x, dy: move.y, angle: 0, pivots: {}},
         text: applyEdits(d.sourceText, edits),
-        hint: `${axis}: ${format(value)} mm` + (next && d.next ? `, ${d.next.col} ${format(d.next.base[axis] - change)} so the columns after it stay put` : ''),
+        hint: t => t.layout.drag.moved(axis, format(value))
+            + (next && d.next ? t.layout.drag.keepsRest(d.next.col, format(d.next.base[axis] - change)) : ''),
     };
 };
 
@@ -134,7 +137,7 @@ const moveRotate = (d: RotateDrag, {now}: DragInput): DragStep => {
     return {
         transform: {names: d.withRest, dx: 0, dy: 0, angle: value - d.base, pivots: d.pivots},
         text: applyEdits(d.sourceText, [{site: d.site, value: format(value)}]),
-        hint: `splay: ${format(value)}°, the columns after it turn with it`,
+        hint: t => t.layout.drag.splay(format(value)),
     };
 };
 
@@ -151,7 +154,7 @@ const moveZone = (d: ZoneDrag, {now}: DragInput): DragStep => {
         // ergogen mirrors across the x of the mirror's anchor: when that moves by dx, every mirrored key moves by 2 dx
         transform: {names: d.names, dx: move.x, dy: move.y, angle: 0, pivots: {}, mirrorDx: d.movesAxis ? 2 * move.x : 0},
         text: applyEdits(d.sourceText, d.anchor.edits(x, y)),
-        hint: `zone ${d.zone} anchor shift: [${x}, ${y}]`,
+        hint: t => t.layout.drag.zone(d.zone, x, y),
     };
 };
 
@@ -164,7 +167,7 @@ const moveKey = (d: KeyDrag, {now, units}: DragInput): DragStep => {
         // the transform moves the source half's way: x the other way for a key dragged on the mirrored half
         transform: {names: d.names, dx: d.sign * move.x, dy: move.y, angle: 0, pivots: {}},
         text: applyEdits(d.sourceText, [{site: d.site, value: `[${x}, ${y}]`}]),
-        hint: `${d.name} shift: [${x}, ${y}]`,
+        hint: t => t.layout.drag.key(d.name, x, y),
     };
 };
 
@@ -205,7 +208,7 @@ const moveHandle = (d: HandleDrag, {now, snap, units}: DragInput): DragStep => {
     return {
         handleAt: {key: d.handle.key, at: {x: at.x + moved.x, y: at.y + moved.y}, guides: guides.map(([n]) => [n, wanted])},
         text: applyEdits(d.sourceText, d.shift.edits(x, y)),
-        hint: `${d.handle.label}: shift [${x}, ${y}]` + (guides.length ? ', lined up with the next point' : ''),
+        hint: t => t.layout.drag.handle(d.handle.label, x, y) + (guides.length ? t.layout.drag.lined : ''),
     };
 };
 

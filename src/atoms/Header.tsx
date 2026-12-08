@@ -1,6 +1,6 @@
 import {ReactNode} from "react";
 import styled from "styled-components";
-import {LangMenu} from "../i18n";
+import {LangMenu, useT} from "../i18n";
 
 const HeaderContainer = styled.div`
       width: 100%;
@@ -47,6 +47,7 @@ const LinkContainer = styled.div`
 
 
 const Header = ({children}: {children?: ReactNode}): JSX.Element => {
+    const t = useT();
     return (
         <HeaderContainer>
             <Tools>{children ?? <h2>Ergogen</h2>}</Tools>
@@ -57,7 +58,7 @@ const Header = ({children}: {children?: ReactNode}): JSX.Element => {
                 {/*    Intro*/}
                 {/*</a>*/}
                 <a href="https://docs.ergogen.xyz/" target="_blank" rel="noreferrer">
-                    Docs
+                    {t.page.docs}
                 </a>
                 <LangMenu/>
             </LinkContainer>

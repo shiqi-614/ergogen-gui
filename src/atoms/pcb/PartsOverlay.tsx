@@ -1,6 +1,7 @@
 import styled from "styled-components";
 import {PcbParts} from "./usePcbParts";
 import {Shape, area} from "../../utils/pcbGeometry";
+import {useT} from "../../i18n";
 
 // On the board: the modules' boxes, the footprints' outlines, the turn knob and the keys to pick, over KiCanvas.
 
@@ -125,6 +126,7 @@ const stacked = <T extends { box: Shape }>(list: T[], picked: (part: T) => boole
     [...list].sort((a, b) => Number(picked(a)) - Number(picked(b)) || area(b.box) - area(a.box));
 
 const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
+    const t = useT();
     const {active, tab, moving, setMoving, setNote, adding, chosen, setChosen, choosingKeys, chosenModule, setChosenInstance, setFields, hoverOutline, lit, layer, half, points, modules, instances, toScreen, toWorld, onScreen, screenDelta, start, move, drop, place, keyList, toggleKey, ghostFor, outlinePath, knobFor} = parts;
     return (
         <>
@@ -138,7 +140,7 @@ const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
                         <g key={module}>
                             <polygon className={`module target${module === chosenModule ? ' chosen' : ''}${module === lit ? ' lit' : ''}`} points={shape.points} data-key={module}
                                      onPointerDown={e => start(e, {kind: 'module', module, start: toWorld(e), delta: {x: 0, y: 0}})}>
-                                <title>{`modules.${module}: drag to move it, click to pick it`}</title>
+                                <title>{t.pcb.moduleBox(module)}</title>
                             </polygon>
                             {shift && <polygon className="ghost" points={shape.points} transform={`translate(${shift.x} ${shift.y})`}/>}
                             <text x={label.x + 3} y={label.y - 4}>{module}</text>
@@ -163,7 +165,7 @@ const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
                                       }
                                       start(e, {kind: 'footprint', name: instance.name, instance, start: toWorld(e), delta: {x: 0, y: 0}});
                                   }}>
-                                <title>{`footprints.${instance.name}${isChosen ? ': drag to move' : ': click to pick'}`}</title>
+                                <title>{t.pcb.footprintBox(instance.name, isChosen)}</title>
                             </polygon>
                             {ghost && (() => {
                                 const d = screenDelta({x: ghost.dx, y: ghost.dy});
@@ -185,7 +187,7 @@ const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
                                     start(e, {kind: 'turn', name: knobFor.name, instance: knobFor, center,
                                         startAngle: Math.atan2(now.y - center.y, now.x - center.x) * 180 / Math.PI, angle: 0});
                                 }}>
-                            <title>{`Drag to turn ${knobFor.name}`}</title>
+                            <title>{t.pcb.knob(knobFor.name)}</title>
                         </circle>
                     );
                 })()}
@@ -197,7 +199,7 @@ const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
                         return (
                             <circle key={keyName} className={`key target${member ? ' member' : ''}`} cx={at.x} cy={at.y} r={7}
                                     onPointerDown={e => { e.stopPropagation(); toggleKey(keyName); }}>
-                                <title>{`${keyName.replace(/^mirror_/, '')}: click to ${member ? 'take it off' : 'put it on'}`}</title>
+                                <title>{t.pcb.keyToggle(keyName.replace(/^mirror_/, ''), member)}</title>
                             </circle>
                         );
                     })}

@@ -62,8 +62,8 @@ const WRIST = 0.4;
 // how far the thumb swings comfortably about where it rests (degrees, both ways together): how many keys fit its arc
 const THUMB_SWEEP = 40;
 
-// what the config's own checks (layoutEdit) say, in English: their words aren't in the languages' files yet
-const asSaid = (text: string): Msg => () => text;
+// what the config's own checks (layoutEdit) say, in English, in the language picked (its reason)
+const asSaid = (text: string): Msg => t => t.reason(text);
 export const isMsg = (value: unknown): value is Msg => typeof value === 'function';
 
 const radians = (degrees: number) => degrees * Math.PI / 180;

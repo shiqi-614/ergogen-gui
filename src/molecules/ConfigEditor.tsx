@@ -3,6 +3,7 @@ import Editor from "@monaco-editor/react";
 import React, {useEffect, useRef} from "react";
 import {configErrors, setConfigEditor} from "../utils/configErrors";
 import {useConfigContext} from "../context/ConfigContext";
+import {useT} from "../i18n";
 
 type Props = {
   className?: string
@@ -10,6 +11,7 @@ type Props = {
 
 const ConfigEditor = ({className}: Props) => {
     const configContext = useConfigContext();
+    const t = useT();
 
     // @ts-ignore
     const {configInput, setConfigInput} = configContext;
@@ -35,13 +37,13 @@ const ConfigEditor = ({className}: Props) => {
         const markers = configErrors(model.getValue(), error, itemErrors).map(e => {
             const word = model.getWordAtPosition({lineNumber: e.line, column: e.column});
             return {
-                severity: monaco.MarkerSeverity.Error, message: e.item ? `${e.item} could not be made: ${e.message}` : e.message,
+                severity: monaco.MarkerSeverity.Error, message: e.item ? `${e.item} ${t.page.failed(t.reason(e.message))}` : t.reason(e.message),
                 startLineNumber: e.line, startColumn: e.column, endLineNumber: e.line,
                 endColumn: word ? word.endColumn : model.getLineMaxColumn(e.line),
             };
         });
         monaco.editor.setModelMarkers(model, 'ergogen', markers);
-    }, [error, itemErrors]);
+    }, [error, itemErrors, t]);
 
     return (
         <div className={className}>

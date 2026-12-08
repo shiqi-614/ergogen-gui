@@ -3,6 +3,7 @@ import styled from "styled-components";
 import yaml from "js-yaml";
 import {Actions, AddMenu, Button, CardHead, CardShell, Field, Gap, Tip, colors} from "../../ui";
 import {ConfirmDelete} from "../DeleteItem";
+import {Messages, useT} from "../../i18n";
 import {
     EditSite, PartAttr, appendEntry, appendListItem, applyEdits, deleteOutline, deleteOutlinePart, findLineValue, findListValues,
     findPartSites, findShift, insertPolygonPoint, isPlainNumber, moveListItem, nextName, outlineReferences, removePolygonPoint,
@@ -34,15 +35,15 @@ type OutlinePanelProps = {
 };
 
 // what a part is, in a few words: a polygon's points, the outline an outline part is made of, a shape's size
-const describe = (part: any): string => {
+const describe = (part: any, t: Messages): string => {
     if (!part || typeof part !== 'object') return typeof part === 'string' ? part : ''
-    const where = part.where !== undefined ? ', on its where' : ''
+    const where = part.where !== undefined ? t.outline.onWhere : ''
     switch (part.what) {
         // its points are listed below it
         case 'polygon': return where.slice(2)
-        case 'outline': return `of outline ${part.name}${where}`
+        case 'outline': return `${t.outline.ofOutline(part.name)}${where}`
         case 'rectangle': return `${Array.isArray(part.size) ? part.size.join(' × ') : part.size ?? '?'}${where}`
-        case 'circle': case 'hexagon': return `radius ${part.radius ?? '?'}${where}`
+        case 'circle': case 'hexagon': return `${t.outline.radius(part.radius ?? '?')}${where}`
         default: return where.slice(2)
     }
 }
@@ -229,6 +230,7 @@ const PartHead = styled.div<{ first: boolean }>`
 `;
 
 const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, onLight, chosenPoint, onChoosePoint, pointNames = [], onPick}: OutlinePanelProps) => {
+    const t = useT();
     const found = useMemo(() => findPartSites(text, outline), [text, outline]);
     // $params, $extends and $args are no parts: they make it a template, or an outline filled in from one
     const parts = typeof found === 'string' ? found : found.filter(part => !String(part.key).startsWith('$'));
@@ -271,32 +273,29 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
 
     // an outline written in a way the panel can't edit: why
     if (typeof parts === 'string') return (
-        <Card><CardHead title={outline} folded={folded} onFold={onFold}/>{!folded && <div className="body"><Tip>{parts}</Tip></div>}</Card>
+        <Card><CardHead title={outline} folded={folded} onFold={onFold}/>{!folded && <div className="body"><Tip>{t.reason(parts)}</Tip></div>}</Card>
     );
 
     // Deleting asks first, and names what uses the outline: those go too, so the config stays valid.
     // The editor's undo (Ctrl+Z / Cmd+Z) brings it all back.
     const removeOutline = () => {
         const users = outlineReferences(text, outline);
-        const question = users.length
-            ? `Delete outline ${outline}? It is used by:\n${users.map(u => `  ${u.label}`).join('\n')}\nThose will be deleted too.`
-            : `Delete outline ${outline}?`;
-        if (!window.confirm(question)) return;
+        if (!window.confirm(t.outline.confirmDelete(outline, users.map(u => `  ${u.label}`).join('\n')))) return;
         try {
             commitText(deleteOutline(flush(latest.current), outline, true));
             onDeleted(outline);
         } catch (e: unknown) {
-            window.alert(`Can't delete ${outline}: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantDelete(outline, t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
 
     const removePart = (key: string | number, what: string) => {
         if (parts.length === 1) return removeOutline();
-        if (!window.confirm(`Delete part ${typeof key === 'number' ? `#${key}` : key} (${what}) of ${outline}?`)) return;
+        if (!window.confirm(t.outline.confirmPart(typeof key === 'number' ? `#${key}` : key, what, outline))) return;
         try {
             commitText(deleteOutlinePart(flush(latest.current), outline, key));
         } catch (e: unknown) {
-            window.alert(`Can't delete that part: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantDeletePart(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
 
@@ -319,7 +318,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
             commitText(Array.isArray(written) ? appendListItem(base, ['outlines', outline], lines)
                 : appendEntry(base, ['outlines', outline], nextName(Object.keys(written ?? {}), 'part'), lines));
         } catch (e: unknown) {
-            window.alert(`Can't add a part: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantAddPart(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
     // a part up or down the list (the order is how they join: each one's operation applies to those before it)
@@ -327,7 +326,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         try {
             commitText(moveListItem(flush(latest.current), ['outlines', outline], index, delta));
         } catch (e: unknown) {
-            window.alert(`Can't move that part: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantMovePart(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
 
@@ -365,7 +364,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         commitText(applyTo(base, key, attr, value));
     };
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
-    const reason = (site: EditSite | string) => typeof site === 'string' ? `Can't edit here: ${site}` : undefined;
+    const reason = (site: EditSite | string) => typeof site === 'string' ? t.cantEdit(t.reason(site)) : undefined;
 
     // A point, or a part's where: its ref and shift, as written, each in a box that takes what the config can
     // (a name, a list of names, an expression like "1ky + funnelLip"); Enter or leaving the box writes it
@@ -386,16 +385,16 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         const listed = /^\[\s*([^,\]]+?)\s*\]$/.exec(shown);
         const one = (listed ? listed[1] : shown).trim();
         if (typing[id] || !pointNames.includes(one)) return <>
-            {typed(id, shown, 'ref: the point it is from, typed: a key, or [a, b] for their middle', onSet, 'outline-panel-points')}
+            {typed(id, shown, t.outline.refTyped, onSet, 'outline-panel-points')}
         </>;
         return (
-            <select className="anchor" value={one} title="ref: the point it is from" onClick={e => e.stopPropagation()}
+            <select className="anchor" value={one} title={t.outline.refTitle} onClick={e => e.stopPropagation()}
                     onChange={e => {
                         if (e.target.value === TYPE_IT) return setTyping({...typing, [id]: true});
                         onSet(listed ? `[${e.target.value}]` : e.target.value);
                     }}>
                 {pointNames.map(name => <option key={name} value={name}>{name}</option>)}
-                <option value={TYPE_IT}>type it…</option>
+                <option value={TYPE_IT}>{t.outline.typeIt}</option>
             </select>
         );
     };
@@ -422,9 +421,9 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
             <span className="label ref-label">ref</span>
             <span className="ref">{refControl(`${id}.ref`, ref.raw ?? '', setRef)}</span>
             <span className="label x-label">x</span>
-            <span className="x">{typed(`${id}.x`, x ?? '0', 'shift x, from that point: mm, a unit like 1kx, or an expression', v => setShift(0, v))}</span>
+            <span className="x">{typed(`${id}.x`, x ?? '0', t.outline.shiftX, v => setShift(0, v))}</span>
             <span className="label y-label">y</span>
-            <span className="y">{typed(`${id}.y`, y ?? '0', 'shift y, from that point', v => setShift(1, v))}</span>
+            <span className="y">{typed(`${id}.y`, y ?? '0', t.outline.shiftY, v => setShift(1, v))}</span>
         </>;
     };
 
@@ -440,14 +439,14 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         try {
             commitText(insertPolygonPoint(base, pointsPath(key), points.length, {ref: ref.raw ?? '', shift: [moved, last.raw[1] ?? '0']}));
         } catch (e: unknown) {
-            window.alert(`Can't add a point: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantAddPoint(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
     const removePoint = (key: string | number, index: number) => {
         try {
             commitText(removePolygonPoint(flush(latest.current), pointsPath(key), index));
         } catch (e: unknown) {
-            window.alert(`Can't delete that point: ${e instanceof Error ? e.message : String(e)}`);
+            window.alert(t.outline.cantDeletePoint(t.reason(e instanceof Error ? e.message : String(e))));
         }
     };
 
@@ -470,7 +469,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                 </Field>
                 <input type="range" min={min} max={max} step={0.1} value={Number.isNaN(value) ? 0 : value}
                        disabled={!!disabled || Number.isNaN(value)}
-                       title={Number.isNaN(value) ? `"${shown}" is an expression: change it in the box` : undefined}
+                       title={Number.isNaN(value) ? t.outline.expression(shown) : undefined}
                        onChange={e => {
                            setDrafts({...drafts, [id]: e.target.value});
                            // nothing to write while it stays at the default
@@ -482,7 +481,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
 
     return (
         <Card onPointerDown={e => e.stopPropagation()}>
-            <CardHead title={outline} subtitle={template ? `filled in from ${template}` : `${parts.length} part${parts.length === 1 ? '' : 's'}, drag its points on the board`}
+            <CardHead title={outline} subtitle={template ? t.outline.filledIn(template) : t.outline.parts(parts.length)}
                       folded={folded} onFold={onFold}
 />
             {deleting && <ConfirmDelete kind="outline" name={outline} onDone={deleted => { setDeleting(false); if (deleted) onDeleted(outline); }}/>}
@@ -490,11 +489,10 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                 <datalist id="outline-panel-points">{pointNames.map(name => <option key={name} value={name}/>)}</datalist>
                 {template && (
                     <Template>
-                        <div>Filled in from the template <button className="link" title={`Edit ${template}`} onClick={() => onPick?.(template)}>{template}</button>:
-                            its parts are edited there, its values here.</div>
-                        {typeof argSites === 'string' ? <Tip>Can't edit its $args: {argSites}</Tip> : argSites.map((site, i) => (
+                        <div>{t.outline.fromTemplate} <button className="link" title={t.outline.edit(template)} onClick={() => onPick?.(template)}>{template}</button>{t.outline.editedThere}</div>
+                        {typeof argSites === 'string' ? <Tip>{t.outline.cantEditArgs(t.reason(argSites))}</Tip> : argSites.map((site, i) => (
                             <Field key={i} label={params[i] ?? `$args[${i}]`}>
-                                {typed(`$args.${i}`, site.raw ?? '', `the value of ${params[i] ?? `parameter ${i}`}: a word or an expression`,
+                                {typed(`$args.${i}`, site.raw ?? '', t.outline.argTitle(params[i] ?? t.outline.parameter(i)),
                                     value => {
                                         const base = flush(latest.current);
                                         const now = findListValues(base, ['outlines', outline, '$args']);
@@ -506,8 +504,8 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                 )}
                 {!template && params.length > 0 && (
                     <Template>
-                        <div>A template, of {params.join(', ')}: ergogen makes it only as the outlines that fill it in
-                            {users.length ? <>: {users.map((u, i) => <span key={u}>{i ? ', ' : ''}<button className="link" title={`Edit ${u}`} onClick={() => onPick?.(u)}>{u}</button></span>)}</> : ' (none yet)'}.
+                        <div>{t.outline.template(params.join(', '))}
+                            {users.length ? <>{t.outline.colon}{users.map((u, i) => <span key={u}>{i ? t.outline.comma : ''}<button className="link" title={t.outline.edit(u)} onClick={() => onPick?.(u)}>{u}</button></span>)}</> : t.outline.noUsers}{t.outline.stop}
                         </div>
                     </Template>
                 )}
@@ -533,7 +531,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                         <div key={id} onMouseEnter={() => onLight?.(`${outline}.${part.key}`)} onMouseLeave={() => onLight?.(null)}>
                             <PartHead first={index === 0}>
                                 <span title={`${outline}.${part.key}`}>{typeof part.key === 'number' ? `#${part.key}` : part.key} {part.what}
-                                    <small> {describe(raw)}</small></span>
+                                    <small> {describe(raw, t)}</small></span>
                             </PartHead>
                             {raw && typeof raw === 'object' && (
                                 <Contents>
@@ -545,9 +543,9 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                                             : <div key={key}><b>{key}</b><span title={oneLine(value)}>{oneLine(value)}</span></div>;
                                     })}
                                     {Array.isArray(raw.points) && <>
-                                        <button className="toggle" title={open ? 'Hide its points' : 'List its points, as the config writes them'}
+                                        <button className="toggle" title={open ? t.outline.hidePoints : t.outline.listPoints}
                                                 onClick={() => setOpened({...opened, [id]: !open})}>
-                                            {open ? '▾' : '▸'} {raw.points.length} points
+                                            {open ? '▾' : '▸'} {t.outline.points(raw.points.length)}
                                         </button>
                                         {open && (
                                             <ol>
@@ -555,12 +553,12 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                                                     const label = `${outline}.${part.key}.points[${i}]`;
                                                     return (
                                                         <li key={i} className={[boxed[i] ? 'anchors' : '', label === chosenPoint ? 'chosen' : ''].join(' ').trim() || undefined}
-                                                            title={`${label}: click to pick it on the board`}
+                                                            title={t.outline.pickPoint(label)}
                                                             onMouseEnter={() => onLight?.(label)} onMouseLeave={() => onLight?.(`${outline}.${part.key}`)}
                                                             onClick={() => onChoosePoint?.(label)}>
                                                             <b>{i}</b>
                                                             {boxed[i] || <span>{oneLine(point)}</span>}
-                                                            <button className="remove" title={raw.points.length > 3 ? `Delete point ${i}` : 'A polygon needs at least 3 points'}
+                                                            <button className="remove" title={raw.points.length > 3 ? t.outline.deletePoint(i) : t.layout.polygonPoints}
                                                                     disabled={raw.points.length <= 3}
                                                                     onClick={e => { e.stopPropagation(); removePoint(part.key, i); }}>×</button>
                                                         </li>
@@ -569,30 +567,30 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                                             </ol>
                                         )}
                                         {open && <Actions>
-                                            <Button $variant="go" title="One more point, after the last (5 mm to its right): set it here or drag it on the board"
-                                                    onClick={() => addPoint(part.key, raw.points)}>+ Point</Button>
+                                            <Button $variant="go" title={t.outline.addPointTitle}
+                                                    onClick={() => addPoint(part.key, raw.points)}>{t.outline.addPoint}</Button>
                                         </Actions>}
                                     </>}
                                 </Contents>
                             )}
                             {part.what === 'outline' && (
-                                <Field label="Outline">
-                                    <select value={made} disabled={!!reason(name)} title={reason(name) ?? 'the outline this part is made of'}
+                                <Field label={t.outline.outline}>
+                                    <select value={made} disabled={!!reason(name)} title={reason(name) ?? t.outline.madeOf}
                                             onChange={e => write(part.key, 'name', name, e.target.value)}>
-                                        {!others.includes(made) && <option value={made}>{made || 'none'}</option>}
+                                        {!others.includes(made) && <option value={made}>{made || t.outline.none}</option>}
                                         {others.map(o => <option key={o} value={o}>{o}</option>)}
                                     </select>
                                 </Field>
                             )}
-                            <Field label="Operation">
+                            <Field label={t.outline.operation}>
                                 <select value={rawOf(operation) ?? 'add'} disabled={!!reason(operation)} title={reason(operation)}
                                         onChange={e => write(part.key, 'operation', operation, e.target.value)}>
                                     {OPERATIONS.map(op => <option key={op} value={op}>{op}</option>)}
                                 </select>
                             </Field>
-                            {numberField('Expand', field('expand'), shorthand ? shorthand[1] : expandRaw, 10, -10, reason(expand),
+                            {numberField(t.outline.expand, field('expand'), shorthand ? shorthand[1] : expandRaw, 10, -10, reason(expand),
                                 value => `${value}${suffix ?? ''}`, expand, part.key, 'expand')}
-                            <Field label="Joints">
+                            <Field label={t.outline.joints}>
                                 <select value={joint} disabled={!!reason(suffix ? expand : joints)}
                                         onChange={e => suffix && shorthand
                                             ? write(part.key, 'expand', expand, `${shorthand[1]}${JOINT_SUFFIXES[JOINTS.indexOf(e.target.value)]}`)
@@ -600,32 +598,32 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                                     {JOINTS.map(j => <option key={j} value={j}>{j}</option>)}
                                 </select>
                             </Field>
-                            {numberField('Fillet', field('fillet'), rawOf(fillet), 10, 0, reason(fillet), value => value, fillet, part.key, 'fillet')}
+                            {numberField(t.outline.fillet, field('fillet'), rawOf(fillet), 10, 0, reason(fillet), value => value, fillet, part.key, 'fillet')}
                             <Actions>
                                 {Array.isArray(written) && <>
-                                    <Button disabled={index === 0} title="Move it up: before the part above" onClick={() => movePart(index, -1)}>↑</Button>
-                                    <Button disabled={index === parts.length - 1} title="Move it down: after the part below" onClick={() => movePart(index, 1)}>↓</Button>
+                                    <Button disabled={index === 0} title={t.outline.up} onClick={() => movePart(index, -1)}>↑</Button>
+                                    <Button disabled={index === parts.length - 1} title={t.outline.down} onClick={() => movePart(index, 1)}>↓</Button>
                                 </>}
                                 <Gap/>
-                                <Button $variant="danger" title="Delete this part" onClick={() => removePart(part.key, part.what)}>Delete</Button>
+                                <Button $variant="danger" title={t.outline.deletePart} onClick={() => removePart(part.key, part.what)}>{t.outline.delete}</Button>
                             </Actions>
                         </div>
                     );
                 })}
                 {!template && (
                     <Actions>
-                        <Button $variant="go" title="A triangle at the end, round the first part's key: move its points, add more" onClick={() => addPart('polygon')}>+ Polygon</Button>
-                        <Button $variant="go" title="A 10 mm square at the end, on the first part's key" onClick={() => addPart('rectangle')}>+ Rectangle</Button>
-                        <Button $variant="go" title="A 5 mm circle at the end, on the first part's key" onClick={() => addPart('circle')}>+ Circle</Button>
-                        <AddMenu label="+ Outline" title="Another outline as a part, at the end" options={others} onPick={name => addPart('outline', name)}/>
+                        <Button $variant="go" title={t.outline.polygonTitle} onClick={() => addPart('polygon')}>{t.outline.polygon}</Button>
+                        <Button $variant="go" title={t.outline.rectangleTitle} onClick={() => addPart('rectangle')}>{t.outline.rectangle}</Button>
+                        <Button $variant="go" title={t.outline.circleTitle} onClick={() => addPart('circle')}>{t.outline.circle}</Button>
+                        <AddMenu label={t.outline.another} title={t.outline.anotherTitle} options={others} onPick={name => addPart('outline', name)}/>
                     </Actions>
                 )}
-                {parts.length > 0 && <Tip>Expand and fillet apply to the outline up to and including their part.</Tip>}
+                {parts.length > 0 && <Tip>{t.outline.applyTo}</Tip>}
                 <Actions>
-                    {dxf && <Button as="a" title={`Download ${outline}.dxf`} download={`${outline}.dxf`}
+                    {dxf && <Button as="a" title={t.project.download(`${outline}.dxf`)} download={`${outline}.dxf`}
                                     href={URL.createObjectURL(new Blob([dxf], {type: 'application/dxf'}))}>DXF</Button>}
                     <Gap/>
-                    <Button $variant="danger" title={`Delete outline ${outline}`} onClick={() => setDeleting(true)}>Delete</Button>
+                    <Button $variant="danger" title={t.outline.deleteOutline(outline)} onClick={() => setDeleting(true)}>{t.outline.delete}</Button>
                 </Actions>
             </div>}
         </Card>

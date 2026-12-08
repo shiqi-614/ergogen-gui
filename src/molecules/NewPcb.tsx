@@ -54,7 +54,7 @@ const NewPcb = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`pcbs.${name}.preview.kicad_pcb`);
         } catch (err: unknown) {
-            setNote(t.project.newPcb.cantAdd(err instanceof Error ? err.message : String(err)));
+            setNote(t.project.newPcb.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
 

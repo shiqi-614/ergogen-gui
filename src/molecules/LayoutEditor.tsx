@@ -27,28 +27,9 @@ import {Cursor, Drawing, placeNear as placeNearKey, pointAt as snapDrawnPoint} f
 // six decimals: enough for a snapped point to stay exactly in line, and short for round ones
 const exactText = (v: number) => String(Number(v.toFixed(6)));
 
-// what the pointer and the keys do here, shown while the pointer is on the "?" beside the outline menu (only the
-// Hand's words are in the languages' files so far)
-const HELP = (t: Messages): [string, string[]][] => [
-    ['Keys', [
-        'Drag a key: moves its column (along it: stagger, across it: spread); the columns after it stay put, hold Shift to take them along',
-        "Alt + drag a key: moves its whole zone (the zone's anchor shift)",
-        "On the panel's Key tab, a drag moves that key alone (its shift)",
-        'Click a key: picks its column and opens its panel; drag the green dot above the column to change its splay',
-        'Click the background: drops the selection',
-    ]],
-    ['View', [
-        'Wheel: zooms about the pointer',
-        'Right-drag: moves the view',
-        'Double-click the background, or Fit: the whole board',
-    ]],
-    [t.hand.button, [t.hand.help]],
-    ['Outlines (pick one in the Outline menu)', [
-        'Drag a point (square) or a centre (circle); a point snaps to its neighbours',
-        'Click an edge: adds a point there; click a point, then Delete or Backspace: removes it',
-        '+ with "draw its points": click to add points, Enter or the first point to finish, Backspace to take one back, Esc to cancel',
-    ]],
-];
+// what the pointer and the keys do here, shown while the pointer is on the "?" beside the outline menu
+const HELP = (t: Messages): [string, string[]][] =>
+    [t.layout.help.keys, t.layout.help.view, [t.hand.button, [t.hand.help]], t.layout.help.outlines];
 
 const LayoutEditor = (): JSX.Element | null => {
     const configContext = useConfigContext();
@@ -202,12 +183,12 @@ const LayoutEditor = (): JSX.Element | null => {
         const zone = p.meta.zone.name;
         const anchor = findAnchorShift(configInput, zone);
         if (typeof anchor === 'string') {
-            setHint(`Can't move zone ${zone}: ${anchor}`);
+            setHint(t.layout.cantMoveZone(zone, t.reason(anchor)));
             return;
         }
         const base = anchor.raw.map(raw => raw === undefined ? {mm: 0} : parseLength(raw, units));
         if (!base[0] || !base[1]) {
-            setHint(`Can't move zone ${zone}: its shift is [${anchor.raw.join(', ')}], change it in the panel`);
+            setHint(t.layout.cantMoveZone(zone, t.layout.zoneShift(anchor.raw.join(', '))));
             return;
         }
         const config = lastConfig.current?.points?.zones?.[zone] ?? {};
@@ -274,7 +255,7 @@ const LayoutEditor = (): JSX.Element | null => {
         const site = findKeySite(configInput, p.meta.zone.name, p.meta.col.name, p.meta.row, 'shift');
         const raw = typeof site === 'string' ? null : site.raw === undefined ? [undefined, undefined] as [undefined, undefined] : splitShift(site.raw);
         if (typeof site === 'string' || !raw) {
-            setHint(`Can't move ${p.meta.name}: ${typeof site === 'string' ? site : `its shift is "${site.raw}", change it in the panel`}`);
+            setHint(t.layout.cantMove(p.meta.name, typeof site === 'string' ? t.reason(site) : t.layout.shiftWritten(String(site.raw))));
             return;
         }
         const source = p.meta.name.replace(/^mirror_/, '');
@@ -291,7 +272,7 @@ const LayoutEditor = (): JSX.Element | null => {
         const site = findSite(configInput, selected.zone, selected.col, 'splay');
         if (!frame) return;
         if (typeof site === 'string' || (site.raw !== undefined && !isPlainNumber(site.raw))) {
-            setHint(`Can't rotate ${selected.col}: ${typeof site === 'string' ? site : `its splay is "${site.raw}", change it in the panel`}`);
+            setHint(t.layout.cantRotate(selected.col, typeof site === 'string' ? t.reason(site) : t.layout.splayWritten(String(site.raw))));
             return;
         }
         svgRef.current?.setPointerCapture(e.pointerId);
@@ -316,7 +297,7 @@ const LayoutEditor = (): JSX.Element | null => {
         if (e.button !== 0) return;
         const shift = findShift(configInput, handle.path);
         if (typeof shift === 'string') {
-            setHint(`Can't move ${handle.label}: ${shift}`);
+            setHint(t.layout.cantMove(handle.label, t.reason(shift)));
             return;
         }
         svgRef.current?.setPointerCapture(e.pointerId);
@@ -331,7 +312,7 @@ const LayoutEditor = (): JSX.Element | null => {
         });
         drag.current = {kind: 'handle', handle, sourceText: configInput, start: toBoard(e), shift, neighbors};
         setChosenPoint(handle.kind === 'vertex' ? handle.key : null);
-        setHint(`${handle.label}: shift [${shift.raw.map(v => v ?? '0').join(', ')}]`);
+        setHint(t.layout.handleShift(handle.label, shift.raw.map(v => v ?? '0').join(', ')));
     };
 
     const moveDrag = (e: React.PointerEvent) => {
@@ -343,7 +324,7 @@ const LayoutEditor = (): JSX.Element | null => {
         if (step.text !== undefined) d.text = step.text;
         if (step.transform !== undefined) setTransform(step.transform);
         if (step.handleAt) setHandleAt(step.handleAt);
-        setHint(step.hint);
+        setHint(step.hint(t));
     };
 
     const endDrag = () => {
@@ -358,8 +339,8 @@ const LayoutEditor = (): JSX.Element | null => {
 
     const outlineNames = Object.keys(lastConfig.current?.outlines ?? {});
     const nameProblem = (name: string) =>
-        !/^[A-Za-z_][\w-]*$/.test(name) ? 'Use letters, digits, _ or -, starting with a letter'
-            : outlineNames.includes(name) ? `There already is an outline called ${name}` : null;
+        !/^[A-Za-z_][\w-]*$/.test(name) ? t.layout.nameRule
+            : outlineNames.includes(name) ? t.layout.exists(name) : null;
 
     // a new outline: drawn point by point, or written from a template and opened
     const create = ({name, template, both}: OutlineRequest) => {
@@ -372,14 +353,14 @@ const LayoutEditor = (): JSX.Element | null => {
             let text: string;
             if (template === 'hull') {
                 const corners = keyHull(points ?? {}, both);
-                if (corners.length < 3) return setHint('There are no keys to wrap an outline around');
+                if (corners.length < 3) return setHint(t.layout.noKeys);
                 text = addOutline(configInput, name, corners.map(c => ({ref: c.ref, shift: [exactText(c.shift[0]), exactText(c.shift[1])]})));
             } else {
                 text = appendOutline(configInput, name, plateLines(template === 'plate-mx' ? 14 : 13.8, both));
             }
             configContext.setConfigInput(text);
             setOutline(name);
-            setHint(`Added outline ${name}` + (template === 'hull' ? ': click an edge to add a point, select a point and press Delete to remove it' : ''));
+            setHint(template === 'hull' ? t.layout.addedHull(name) : t.layout.added(name));
         } catch (e: unknown) {
             setError(String(e));
         }
@@ -396,8 +377,8 @@ const LayoutEditor = (): JSX.Element | null => {
         const click = toBoard(e);
         // onto the edge itself, so the new point keeps the line where it was
         const [dx, dy] = [to.x - from.x, to.y - from.y];
-        const t = Math.min(1, Math.max(0, ((click.x - from.x) * dx + (click.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
-        const point = placeNear({x: from.x + t * dx, y: from.y + t * dy}, false);
+        const along = Math.min(1, Math.max(0, ((click.x - from.x) * dx + (click.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
+        const point = placeNear({x: from.x + along * dx, y: from.y + along * dy}, false);
         const first = polygon.handles[0];
         if (!point || first.kind !== 'vertex') return;
         const list = first.path.slice(0, -1);
@@ -405,9 +386,9 @@ const LayoutEditor = (): JSX.Element | null => {
             configContext.setConfigInput(insertPolygonPoint(configInput, list, index + 1,
                 {ref: point.ref, shift: [exactText(point.shift[0]), exactText(point.shift[1])]}));
             setChosenPoint([...list, index + 1].join('.'));
-            setHint(`Added a point to ${polygon.id}; drag it into place, or press Delete to remove it`);
+            setHint(t.layout.addedPoint(polygon.id));
         } catch (err: unknown) {
-            setHint(`Can't add a point here: ${err instanceof Error ? err.message : String(err)}`);
+            setHint(t.layout.cantAddPoint(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
 
@@ -416,14 +397,14 @@ const LayoutEditor = (): JSX.Element | null => {
         if (!handle || handle.kind !== 'vertex' || handle.index === undefined) return false;
         const polygon = outlineInfo?.polygons.find(p => p.id === handle.polygon);
         if (!polygon || polygon.handles.length <= 3) {
-            setHint('A polygon needs at least 3 points');
+            setHint(t.layout.polygonPoints);
             return true;
         }
         try {
             configContext.setConfigInput(removePolygonPoint(configInput, handle.path.slice(0, -1), handle.index));
-            setHint(`Removed ${handle.label}`);
+            setHint(t.layout.removed(handle.label));
         } catch (err: unknown) {
-            setHint(`Can't remove ${handle.label}: ${err instanceof Error ? err.message : String(err)}`);
+            setHint(t.layout.cantRemove(handle.label, t.reason(err instanceof Error ? err.message : String(err))));
         }
         setChosenPoint(null);
         return true;
@@ -437,12 +418,12 @@ const LayoutEditor = (): JSX.Element | null => {
         snapDrawnPoint(points, d, toBoard(e), boardRef.current?.getScreenCTM()?.a || 1);
 
     const finishDrawing = (d: Drawing) => {
-        if (d.points.length < 3) return setHint('An outline needs at least 3 points');
+        if (d.points.length < 3) return setHint(t.layout.outlinePoints);
         try {
             const text = addOutline(configInput, d.name, d.points.map(p => ({ref: p.ref, shift: [exactText(p.shift[0]), exactText(p.shift[1])]})));
             configContext.setConfigInput(text);
             setOutline(d.name);
-            setHint(`Added outline ${d.name}; drag its points to adjust them`);
+            setHint(t.layout.addedDrawn(d.name));
         } catch (e: unknown) {
             setError(String(e));
         }
@@ -470,7 +451,7 @@ const LayoutEditor = (): JSX.Element | null => {
         else if (e.key === 'Escape') {
             setDrawing(null);
             setCursor(null);
-            setHint('Drawing cancelled');
+            setHint(t.layout.cancelled);
         } else return;
         e.preventDefault();
     };
@@ -553,7 +534,7 @@ const LayoutEditor = (): JSX.Element | null => {
                     {!handleAt && outlineInfo?.misses.map(({from, to}) => (
                         <line key={`${from.key}-${to.key}`} x1={from.at.x} y1={from.at.y} x2={to.at.x} y2={to.at.y}
                               stroke="#ff4d4d" strokeWidth={1.2} pointerEvents="none">
-                            <title>Almost straight</title>
+                            <title>{t.layout.almostStraight}</title>
                         </line>
                     ))}
                     {handleAt?.guides.map(([a, b], i) => (
@@ -564,7 +545,7 @@ const LayoutEditor = (): JSX.Element | null => {
                         return (
                             <EdgeTarget key={`edge-${h.key}`} x1={h.at.x} y1={h.at.y} x2={next.at.x} y2={next.at.y}
                                         onPointerDown={e => insertOnEdge(e, polygon, i)}>
-                                <title>Click to add a point here</title>
+                                <title>{t.layout.addPointHere}</title>
                             </EdgeTarget>
                         );
                     }))}
@@ -608,7 +589,7 @@ const LayoutEditor = (): JSX.Element | null => {
                                   stroke="#28a745" strokeWidth={0.4} strokeDasharray="1 1" pointerEvents="none"/>
                             <circle cx={pivot.x} cy={pivot.y} r={0.8} fill="#28a745" pointerEvents="none"/>
                             <RotateHandle cx={handle.x} cy={handle.y} r={2.2} onPointerDown={e => startRotate(e, side)}>
-                                <title>Drag to change the splay</title>
+                                <title>{t.layout.dragSplay}</title>
                             </RotateHandle>
                         </g>
                     ))}
@@ -623,25 +604,25 @@ const LayoutEditor = (): JSX.Element | null => {
             </Canvas>
 
             {handOpen && (
-                <ErrorBoundary area="the hand panel" resetKey={configInput}>
+                <ErrorBoundary area="handPanel" resetKey={configInput}>
                 <HandPanel text={configInput} onCommit={commit} onShow={setHandView} folded={panelFolded} onFold={setPanelFolded}
                            onClose={() => { setHandOpen(false); setHandView(null); }}/>
                 </ErrorBoundary>
             )}
 
             {!handOpen && !selected && outline && !drawing && (
-                <ErrorBoundary area="the outline's panel" resetKey={configInput}>
+                <ErrorBoundary area="outlinePanel" resetKey={configInput}>
                 <OutlinePanel outline={outline} text={configInput} onCommit={commit} folded={panelFolded} onFold={setPanelFolded}
                               dxf={configContext.results?.outlines?.[outline]?.dxf} onLight={setLitPart}
                               chosenPoint={outlineInfo?.handles.find(h => h.key === chosenPoint)?.label ?? null}
                               onChoosePoint={label => setChosenPoint(outlineInfo?.handles.find(h => h.label === label)?.key ?? null)}
                               pointNames={Object.keys(points ?? {})} onPick={setOutline}
-                              onDeleted={name => { setOutline(''); setHint(`Deleted outline ${name}; undo in the editor brings it back`); }}/>
+                              onDeleted={name => { setOutline(''); setHint(t.layout.deleted(name)); }}/>
                 </ErrorBoundary>
             )}
 
             {!handOpen && selected && (
-                <ErrorBoundary area="the panel" resetKey={`${JSON.stringify(selected)} ${configInput}`}>
+                <ErrorBoundary area="panel" resetKey={`${JSON.stringify(selected)} ${configInput}`}>
                 <ColumnPanel
                     column={selected}
                     text={configInput}
@@ -665,16 +646,15 @@ const LayoutEditor = (): JSX.Element | null => {
 
             <OutlineBar onPointerDown={e => e.stopPropagation()}>
                 <div className="row">
-                    <select value={outline} disabled={!!drawing} onChange={e => setOutline(e.target.value)} title="The outline to edit">
-                        <option value="">Outline: none</option>
+                    <select value={outline} disabled={!!drawing} onChange={e => setOutline(e.target.value)} title={t.layout.outlineMenu}>
+                        <option value="">{t.layout.noOutline}</option>
                         {outlineNames.map(name => <option key={name} value={name}>{name}</option>)}
                     </select>
-                    <button title="A new outline" disabled={!!drawing || !points} onClick={() => setNewOutline(true)}>+</button>
-                    <button className="secondary" title="Fit the whole board in the view (a double click on the background does it too)"
-                            disabled={!points} onClick={fitAll}>Fit</button>
+                    <button title={t.layout.add} disabled={!!drawing || !points} onClick={() => setNewOutline(true)}>+</button>
+                    <button className="secondary" title={t.layout.fitTitle} disabled={!points} onClick={fitAll}>{t.layout.fit}</button>
                     <button className="secondary" aria-pressed={handOpen} disabled={!points} title={t.hand.buttonTitle}
                             onClick={() => { setHandOpen(!handOpen); setHandView(null); }}>{t.hand.button}</button>
-                    <button className="secondary help" aria-label="How to edit the layout" aria-describedby="layout-help">?</button>
+                    <button className="secondary help" aria-label={t.layout.helpLabel} aria-describedby="layout-help">?</button>
                     <div className="help-text" id="layout-help" role="tooltip">
                         {HELP(t).map(([title, lines]) => <div key={title}><b>{title}</b>{lines.map(line => <div key={line}>{line}</div>)}</div>)}
                     </div>
@@ -682,15 +662,15 @@ const LayoutEditor = (): JSX.Element | null => {
                 {newOutline && <NewOutline onCancel={() => setNewOutline(false)} onCreate={request => { setNewOutline(false); create(request); }}/>}
                 {drawing && (
                     <div className="row">
-                        <button onClick={() => finishDrawing(drawing)} disabled={drawing.points.length < 3}>Finish</button>
-                        <button className="secondary" onClick={() => { setDrawing(null); setCursor(null); }}>Cancel</button>
+                        <button onClick={() => finishDrawing(drawing)} disabled={drawing.points.length < 3}>{t.layout.finish}</button>
+                        <button className="secondary" onClick={() => { setDrawing(null); setCursor(null); }}>{t.layout.cancel}</button>
                     </div>
                 )}
                 {outlineInfo && outlineInfo.misses.length > 0 && (
-                    <ErrorText>{outlineInfo.misses.length} edge{outlineInfo.misses.length > 1 ? 's' : ''} almost straight (red)</ErrorText>
+                    <ErrorText>{t.layout.straightEdges(outlineInfo.misses.length)}</ErrorText>
                 )}
                 {outlineInfo && outlineInfo.skipped.length > 0 && (
-                    <span title={outlineInfo.skipped.join('\n')}>{outlineInfo.skipped.length} part(s) can't be dragged</span>
+                    <span title={outlineInfo.skipped.join('\n')}>{t.layout.undraggable(outlineInfo.skipped.length)}</span>
                 )}
             </OutlineBar>
 
@@ -698,10 +678,7 @@ const LayoutEditor = (): JSX.Element | null => {
                 panel is 20rem wide, the hand's 19rem, a column's 16rem, all 0.75rem in */}
             {(error || drawing || hint) && (
                 <StatusBar $right={handOpen ? '20.5rem' : selected ? '17.5rem' : outline && !drawing ? '21.5rem' : undefined}>
-                    {error ? <ErrorText>{error}</ErrorText> : <span>{drawing
-                        ? `Drawing ${drawing.name}: click to add points (each one is a shift from its nearest key), `
-                            + 'click the first point or press Enter to finish, Backspace to undo, Esc to cancel'
-                        : hint}</span>}
+                    {error ? <ErrorText>{t.reason(error)}</ErrorText> : <span>{drawing ? t.layout.drawing(drawing.name) : hint}</span>}
                 </StatusBar>
             )}
         </Container>

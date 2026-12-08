@@ -52,7 +52,7 @@ export const ConfirmDelete = ({kind, name, onDone}: Props): JSX.Element | null =
             configContext.setConfigInput(apply());
             onDone(true);
         } catch (err: unknown) {
-            setNote(t.project.confirmDelete.cantDelete(err instanceof Error ? err.message : String(err)));
+            setNote(t.project.confirmDelete.cantDelete(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
     return (

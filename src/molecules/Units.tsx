@@ -128,7 +128,7 @@ export const UnitList = (): JSX.Element | null => {
         try {
             configContext.setConfigInput(deleteUnit(text, section, name));
         } catch (err: unknown) {
-            setNote(t.project.units.cantDelete(name, err instanceof Error ? err.message : String(err)));
+            setNote(t.project.units.cantDelete(name, t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
 
@@ -190,7 +190,7 @@ export const NewUnit = ({onClose}: NewProps): JSX.Element | null => {
             configContext.setConfigInput(appendEntry(configContext.configInput ?? '', ['units'], n, [], v));
             onClose();
         } catch (err: unknown) {
-            setNote(t.project.newUnit.cantAdd(err instanceof Error ? err.message : String(err)));
+            setNote(t.project.newUnit.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
     return (

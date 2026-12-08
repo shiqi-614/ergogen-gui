@@ -10,6 +10,7 @@ import FilePreview from "./molecules/FilePreview";
 import LayoutEditor from "./molecules/LayoutEditor";
 
 import {useConfigContext} from "./context/ConfigContext";
+import {useT} from "./i18n";
 import Button from "./atoms/Button";
 import Loading from "./atoms/Loading";
 import Header from "./atoms/Header";
@@ -203,6 +204,7 @@ const Ergogen = () => {
     const [previewKey, setPreviewKey] = useState("demo.svg");
     const [selectedOption, setSelectedOption] = useState<ConfigOption|null>(ErgoCai);
     const configContext = useConfigContext();
+    const t = useT();
     const [isProcessing, setIsProcessing] = useState(false);
     // demo.svg is the points and outlines, shown in the layout editor; everything else in its own preview
     const mode: Mode = previewKey === 'demo.svg' ? 'layout' : 'preview';
@@ -263,7 +265,7 @@ const Ergogen = () => {
         {/* the example menu in the header: hiding the config editor does not hide it */}
         <Header>
             <Select<ConfigOption, false>
-                aria-label="Example"
+                aria-label={t.page.example}
                 classNamePrefix="example-menu"
                 options={exampleOptions}
                 value={selectedOption}
@@ -294,10 +296,10 @@ const Ergogen = () => {
                 onDragEnd={(sizes: number[]) => { dragging.current = false; setEditorHidden(false); setOpenSizes(sizes); }}
             >
                 <LeftSplitPane onMouseEnter={stay} onMouseLeave={leave}>
-                    {hidden && <ShowButton title="Show the config editor" onClick={() => setEditorHidden(false)}>▸ Config</ShowButton>}
+                    {hidden && <ShowButton title={t.page.showEditor} onClick={() => setEditorHidden(false)}>{t.page.editor}</ShowButton>}
                     {/* hidden, not unmounted: the editor keeps its undo history */}
                     <EditorContainer style={hidden ? {display: 'none'} : undefined}>
-                        <ErrorBoundary area="the config editor"><StyledConfigEditor/></ErrorBoundary>
+                        <ErrorBoundary area="configEditor"><StyledConfigEditor/></ErrorBoundary>
 
                         <GenerateContainer>
                             <GenerateButton
@@ -311,14 +313,13 @@ const Ergogen = () => {
                                 }
                               )}
                             >
-                              {isProcessing ? 'Processing...' : 'Generate'}
+                              {isProcessing ? t.page.processing : t.page.generate}
                             </GenerateButton>
                             {/* unpinned, the editor stays until the pointer (on the pin now) leaves it */}
                             <IconButton
                               size={'medium'}
                               aria-pressed={pinned}
-                              title={pinned ? 'Unpin the config editor: it hides again when the pointer leaves it'
-                                  : 'Pin the config editor: it stays shown when the pointer leaves it'}
+                              title={pinned ? t.page.unpin : t.page.pin}
                               onClick={() => { setPinned(!pinned); setEditorHidden(false); }}
                             >
                               <PinIcon/>
@@ -326,8 +327,8 @@ const Ergogen = () => {
                         </GenerateContainer>
                         {configContext?.error && (() => {
                             const at = configErrors(configContext.configInput ?? '', configContext.error, undefined)[0];
-                            return <Error role="alert" data-ergogen-error className={at ? 'located' : ''} title={at ? `Show line ${at.line} in the config` : undefined}
-                                          onClick={() => at && revealLine(at.line, at.column)}>{configContext?.error?.toString()}</Error>;
+                            return <Error role="alert" data-ergogen-error className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
+                                          onClick={() => at && revealLine(at.line, at.column)}>{t.reason(configContext.error ?? '')}</Error>;
                         })()}
                         {/* the parts ergogen could not make; the rest is made and shown */}
                         {!configContext?.error && Object.keys(configContext?.results?.errors ?? {}).length > 0 && (
@@ -335,8 +336,8 @@ const Ergogen = () => {
                                 {Object.entries(configContext.results.errors as Record<string, string>).map(([item, message]) => {
                                     const at = configErrors(configContext.configInput ?? '', null, {[item]: message})[0];
                                     return (
-                                        <div key={item} className={at ? 'located' : ''} title={at ? `Show line ${at.line} in the config` : undefined}
-                                             onClick={() => at && revealLine(at.line, at.column)}><b>{item}</b> could not be made: {message}</div>
+                                        <div key={item} className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
+                                             onClick={() => at && revealLine(at.line, at.column)}><b>{item}</b> {t.page.failed(t.reason(message))}</div>
                                     );
                                 })}
                             </Error>
@@ -353,7 +354,7 @@ const Ergogen = () => {
                         snapOffset={0}
                     >
                         <LeftSplitPane>
-                            <ErrorBoundary area={mode === 'layout' ? 'the layout editor' : 'the preview'}
+                            <ErrorBoundary area={mode === 'layout' ? 'layoutEditor' : 'preview'}
                                            resetKey={`${mode} ${previewKey} ${configContext.configInput}`}>
                                 {mode === 'layout'
                                     // made again for another example, so that its view is fitted to that example's keys
@@ -361,12 +362,12 @@ const Ergogen = () => {
                                     // until the first run has results (or an error) there is nothing to preview
                                     : configContext.results || configContext.error
                                         ? <StyledFilePreview key={previewKey} previewKey={previewKey} previewContent={previewContent}/>
-                                        : <PreviewLoading text="Generating the preview…"/>}
+                                        : <PreviewLoading text={t.page.generatingPreview}/>}
                             </ErrorBoundary>
                         </LeftSplitPane>
                         <RightSplitPane>
                             <DownloadsPane>
-                                <ErrorBoundary area="the project list" resetKey={configContext.configInput}>
+                                <ErrorBoundary area="projectList" resetKey={configContext.configInput}>
                                     <Downloads setPreview={showPreview} label={selectedOptionLabel}
                                                previewKey={previewKey}/>
                                 </ErrorBoundary>

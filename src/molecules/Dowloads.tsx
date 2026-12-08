@@ -145,7 +145,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
         say(first);
         new Promise(drawn => requestAnimationFrame(() => setTimeout(drawn)))
             .then(() => make(say))
-            .catch((e: unknown) => window.alert(t.project.cannotDownload(row, String(e instanceof Error ? e.message : e))))
+            .catch((e: unknown) => window.alert(t.project.cannotDownload(row, t.reason(String(e instanceof Error ? e.message : e)))))
             .finally(() => setBusy(b => Object.fromEntries(Object.entries(b).filter(([name]) => name !== row))));
     };
     // what the config has, for the items a run may leave out
@@ -272,7 +272,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
                     const now = await makeCases();
                     if (!now?.assemblies?.[name]) return;
                     const file = await exportAssembly(now, name, (done, total) => done < total
-                        ? say(t.project.loadingModels(name, done, total), `${done}/${total}`) : say(t.project.exporting(`${name}.glb`)));
+                        ? say(t.project.loadingModels(name, done, total), `${done}/${total}`) : say(t.project.exporting(`${name}.glb`)), t);
                     saveFile(`${name}.glb`, file, 'model/gltf-binary');
                 }),
                 downloadTitle: shown ? (shown.save ? t.project.glbShown(`${name}.glb`) : shown.why?.(t)) : t.project.glb(`${name}.glb`),

@@ -4,6 +4,7 @@ import {Actions, AddMenu, Button, CardHead, CardShell, Field, Gap, Status, Tip, 
 import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {EditSite, appendListItem, applyEdits, deleteListItem, findItemSites, moveListItem} from "../utils/layoutEdit";
+import {useT} from "../i18n";
 
 // The parts of one case (cases.<name>), in its preview: a line each, in order, saying what it does (+ add,
 // − subtract, ∩ intersect), what it is made from, how thick it is and how many outlines or footprints it matched.
@@ -92,6 +93,7 @@ type Props = {
 
 const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
     const configContext = useConfigContext();
+    const t = useT();
     const text = configContext?.configInput ?? '';
     const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
     useEffect(() => setDrafts({}), [text]);
@@ -123,20 +125,20 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
 
     if (!configContext) return null;
     // a case written in a way the panel can't edit: why
-    if (typeof parts === 'string') return <Card><CardHead title={caseName} folded={folded} onFold={setFolded} foldAt="left"/>{!folded && <div className="body"><Tip>{parts}</Tip></div>}</Card>;
+    if (typeof parts === 'string') return <Card><CardHead title={caseName} folded={folded} onFold={setFolded} foldAt="left"/>{!folded && <div className="body"><Tip>{t.reason(parts)}</Tip></div>}</Card>;
 
     const write = (next: string, message: string) => {
         configContext.setConfigInput(next);
-        setNote(`${message}; the case is being made again`);
+        setNote(t.parts.remade(message));
     };
-    const fail = (what: string, err: unknown) => setNote(`Can't ${what}: ${err instanceof Error ? err.message : String(err)}`);
+    const fail = (what: string, err: unknown) => setNote(t.cant(what, t.reason(err instanceof Error ? err.message : String(err))));
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
 
     const set = (index: number, attr: Attr, value: string) => {
         const site = parts[index].sites[attr];
-        if (typeof site === 'string') return fail(`change ${attr}`, site);
+        if (typeof site === 'string') return fail(t.parts.what.change(attr), site);
         if (value === (site.raw ?? '')) return;
-        write(applyEdits(text, [{site, value}]), `#${index} ${attr}: ${value}`);
+        write(applyEdits(text, [{site, value}]), t.parts.set(index, attr, value));
     };
     // a text box written on Enter or when left
     const box = (index: number, attr: Attr, className: string, placeholder = '') => {
@@ -150,7 +152,7 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
         };
         return (
             <input className={className} value={drafts[id] ?? rawOf(site) ?? ''} placeholder={placeholder}
-                   disabled={typeof site === 'string'} title={typeof site === 'string' ? site : attr}
+                   disabled={typeof site === 'string'} title={typeof site === 'string' ? t.reason(site) : attr}
                    onChange={e => setDrafts({...drafts, [id]: e.target.value})}
                    onKeyDown={e => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') setDrafts({...drafts, [id]: undefined}); }}
                    onBlur={commit}/>
@@ -168,19 +170,19 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
 
     const move = (index: number, delta: number) => {
         try {
-            write(moveListItem(text, path, index, delta), `#${index} moved ${delta < 0 ? 'up' : 'down'}`);
+            write(moveListItem(text, path, index, delta), t.parts.moved(index, delta < 0));
             setOpen(String(index + delta));
         } catch (err: unknown) {
-            fail('move it', err);
+            fail(t.parts.what.move, err);
         }
     };
     const remove = (index: number) => {
-        if (!window.confirm(`Delete part #${index} of ${source}?`)) return;
+        if (!window.confirm(t.parts.confirmDelete(index, source))) return;
         try {
-            write(deleteListItem(text, path, index), `#${index} deleted`);
+            write(deleteListItem(text, path, index), t.parts.deleted(index));
             setOpen(null);
         } catch (err: unknown) {
-            fail('delete it', err);
+            fail(t.parts.what.delete, err);
         }
     };
     // a new part at the end, as thick as the case's first, opened to be set; a case part is that case as it is
@@ -190,18 +192,17 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
         const lines = what === 'case' ? [`what: case`, `name: ${name}`, 'operation: add']
             : [`what: ${what}`, `name: ${name}`, `extrude: ${thick}`, 'operation: subtract'];
         try {
-            write(appendListItem(text, path, lines),
-                `a ${what} part added at the end`);
+            write(appendListItem(text, path, lines), t.parts.added(what));
             setOpen(String(parts.length));
         } catch (err: unknown) {
-            fail('add a part', err);
+            fail(t.parts.what.add, err);
         }
     };
 
     return (
         <Card onMouseLeave={() => setHover(null)}>
-            <CardHead title={`${caseName}: ${parts.length} part${parts.length === 1 ? '' : 's'}, in order`} folded={folded} onFold={setFolded} foldAt="left"
-                      subtitle={source !== caseName ? `${caseName} is ${source} mirrored: these are ${source}'s parts` : undefined}/>
+            <CardHead title={t.parts.title(caseName, parts.length)} folded={folded} onFold={setFolded} foldAt="left"
+                      subtitle={source !== caseName ? t.parts.mirrorOf(caseName, source) : undefined}/>
             {!folded && <div className="body">
                 {parts.map((part, index) => {
                     const key = String(part.key);
@@ -212,38 +213,38 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
                     return (
                         <div key={key}>
                             <div className={`line${lit === key ? ' lit' : ''}${isOpen ? ' open' : ''}`}
-                                 title={`#${index} ${part.what} ${name}: click for its settings`}
+                                 title={t.parts.open(index, part.what, name)}
                                  onMouseEnter={() => setHover(key)} onClick={() => setOpen(isOpen ? null : key)}>
                                 <span className="sign" style={{color: css(OPERATION_COLOURS[operation] ?? 0xdddddd)}}>{SIGN[operation] ?? '?'}</span>
                                 <span className="name">{name}</span>
                                 <span className="thick">{rawOf(part.sites.extrude) ?? (part.what === 'case' ? '' : '1')}{part.what === 'case' ? '' : ' mm'}</span>
                                 <span className={`count${result && !result.matched ? ' none' : ''}`}>
-                                    {result ? (result.matched ? `×${result.matched}` : 'none') : made ? 'off' : ''}
+                                    {result ? (result.matched ? `×${result.matched}` : t.parts.matchedNone) : made ? t.parts.off : ''}
                                 </span>
                             </div>
                             {isOpen && (
                                 <div className="settings">
-                                    <Field label={part.what === 'outline' ? 'Outline' : part.what === 'pcb' ? 'Footprints' : 'Case'}>
+                                    <Field label={part.what === 'outline' ? t.parts.outline : part.what === 'pcb' ? t.parts.footprints : t.parts.case}>
                                         {part.what === 'outline' && outlines.includes(name)
-                                            ? select(index, 'name', outlines, name, 'the outline it is made from')
+                                            ? select(index, 'name', outlines, name, t.parts.madeFrom)
                                             : box(index, 'name', '', part.what === 'pcb' ? '/footprints.keys/' : '')}
                                     </Field>
-                                    <Field label="Operation">{select(index, 'operation', OPERATIONS, 'add', 'how it joins the parts before it')}</Field>
-                                    {part.what !== 'case' && <Field label="Thick" unit="mm">{box(index, 'extrude', '', '1')}</Field>}
-                                    {part.what !== 'case' && <Field label="Expand" unit="mm">{box(index, 'expand', '', '0')}</Field>}
-                                    <Field label="Shift" unit="mm">{box(index, 'shift', '', '[0, 0, 0]')}</Field>
-                                    <Field label="Rotate" unit="°">{box(index, 'rotate', '', '[0, 0, 0]')}</Field>
-                                    {source !== caseName && <Tip>On {caseName} it shifts the other way in x, and turns the other way about y and z.</Tip>}
-                                    {part.what === 'pcb' && <Field label="Layers">{box(index, 'layers', '', '[F.CrtYd]')}</Field>}
-                                    {part.what === 'pcb' && <Field label="Side">{select(index, 'side', SIDES, 'front', "the footprints it cuts: on the board's front, its back (a bottom plate's holes), or both")}</Field>}
-                                    {part.what === 'pcb' && <Field label="Cut">{select(index, 'cut', CUTS, 'box', 'what each footprint cuts: the box round what it draws on the layers, or the closed shapes it draws there')}</Field>}
-                                    <Field label="Halves">{select(index, 'asym', ASYMS, 'both', 'which halves it is on: both, the source one, or the mirrored one')}</Field>
-                                    {made && !result && <Tip>Not on this half (its asym leaves it off).</Tip>}
+                                    <Field label={t.parts.operation}>{select(index, 'operation', OPERATIONS, 'add', t.parts.joins)}</Field>
+                                    {part.what !== 'case' && <Field label={t.parts.thick} unit="mm">{box(index, 'extrude', '', '1')}</Field>}
+                                    {part.what !== 'case' && <Field label={t.parts.expand} unit="mm">{box(index, 'expand', '', '0')}</Field>}
+                                    <Field label={t.parts.shift} unit="mm">{box(index, 'shift', '', '[0, 0, 0]')}</Field>
+                                    <Field label={t.parts.rotate} unit="°">{box(index, 'rotate', '', '[0, 0, 0]')}</Field>
+                                    {source !== caseName && <Tip>{t.parts.mirrored(caseName)}</Tip>}
+                                    {part.what === 'pcb' && <Field label={t.parts.layers}>{box(index, 'layers', '', '[F.CrtYd]')}</Field>}
+                                    {part.what === 'pcb' && <Field label={t.parts.side}>{select(index, 'side', SIDES, 'front', t.parts.sideTitle)}</Field>}
+                                    {part.what === 'pcb' && <Field label={t.parts.cut}>{select(index, 'cut', CUTS, 'box', t.parts.cutTitle)}</Field>}
+                                    <Field label={t.parts.halves}>{select(index, 'asym', ASYMS, 'both', t.parts.halvesTitle)}</Field>
+                                    {made && !result && <Tip>{t.parts.notHere}</Tip>}
                                     <Actions>
-                                        <Button disabled={index === 0} title="Move it up" onClick={() => move(index, -1)}>↑</Button>
-                                        <Button disabled={index === parts.length - 1} title="Move it down" onClick={() => move(index, 1)}>↓</Button>
+                                        <Button disabled={index === 0} title={t.parts.up} onClick={() => move(index, -1)}>↑</Button>
+                                        <Button disabled={index === parts.length - 1} title={t.parts.down} onClick={() => move(index, 1)}>↓</Button>
                                         <Gap/>
-                                        <Button $variant="danger" title="Delete this part" onClick={() => remove(index)}>Delete</Button>
+                                        <Button $variant="danger" title={t.parts.deletePart} onClick={() => remove(index)}>{t.parts.delete}</Button>
                                     </Actions>
                                 </div>
                             )}
@@ -251,9 +252,9 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
                     );
                 })}
                 <Actions>
-                    <Button $variant="go" onClick={() => add('outline')} title="A part made from an outline, at the end">+ Outline</Button>
-                    <Button $variant="go" onClick={() => add('pcb')} title="A part made from footprints' shapes, at the end">+ Footprints</Button>
-                    <AddMenu label="+ Case" title="A part that is another case as it is, at the end (only a case before this one)"
+                    <Button $variant="go" onClick={() => add('outline')} title={t.parts.addOutlineTitle}>{t.parts.addOutline}</Button>
+                    <Button $variant="go" onClick={() => add('pcb')} title={t.parts.addFootprintsTitle}>{t.parts.addFootprints}</Button>
+                    <AddMenu label={t.parts.addCase} title={t.parts.addCaseTitle}
                              options={earlier} onPick={name => add('case', name)}/>
                 </Actions>
                 {note && <Status>{note}</Status>}

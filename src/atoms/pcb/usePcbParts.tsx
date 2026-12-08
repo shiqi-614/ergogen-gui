@@ -9,6 +9,7 @@ import {
 import {Placed, pcbPartHandles} from "../../utils/outlineGeometry";
 import {Instance, Shape, area, footprintInstances, moduleBoxes, movedShape, partPlacer} from "../../utils/pcbGeometry";
 import {frameOf, fromFrame, nearestKey, shiftFrom, toFrame} from "../../utils/keyFrame";
+import {useT} from "../../i18n";
 
 // Edits a pcb's parts on its KiCanvas preview. Modules are boxed around their footprints: drag one to
 // move it (its where.shift), × deletes it, a new one is placed with a click. Footprints are picked by
@@ -49,6 +50,8 @@ const carry = (box: Shape, from?: Placed, to?: Placed) => from && to ? movedShap
 // they write. Null while the board regenerates (its state stays: the editor stays mounted).
 export const usePcbParts = (viewer: any, pcb: string) => {
     const configContext = useConfigContext();
+    // the messages: not "t", which names a part's target here
+    const words = useT();
     const [active, setActive] = useState(false);
     const [tab, setTab] = useState<Tab>('modules');
     const [moving, setMoving] = useState<Moving | null>(null);
@@ -204,9 +207,9 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     const evaluate = evaluateIn(units);
     const write = (next: string, message: string) => {
         configContext.setConfigInput(next);
-        setNote(`${message}, the preview is updating`);
+        setNote(words.pcb.updating(message));
     };
-    const fail = (what: string, err: unknown) => setNote(`Can't ${what}: ${err instanceof Error ? err.message : String(err)}`);
+    const fail = (what: string, err: unknown) => setNote(words.cant(what, words.reason(err instanceof Error ? err.message : String(err))));
     const entryPath = (section: string, name: string) => ['pcbs', source, section, name];
 
     // the GitHub files parts of a section are made of, from every pcb, to pick a new one from
@@ -274,14 +277,14 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     const nudgePart = (t: Target, delta: Vec) => {
         try {
             const p = placement(t);
-            if (!p) throw new Error(`${t.section}.${t.name} isn't placed by a ref + shift where`);
+            if (!p) throw new Error(words.pcb.notPlaced(`${t.section}.${t.name}`));
             if (typeof p.shift === 'string') throw new Error(p.shift);
             const local = toFrame({x: delta.x, y: -delta.y}, p.frame);
             const x = nudge(p.shift.raw[0], round(local.x, 0.01), units);
             const y = nudge(p.shift.raw[1], round(local.y, 0.01), units);
             write(applyEdits(text(), p.shift.edits(x, y)), `${t.name}: ${p.what}.shift [${x}, ${y}]`);
         } catch (err: unknown) {
-            fail(`move ${t.name}`, err);
+            fail(words.pcb.what.move(t.name), err);
         }
     };
 
@@ -290,13 +293,13 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     const turnPart = (t: Target, degrees: number) => {
         try {
             const p = placement(t);
-            if (!p) throw new Error(`${t.section}.${t.name} isn't placed by a ref + shift where`);
+            if (!p) throw new Error(words.pcb.notPlaced(`${t.section}.${t.name}`));
             if (typeof p.rotate === 'string') throw new Error(p.rotate);
-            if (p.rotate.raw !== undefined && !isPlainNumber(p.rotate.raw)) throw new Error(`its rotate is "${p.rotate.raw}", type a new one`);
+            if (p.rotate.raw !== undefined && !isPlainNumber(p.rotate.raw)) throw new Error(words.pcb.rotateTyped(p.rotate.raw));
             const value = short((p.rotate.raw === undefined ? 0 : Number(p.rotate.raw)) + (p.frame.mirrored ? 1 : -1) * degrees);
             write(applyEdits(text(), [{site: p.rotate, value}]), `${t.name}: ${p.what}.rotate ${value}°`);
         } catch (err: unknown) {
-            fail(`turn ${t.name}`, err);
+            fail(words.pcb.what.turn(t.name), err);
         }
     };
 
@@ -334,9 +337,9 @@ export const usePcbParts = (viewer: any, pcb: string) => {
                 if (typeof site !== 'string' && fields.rotate.trim() !== (site.raw ?? '')) next = applyEdits(next, [{site, value: fields.rotate.trim() || '0'}]);
             }
             setFields({});
-            if (next !== text()) write(next, `${target.name}: ${typedPlacement.what} set`);
+            if (next !== text()) write(next, words.pcb.set(target.name, typedPlacement.what));
         } catch (err: unknown) {
-            fail(`set ${target.name}`, err);
+            fail(words.pcb.what.set(target.name), err);
         }
     };
     const field = (key: 'x' | 'y' | 'rotate', label: string, unit: string) => {
@@ -346,7 +349,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
         return (
             <Field key={key} label={label} unit={unit}>
                 <input value={fields[key] ?? raw ?? ''} placeholder="0" disabled={!site || typeof site === 'string'}
-                       title={typeof site === 'string' ? site : undefined}
+                       title={typeof site === 'string' ? words.reason(site) : undefined}
                        onChange={e => setFields({...fields, [key]: e.target.value})}
                        onKeyDown={e => { if (e.key === 'Enter') commitFields(); else if (e.key === 'Escape') setFields({}); }}
                        onBlur={commitFields}/>
@@ -355,9 +358,9 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     };
     // where the picked part is: its shift from what it is placed at, and its turn
     const placementFields = () => !target || moving ? null : <>
-        {field('x', 'Shift X', 'mm')}
-        {field('y', 'Shift Y', 'mm')}
-        {field('rotate', 'Rotate', '°')}
+        {field('x', words.pcb.shiftX, 'mm')}
+        {field('y', words.pcb.shiftY, 'mm')}
+        {field('rotate', words.pcb.rotate, '°')}
     </>;
 
     const start = (e: React.PointerEvent, next: Moving) => {
@@ -403,11 +406,11 @@ export const usePcbParts = (viewer: any, pcb: string) => {
                 const anchored = !followsKeys(done.name);
                 const site = findChildValue(text(), entryPath('footprints', done.name), anchored ? 'where' : 'adjust', 'rotate');
                 if (typeof site === 'string') throw new Error(site);
-                if (site.raw !== undefined && !isPlainNumber(site.raw)) throw new Error(`its rotate is "${site.raw}", change it in the editor`);
+                if (site.raw !== undefined && !isPlainNumber(site.raw)) throw new Error(words.pcb.rotateWritten(site.raw));
                 const value = short((site.raw === undefined ? 0 : Number(site.raw)) + sign * done.angle);
                 write(applyEdits(text(), [{site, value}]), `${done.name}: ${anchored ? 'where' : 'adjust'}.rotate ${value}°`);
             } catch (err: unknown) {
-                fail(`turn ${done.name}`, err);
+                fail(words.pcb.what.turn(done.name), err);
             }
             return;
         }
@@ -433,11 +436,11 @@ export const usePcbParts = (viewer: any, pcb: string) => {
         try {
             if (done.kind === 'module') {
                 const handle = anchorHandle('modules', done.module);
-                if (!handle) throw new Error(`modules.${done.module} isn't placed by a ref + shift where`);
+                if (!handle) throw new Error(words.pcb.notPlaced(`modules.${done.module}`));
                 writeShift(findShift(text(), handle.path), toLocal(done.delta, {r: handle.frame, mirrored: !!handle.at.mirrored}), done.module);
             } else if (!followsKeys(done.name)) {
                 const handle = anchorHandle('footprints', done.name);
-                if (!handle) throw new Error(`footprints.${done.name} isn't placed by a ref + shift where`);
+                if (!handle) throw new Error(words.pcb.notPlaced(`footprints.${done.name}`));
                 writeShift(findShift(text(), handle.path), toLocal(done.delta, {r: handle.frame, mirrored: !!handle.at.mirrored}), done.name);
             } else {
                 // every instance takes the same shift, in its own key's frame
@@ -445,17 +448,17 @@ export const usePcbParts = (viewer: any, pcb: string) => {
                 writeShift(findChildShift(text(), entryPath('footprints', done.name), 'adjust'), local, `${done.name}: adjust`);
             }
         } catch (err: unknown) {
-            fail(`move ${done.kind === 'module' ? done.module : done.name}`, err);
+            fail(words.pcb.what.move(done.kind === 'module' ? done.module : done.name), err);
         }
     };
 
     const remove = (section: string, name: string) => {
-        if (!window.confirm(`Delete ${section === 'modules' ? 'module' : 'footprint'} ${name}?`)) return;
+        if (!window.confirm(words.pcb.confirmDelete(section === 'modules', name))) return;
         try {
-            write(deleteEntry(text(), ['pcbs', source, section], name), `Deleted ${name}; undo in the editor brings it back`);
+            write(deleteEntry(text(), ['pcbs', source, section], name), words.pcb.deleted(name));
             if (name === chosen) setChosen(null);
         } catch (err: unknown) {
-            fail(`delete ${name}`, err);
+            fail(words.pcb.what.delete(name), err);
         }
     };
 
@@ -464,18 +467,18 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     const startAdding = () => {
         if (!adding) return;
         const name = adding.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote('Name it with letters, digits, _ or -, starting with a letter');
-        if (config()?.pcbs?.[source]?.[section(adding.tab)]?.[name]) return setNote(`There already is a ${section(adding.tab)}.${name}`);
-        if (!adding.file.includes('|')) return setNote('Pick the file it is made of');
+        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(words.project.nameRule);
+        if (config()?.pcbs?.[source]?.[section(adding.tab)]?.[name]) return setNote(words.pcb.exists(`${section(adding.tab)}.${name}`));
+        if (!adding.file.includes('|')) return setNote(words.pcb.pickFile);
         const [repo, file] = adding.file.split('|');
         if (adding.tab === 'footprints' && adding.onKeys) {
             // on no keys yet: they are clicked in next
             try {
-                write(appendEntry(text(), ['pcbs', source, 'footprints'], name, keyFootprintLines(repo, file, [])), `Added ${name}: click the keys it goes on`);
+                write(appendEntry(text(), ['pcbs', source, 'footprints'], name, keyFootprintLines(repo, file, [])), words.pcb.addedOnKeys(name));
                 setChosen(name);
                 setChoosingKeys(true);
             } catch (err: unknown) {
-                fail(`add ${name}`, err);
+                fail(words.pcb.what.add(name), err);
             }
             setAdding(null);
             return;
@@ -493,17 +496,17 @@ export const usePcbParts = (viewer: any, pcb: string) => {
         try {
             // from a key on this board's half
             const ref = nearestKey(points, at, (_, p) => !!p.meta?.mirrored === (half === 'mirror'));
-            if (!ref) throw new Error('there are no keys on this board to place it from');
+            if (!ref) throw new Error(words.pcb.noKeys);
             const placed = shiftFrom(points[ref], at, 0.1).shift;
             const shift: [string, string] = [short(placed[0]), short(placed[1])];
             const [repo, file] = adding.file.split('|');
             // the config names the key on the source half
             const name = ref.replace(/^mirror_/, '');
             write(appendEntry(text(), ['pcbs', source, section(adding.tab)], adding.name, partLines(repo, file, name, shift)),
-                `Added ${adding.name} at ${name} [${shift.join(', ')}]`);
+                words.pcb.addedAt(adding.name, name, shift.join(', ')));
             if (adding.tab === 'footprints') setChosen(adding.name);
         } catch (err: unknown) {
-            fail(`add ${adding.name}`, err);
+            fail(words.pcb.what.add(adding.name), err);
         }
         setAdding(null);
     };
@@ -524,18 +527,18 @@ export const usePcbParts = (viewer: any, pcb: string) => {
         const name = keyName.replace(/^mirror_/, '');
         const names = keyList.names.includes(name) ? keyList.names.filter(n => n !== name) : [...keyList.names, name];
         write(applyEdits(text(), [{site: keyList.site, value: `[${names.join(', ')}]`}]),
-            `${chosen}: ${keyList.names.includes(name) ? 'off' : 'on'} ${name}, on ${names.length} key${names.length === 1 ? '' : 's'}`);
+            words.pcb.onOff(chosen, !keyList.names.includes(name), name, names.length));
     };
 
     const chosenConfig = chosen ? config()?.pcbs?.[source]?.footprints?.[chosen] : null;
-    const describeWhere = (where: any) => where === true ? 'on every key'
-        : Array.isArray(where) ? `on ${where.length} key${where.length === 1 ? '' : 's'}`
-            : typeof where === 'string' ? `on ${where}`
-                : where && typeof where === 'object' ? `at ${Array.isArray(where.ref) ? where.ref[0] : where.ref ?? 'a point'}` : 'nowhere';
+    const describeWhere = (where: any) => where === true ? words.pcb.everyKey
+        : Array.isArray(where) ? words.pcb.onCount(where.length)
+            : typeof where === 'string' ? words.pcb.on(where)
+                : where && typeof where === 'object' ? words.pcb.at(Array.isArray(where.ref) ? where.ref[0] : where.ref ?? words.pcb.aPoint) : words.pcb.nowhere;
     const setSide = (side: string) => {
         if (!chosen) return;
         const site = findValue(text(), entryPath('footprints', chosen), 'side');
-        if (typeof site === 'string') return fail(`turn ${chosen} over`, site);
+        if (typeof site === 'string') return fail(words.pcb.what.turnOver(chosen), site);
         write(applyEdits(text(), [{site, value: side}]), `${chosen}: ${side}`);
     };
 
@@ -580,9 +583,9 @@ export const usePcbParts = (viewer: any, pcb: string) => {
             const next = entries.length
                 ? entries.reduce((t, e) => deleteEntry(t, ['pcbs', outlineTarget, 'outlines'], e.key), text())
                 : addPcbOutline(text(), outlineTarget, name);
-            write(next, `${outlineTarget}'s board edge ${entries.length ? 'no longer has' : 'now has'} ${name}`);
+            write(next, words.pcb.edge(outlineTarget, !entries.length, name));
         } catch (err: unknown) {
-            fail(`change the board edge`, err);
+            fail(words.pcb.what.edge, err);
         }
     };
     // an outline drawn on the board: ergogen's path is in KiCad's coordinates already (y down), so it

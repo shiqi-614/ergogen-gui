@@ -5,6 +5,7 @@ import Loading, {Spinner} from "./Loading";
 import Button from "./Button";
 import PcbEditor from "./PcbEditor";
 import {useConfigContext} from "../context/ConfigContext";
+import {useT} from "../i18n";
 
 type Props = {
     pcb: string,
@@ -103,6 +104,7 @@ const Failed = styled.div`
 `;
 
 const KicanvasPreview = ({pcb, name = 'preview.kicad_pcb', pcbName}: Props): JSX.Element => {
+    const t = useT();
     const container = useRef<HTMLDivElement>(null);
     // keeps the view while the board is regenerated after an edit
     const camera = useRef<Camera | null>(null);
@@ -199,18 +201,18 @@ const KicanvasPreview = ({pcb, name = 'preview.kicad_pcb', pcbName}: Props): JSX
         <Container>
             <Board ref={container}/>
             {/* stays mounted while the board regenerates after an edit, so editing goes on on the new one */}
-            {pcbName && <ErrorBoundary area="the board's editor" resetKey={pcb}><PcbEditor viewer={status === 'shown' ? viewer : null} pcb={pcbName}/></ErrorBoundary>}
+            {pcbName && <ErrorBoundary area="boardEditor" resetKey={pcb}><PcbEditor viewer={status === 'shown' ? viewer : null} pcb={pcbName}/></ErrorBoundary>}
             {status === 'shown' && (running || drawing) && (
-                <Updating role="status" aria-live="polite"><Spinner $size="0.8rem"/>Updating the board…</Updating>
+                <Updating role="status" aria-live="polite"><Spinner $size="0.8rem"/>{t.pcb.updatingBoard}</Updating>
             )}
             {pcb && status !== 'shown' && (
                 <Overlay>
                     {status === 'failed'
                         ? <Failed>
-                            The PCB viewer (KiCanvas) didn't load.
-                            <Button size="small" onClick={() => setAttempt(n => n + 1)}>Retry</Button>
+                            {t.pcb.noViewer}
+                            <Button size="small" onClick={() => setAttempt(n => n + 1)}>{t.pcb.retry}</Button>
                         </Failed>
-                        : <Loading text="Loading the PCB preview…"/>}
+                        : <Loading text={t.pcb.loading}/>}
                 </Overlay>
             )}
         </Container>

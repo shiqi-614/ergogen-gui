@@ -85,7 +85,7 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`cases.${name}.stl`);
         } catch (err: unknown) {
-            setNote(t.project.newCase.cantAdd(err instanceof Error ? err.message : String(err)));
+            setNote(t.project.newCase.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
 

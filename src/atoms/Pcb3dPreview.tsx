@@ -13,7 +13,7 @@ import {modelMatrix} from "../utils/pcb3d/placement";
 import {exportGlb, InstanceNames} from "../utils/pcb3d/exportGlb";
 import {mm, StackEdit} from "../utils/assemblyEdit";
 import {saveFile} from "../utils/saveFile";
-import type {Msg} from "../i18n";
+import {Messages, Msg, useT} from "../i18n";
 
 // a case part stacked with the board, as config.assemblies says (z: its bottom's height)
 export type StackedPart = { name: string, z: number, height: number, stl: Blob };
@@ -203,7 +203,8 @@ const HIT = new THREE.Color(1, 0.12, 0.08);
 const UNHIT = new THREE.Color(1, 1, 1);
 
 type Placement = { fp: PlacedFootprint, model: Model3d };
-type Missing = { path: string, why: string };
+// a model, or every model (path null), not shown, and why
+type Missing = { path: string | null, why: Msg };
 
 // what buildScene builds, for the view (its download, the case part switches and the collision check) and for a
 // download without the view
@@ -259,10 +260,12 @@ const summarize = (collisions: Collision[]): Found[] => {
 const count = (found: Found[]) => found.reduce((n, f) => n + f.references.length, 0);
 
 // SW1, SW2, SW3 and 29 more
-const listed = (references: string[]) => {
+const listed = (references: string[], t: Messages) => {
     const sorted = references.slice().sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
-    return sorted.length <= 4 ? sorted.join(', ') : `${sorted.slice(0, 3).join(', ')} and ${sorted.length - 3} more`;
+    return sorted.length <= 4 ? sorted.join(', ') : t.view3d.listed(sorted.slice(0, 3).join(', '), sorted.length - 3);
 };
+
+const messageOf = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 // at most this many models download and convert at once
 const PARALLEL = 4;
@@ -293,7 +296,7 @@ export const useAssemblyGlb = (): AssemblyGlb | null => {
 type SceneEvents = {
     changed?: () => void,
     built?: () => void,
-    failed?: (why: string) => void,
+    failed?: (why: Msg) => void,
     progress?: (done: number, total: number) => void,
     missing?: (m: Missing) => void,
     top?: (i: number, top: number) => void,
@@ -326,7 +329,8 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
         on.built?.();
         on.changed?.();
     }).catch((e: unknown) => {
-        if (!disposed) on.failed?.(`Cannot build the board: ${e instanceof Error ? e.message : e}`);
+        const why = messageOf(e);
+        if (!disposed) on.failed?.(t => t.view3d.cantBuild(t.reason(why)));
     });
 
     // every footprint that uses a model, by model; a model is converted once and drawn once per footprint
@@ -358,7 +362,8 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
         disposables.push(geometry, material);
         on.changed?.();
     }).catch((e: unknown) => {
-        if (!disposed) on.missing?.({path: part.name, why: `cannot read its STL: ${e instanceof Error ? e.message : e}`});
+        const why = messageOf(e);
+        if (!disposed) on.missing?.({path: part.name, why: t => t.view3d.cantReadStl(t.reason(why))});
     }));
 
     // a model's parts, drawn at each of the matrices (in parent's frame), each instance named by its reference
@@ -439,7 +444,8 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
                     if (!disposed) job.show(parts);
                 })
                 .catch((e: unknown) => {
-                    if (!disposed) on.missing?.({path: job.path, why: e instanceof Error ? e.message : String(e)});
+                    const why = messageOf(e);
+                    if (!disposed) on.missing?.({path: job.path, why: t => t.reason(why)});
                 })
                 .then(() => {
                     if (!disposed) on.progress?.(++done, total);
@@ -449,7 +455,8 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
         return Promise.all(Array.from({length: PARALLEL}, next));
     }).catch((e: unknown) => {
         if (disposed) return;
-        on.missing?.({path: 'every model', why: `cannot read the model addresses: ${e instanceof Error ? e.message : e}`});
+        const why = messageOf(e);
+        on.missing?.({path: null, why: t => t.view3d.cantReadAddresses(t.reason(why))});
         on.progress?.(total, total);
     });
 
@@ -464,16 +471,16 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
 };
 
 // An assembly's .glb without its view, from a run's results: its board, every model and every case part, as its view
-// first shows them; progress tells how many of the models are in
-export const exportAssembly = async (results: any, assembly: string, progress: (done: number, total: number) => void) => {
+// first shows them; progress tells how many of the models are in, t says why it can't be made
+export const exportAssembly = async (results: any, assembly: string, progress: (done: number, total: number) => void, t: Messages) => {
     const stack = stackOf(results, assembly);
     const pcb = results?.pcbs?.[results?.assemblies?.[assembly]?.pcb?.name]?.preview?.kicad_pcb;
-    if (!stack || !pcb) throw new Error(`${assembly} has no board`);
-    const failures: string[] = [];
+    if (!stack || !pcb) throw new Error(t.view3d.noBoard(assembly));
+    const failures: Msg[] = [];
     const built = buildScene(readBoard(pcb), stack, () => positionsOf(stack), () => ({}), {progress, failed: why => failures.push(why)});
     try {
         await built.ready;
-        if (failures.length) throw new Error(failures[0]);
+        if (failures.length) throw new Error(failures[0](t));
         return await exportGlb(built.root, assembly);
     } finally {
         built.dispose();
@@ -484,6 +491,7 @@ export const exportAssembly = async (results: any, assembly: string, progress: (
 // 3dmodels/sources.yaml); in an assembly, also its case parts and other parts. Left drag orbits, right drag pans,
 // the wheel zooms.
 const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props): JSX.Element => {
+    const t = useT();
     const container = useRef<HTMLDivElement>(null);
     const view = useRef<Built | null>(null);
     // case parts switched off, by name; a ref too, for parts that load after a switch
@@ -504,7 +512,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
     const [tops, setTops] = useState<Record<number, number>>({});
     const [built, setBuilt] = useState(false);
     const [exporting, setExporting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<Msg | null>(null);
     const [progress, setProgress] = useState<{ done: number, total: number }>({done: 0, total: 0});
     const [missing, setMissing] = useState<Missing[]>([]);
 
@@ -570,13 +578,14 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         try {
             board = readBoard(pcb);
         } catch (e) {
-            setError(`Cannot read this board: ${e instanceof Error ? e.message : e}`);
+            const why = messageOf(e);
+            setError(() => (t: Messages) => t.view3d.cantRead(t.reason(why)));
             return cleanup;
         }
         built = buildScene(board, stack, () => positionsNow.current, () => hiddenNow.current, {
             changed: render,
             built: () => setBuilt(true),
-            failed: setError,
+            failed: why => setError(() => why),
             progress: (done, total) => setProgress({done, total}),
             missing: m => setMissing(ms => ms.concat(m)),
             top: (i, top) => setTops(t => ({...t, [i]: top})),
@@ -673,7 +682,10 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
             setExporting(true);
             exportGlb(view.current.root, stack.name)
                 .then(glb => saveFile(`${stack.name}.glb`, glb, 'model/gltf-binary'))
-                .catch((e: unknown) => setError(`Cannot export the 3D model: ${e instanceof Error ? e.message : e}`))
+                .catch((e: unknown) => {
+                    const why = messageOf(e);
+                    setError(() => (t: Messages) => t.view3d.cantExport(t.reason(why)));
+                })
                 .finally(() => setExporting(false));
         };
         showGlb({assembly: stack.name, ...(exporting ? {why: t => t.project.glbExporting} : !built || loading ? {why: t => t.project.glbLoading} : {save})});
@@ -741,10 +753,10 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         <Container ref={container}>
             {stack && (
                 <Card>
-                    <CardHead title={`Case (${stack.name})`} subtitle="from the bottom up: each part's bottom – its top, in mm"
+                    <CardHead title={t.view3d.caseTitle(stack.name)} subtitle={t.view3d.caseSubtitle}
                               folded={panelFolded} onFold={setPanelFolded} foldAt="left"/>
                     {!panelFolded && partsTab && <CardTabs value={cardTab} onChange={v => setCardTab(v as 'case' | 'parts')}
-                                                           tabs={[{value: 'case', label: 'Case'}, {value: 'parts', label: 'Parts'}]}/>}
+                                                           tabs={[{value: 'case', label: t.view3d.tabs.case}, {value: 'parts', label: t.view3d.tabs.parts}]}/>}
                     {!panelFolded && partsTab && cardTab === 'parts' && <div className="body">{partsTab}</div>}
                     {!panelFolded && (!partsTab || cardTab === 'case') && <div className="body">
                     {stack.parts.map(p => {
@@ -757,19 +769,19 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
                                     {p.name}
                                 </label>
                                 <input key={`${p.name}|${fields}`} type="number" step="0.1" defaultValue={mm(z)}
-                                       title={`The height of ${p.name}'s bottom`} onChange={e => moveTo(p.name, e.target.value)}/>
+                                       title={t.view3d.bottom(p.name)} onChange={e => moveTo(p.name, e.target.value)}/>
                                 <span className="top">– {mm(z + p.height)}</span>
                                 {stackCases && (() => {
                                     const holds = stack.pcb.top === p.name || stack.pcb.on === p.name;
                                     const at = stack.parts.indexOf(p);
                                     return <span className="tools">
                                         <Button $variant="ghost" disabled={at === stack.parts.length - 1} onClick={() => stackCases.move(p.name, 1)}
-                                                title={`Move ${p.name} up the stack`}>↑</Button>
+                                                title={t.view3d.up(p.name)}>↑</Button>
                                         <Button $variant="ghost" disabled={at === 0} onClick={() => stackCases.move(p.name, -1)}
-                                                title={`Move ${p.name} down the stack`}>↓</Button>
+                                                title={t.view3d.down(p.name)}>↓</Button>
                                         <Button $variant="ghost" disabled={holds} onClick={() => stackCases.remove(p.name)}
-                                                title={holds ? `The board is placed by ${p.name} (pcb.${stack.pcb.top === p.name ? 'top' : 'on'}): change that first`
-                                                    : `Take ${p.name} out of this assembly's stack (the case stays in cases)`}>×</Button>
+                                                title={holds ? t.view3d.holds(p.name, stack.pcb.top === p.name ? 'top' : 'on')
+                                                    : t.view3d.takeOut(p.name)}>×</Button>
                                     </span>;
                                 })()}
                             </Row>
@@ -777,25 +789,25 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
                     })}
                     {stackCases && (
                         <Actions>
-                            <AddMenu label="+ Case" title="Put another case on top of the stack" options={stackCases.available} onPick={stackCases.add}/>
+                            <AddMenu label={t.view3d.addCase} title={t.view3d.addCaseTitle} options={stackCases.available} onPick={stackCases.add}/>
                         </Actions>
                     )}
-                    <GroupHead>Board</GroupHead>
+                    <GroupHead>{t.view3d.board}</GroupHead>
                     <Row>
                         <span>{board}</span>
                         <input key={`pcb|${fields}`} type="number" step="0.1" defaultValue={mm(positions.pcb)}
-                               title="The height of the board's bottom" onChange={e => moveTo(null, e.target.value)}/>
+                               title={t.view3d.boardBottom} onChange={e => moveTo(null, e.target.value)}/>
                         <span className="top">– {mm(positions.pcb + stack.pcb.thickness)}</span>
                     </Row>
                     {stackCases && (stack.pcb.top || stack.pcb.on) && (
-                        <Field label={stack.pcb.top ? 'Top level with' : 'Lies on'}>
+                        <Field label={stack.pcb.top ? t.view3d.topWith : t.view3d.liesOn}>
                             <select value={(stack.pcb.top || stack.pcb.on) as string} onChange={e => stackCases.placeBy(e.target.value)}
-                                    title={stack.pcb.top ? "the case part whose top the board's top is level with (pcb.top)" : 'the case part the board lies on (pcb.on)'}>
+                                    title={stack.pcb.top ? t.view3d.topWithTitle : t.view3d.liesOnTitle}>
                                 {stack.parts.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
                             </select>
                         </Field>
                     )}
-                    {stack.models.length > 0 && <GroupHead>Other parts</GroupHead>}
+                    {stack.models.length > 0 && <GroupHead>{t.view3d.others}</GroupHead>}
                     {stack.models.map((m, i) => {
                         const z = positions.models[i] ?? m.z;
                         return (
@@ -806,7 +818,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
                                     {m.name}
                                 </label>
                                 <input key={`model|${i}|${fields}`} type="number" step="0.1" defaultValue={mm(z)}
-                                       title={`The height of ${m.name}'s origin; a board exported from KiCad has it at its bottom`}
+                                       title={t.view3d.origin(m.name)}
                                        onChange={e => moveModel(i, e.target.value)}/>
                                 <span className="top">{tops[i] !== undefined && `– ${mm(z + tops[i])}`}</span>
                             </Row>
@@ -814,44 +826,41 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
                     })}
                     <Actions>
                         <Button onClick={checkCollisions} disabled={!built || loading || check.state === 'running'}
-                                title={`Which footprints' models, other parts, the board and case parts reach more than ${TOLERANCE} mm into the case parts shown`}>
-                            {check.state === 'running' ? `Checking… ${check.done} of ${check.total}` : 'Check collisions'}
+                                title={t.view3d.checkTitle(TOLERANCE)}>
+                            {check.state === 'running' ? t.view3d.checking(check.done, check.total) : t.view3d.check}
                         </Button>
                         <Gap/>
                         {moved(stack, positions) && <>
-                            <Button onClick={reset}>Reset</Button>
+                            <Button onClick={reset}>{t.view3d.reset}</Button>
                             <Button $variant="go" onClick={() => onSave?.(editOf(stack, positions))} disabled={!onSave}
-                                    title="Write these heights into the config's assemblies, as gaps, the board's shift and the other parts' z">
-                                Save to config
+                                    title={t.view3d.saveTitle}>
+                                {t.view3d.save}
                             </Button>
                         </>}
                     </Actions>
                     {check.state === 'done' && (check.found.length === 0
-                        ? <Tip>Nothing runs into the case parts shown.</Tip>
+                        ? <Tip>{t.view3d.clear}</Tip>
                         : <details open>
-                            <summary>
-                                {count(check.found)} {count(check.found) === 1 ? 'part runs' : 'parts run'} into the
-                                case, footprints in red; overlap seen from above
-                            </summary>
+                            <summary>{t.view3d.runInto(count(check.found))}</summary>
                             <ul>{check.found.map(f => (
                                 <li key={`${f.layer}|${f.references.join(',')}`} title={f.references.join(', ') + (f.models.length ? `\n${f.models.join(', ')}` : '')}>
-                                    {listed(f.references)} – {f.layer}: {f.area < 1 ? f.area.toFixed(2) : f.area.toFixed(1)} mm²
-                                    {f.references.length > 1 ? ' each' : ''}
+                                    {listed(f.references, t)} – {f.layer}: {f.area < 1 ? f.area.toFixed(2) : f.area.toFixed(1)} mm²
+                                    {f.references.length > 1 ? t.view3d.each : ''}
                                 </li>
                             ))}</ul>
                         </details>)}
-                    {check.state === 'failed' && <StatusText>Cannot check: {check.why}</StatusText>}
+                    {check.state === 'failed' && <StatusText>{t.view3d.cantCheck(t.reason(check.why))}</StatusText>}
                     </div>}
                 </Card>
             )}
-            {error && <Message>{error}</Message>}
+            {error && <Message>{error(t)}</Message>}
             {(loading || missing.length > 0) && (
                 <Status role="status">
-                    {loading && <div>Loading 3D models: {progress.done} of {progress.total}</div>}
+                    {loading && <div>{t.view3d.loading(progress.done, progress.total)}</div>}
                     {missing.length > 0 && (
                         <details>
-                            <summary>{missing.length} {missing.length === 1 ? 'model' : 'models'} not shown</summary>
-                            <ul>{missing.map(m => <li key={m.path}><code>{m.path}</code>: {m.why}</li>)}</ul>
+                            <summary>{t.view3d.notShown(missing.length)}</summary>
+                            <ul>{missing.map(m => <li key={m.path ?? ''}><code>{m.path ?? t.view3d.everyModel}</code>: {m.why(t)}</li>)}</ul>
                         </details>
                     )}
                 </Status>

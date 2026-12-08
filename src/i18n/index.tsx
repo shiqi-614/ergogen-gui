@@ -1,6 +1,7 @@
 // The GUI's languages. Each one's words are in a file of their own, with the same keys as English's (Messages); the
 // language picked is kept in the browser, and until one is picked it is the browser's own, if it is one of these.
-// So far the Hand panel and the project list (with the forms it opens) have their words here; the rest is in English.
+// Every part of the GUI has its words here. What ergogen itself says (its errors), and the words built into the config
+// editor (Monaco) and the board's viewer (KiCanvas), stay in English.
 import {ReactNode, createContext, useContext, useEffect} from "react";
 import {useLocalStorage} from "react-use";
 import en, {Messages} from "./en";

@@ -10,6 +10,7 @@ import {NET_COLORS} from "./styles";
 import styled from "styled-components";
 import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Chips, Field, Gap, Section, Status} from "../../ui";
 import {Dialog} from "../../ui";
+import {useT} from "../../i18n";
 
 const UNITS: Record<Attr, string> = {stagger: 'mm', spread: 'mm', splay: '°'};
 
@@ -40,7 +41,7 @@ type PanelProps = {
 // What the panel shows: the picked key's own settings, its column's, its row's or its zone's, or the matrix nets of
 // the key, its column and its row. The tab picked stays from key to key.
 export type Tab = 'key' | 'column' | 'row' | 'zone' | 'nets';
-const TABS: [Tab, string][] = [['key', 'Key'], ['column', 'Column'], ['row', 'Row'], ['zone', 'Zone'], ['nets', 'Nets']];
+const TABS: Tab[] = ['key', 'column', 'row', 'zone', 'nets'];
 let lastTab: Tab = 'column';
 
 // at the layout editor's top right
@@ -61,6 +62,7 @@ const Swatch = styled.span<{ $color: string }>`
 `;
 
 const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, onFold, keysOf, onSelect, keyMeta, onTab, boardKeys = [], clashes = []}: PanelProps) => {
+    const t = useT();
     const sites = useMemo(
         () => Object.fromEntries(ATTRS.map(attr => [attr, findSite(text, column.zone, column.col, attr)])) as Record<Attr, Site>,
         [text, column.zone, column.col]
@@ -131,37 +133,36 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
             onCommit(make());
             then();
         } catch (err: unknown) {
-            setNote(`Can't ${what}: ${err instanceof Error ? err.message : String(err)}`);
+            setNote(t.cant(what, t.reason(err instanceof Error ? err.message : String(err))));
         }
     };
     // a new column to the right of this one on the screen, or the left (the other way round on the mirrored
     // half), starting where ergogen puts one: a key's width on
     const addColumn = (right: boolean) => {
         const name = nextName(zone.columns, 'col');
-        tryWrite('add a column', () => insertEntry(text, [...zonePath, 'columns'], name, [], column.col, right !== !!column.mirrored),
+        tryWrite(t.column.what.addColumn, () => insertEntry(text, [...zonePath, 'columns'], name, [], column.col, right !== !!column.mirrored),
             () => onSelect({...column, col: name}));
     };
     // a new row above this one, or below: in the zone's every column
     const addRow = (above: boolean) => {
         if (!column.row) return;
         const name = nextName(zone.rows, 'row');
-        tryWrite('add a row', () => insertEntry(text, [...zonePath, 'rows'], name, [], column.row!, above),
+        tryWrite(t.column.what.addRow, () => insertEntry(text, [...zonePath, 'rows'], name, [], column.row!, above),
             () => onSelect({...column, row: name}));
     };
     // what still names the keys that go (an anchor, an outline point, a footprint's where) is listed first
     const confirmDelete = (what: string, keys: string[]) => {
         const mentions = keyMentions(text, keys);
-        const shown = mentions.slice(0, 8).map(m => `  ${m}`).join('\n') + (mentions.length > 8 ? `\n  … ${mentions.length - 8} more` : '');
-        return window.confirm(`Delete ${what}?` + (mentions.length
-            ? `\nThese lines name its keys, and need another key once it is gone:\n${shown}` : ''));
+        const shown = mentions.slice(0, 8).map(m => `  ${m}`).join('\n') + (mentions.length > 8 ? `\n  ${t.column.more(mentions.length - 8)}` : '');
+        return window.confirm(t.column.confirm(what) + (mentions.length ? t.column.namedBy(shown) : ''));
     };
     const removeColumn = () => {
-        if (!confirmDelete(`column ${column.col} of ${column.zone}`, keysOf(column.col))) return;
-        tryWrite(`delete ${column.col}`, () => deleteColumn(text, column.zone, column.col), () => onSelect(null));
+        if (!confirmDelete(t.column.deletes.column(column.col, column.zone), keysOf(column.col))) return;
+        tryWrite(t.column.what.delete(column.col), () => deleteColumn(text, column.zone, column.col), () => onSelect(null));
     };
     const removeRow = () => {
-        if (!column.row || !confirmDelete(`row ${column.row} of ${column.zone}, in all its columns`, keysOf(undefined, column.row))) return;
-        tryWrite(`delete ${column.row}`, () => deleteRow(text, column.zone, column.row!), () => onSelect({...column, row: undefined}));
+        if (!column.row || !confirmDelete(t.column.deletes.row(column.row, column.zone), keysOf(undefined, column.row))) return;
+        tryWrite(t.column.what.delete(column.row), () => deleteRow(text, column.zone, column.row!), () => onSelect({...column, row: undefined}));
     };
 
     const [tab, setTabState] = useState<Tab>(lastTab);
@@ -172,13 +173,13 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
         : null, [text, column.zone, column.col, column.row]);
     // the net of every key of the column, and of the row
     const columnNet = useMemo(() => findSite(text, column.zone, column.col, 'column_net'), [text, column.zone, column.col]);
-    const rowNet = useMemo(() => column.row ? findRowSite(text, column.zone, column.row, 'row_net') : 'no key is picked',
-        [text, column.zone, column.row]);
+    const rowNet = useMemo(() => column.row ? findRowSite(text, column.zone, column.row, 'row_net') : t.column.noKey,
+        [text, column.zone, column.row, t]);
     // the picked key's nets, as KicadGen takes them
     const nets = keyMeta && netsOf(keyMeta);
     const setKey = (row: string, attr: KeyAttr, value: string, site?: Site) => {
         const at = site ?? findKeySite(text, column.zone, column.col, row, attr);
-        if (typeof at === 'string') return setNote(`Can't set ${attr}: ${at}`);
+        if (typeof at === 'string') return setNote(t.column.cantSet(attr, t.reason(at)));
         if (value === (at.raw ?? '')) return;
         onCommit(applyEdits(text, [{site: at, value}]));
     };
@@ -194,7 +195,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
         const x = drafts['key.shiftX']?.trim(), y = drafts['key.shiftY']?.trim();
         if (x === undefined && y === undefined) return;
         setDrafts({...drafts, 'key.shiftX': undefined, 'key.shiftY': undefined});
-        if (keySites.shift.raw !== undefined && !shiftRaw) return setNote("Can't set the shift: it is not written [x, y]");
+        if (keySites.shift.raw !== undefined && !shiftRaw) return setNote(t.column.shiftNotList);
         setKey(column.row, 'shift', `[${x || shiftRaw?.[0] || '0'}, ${y || shiftRaw?.[1] || '0'}]`, keySites.shift);
     };
     // the column's keys that are skipped (on both halves): shown to be brought back
@@ -202,7 +203,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
 
     const setSite = (site: Site | null, value: string, what: string) => {
         if (!site) return;
-        if (typeof site === 'string') return setNote(`Can't set ${what}: ${site}`);
+        if (typeof site === 'string') return setNote(t.column.cantSet(what, t.reason(site)));
         if (value === (site.raw ?? '')) return;
         onCommit(applyEdits(text, [{site, value}]));
     };
@@ -217,21 +218,21 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
     const createZone = () => {
         if (!newZone) return;
         const name = newZone.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote('Name the zone with letters, digits, _ or -');
-        if (zone.zones.includes(name)) return setNote(`There already is a zone called ${name}`);
+        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.column.zoneNameRule);
+        if (zone.zones.includes(name)) return setNote(t.column.zoneExists(name));
         // after the last zone, so it can start from any key
-        tryWrite('add a zone', () => addZone(text, name, zone.zones[zone.zones.length - 1], newZone.ref, [newZone.x.trim() || '0', newZone.y.trim() || '0']),
+        tryWrite(t.column.what.addZone, () => addZone(text, name, zone.zones[zone.zones.length - 1], newZone.ref, [newZone.x.trim() || '0', newZone.y.trim() || '0']),
             () => { setNewZone(null); onSelect({zone: name, col: 'col0', row: 'row0'}); });
     };
     const removeZone = () => {
-        if (!confirmDelete(`zone ${column.zone} with all its keys`, keysOf())) return;
-        tryWrite(`delete ${column.zone}`, () => deleteZone(text, column.zone), () => onSelect(null));
+        if (!confirmDelete(t.column.deletes.zone(column.zone), keysOf())) return;
+        tryWrite(t.column.what.delete(column.zone), () => deleteZone(text, column.zone), () => onSelect(null));
     };
     const toggleMirror = (on: boolean) => {
-        if (on) return tryWrite('mirror the board', () => addMirror(text, keyMeta?.name.replace(/^mirror_/, '') ?? boardKeys[0]?.name ?? '', '0'), () => {});
+        if (on) return tryWrite(t.column.what.mirror, () => addMirror(text, keyMeta?.name.replace(/^mirror_/, '') ?? boardKeys[0]?.name ?? '', '0'), () => {});
         const mirroredKeys = boardKeys.map(k => `mirror_${k.name}`);
-        if (!confirmDelete('the mirror: the other half goes', mirroredKeys)) return;
-        tryWrite('stop mirroring', () => deleteMirror(text), () => onSelect({...column, mirrored: false}));
+        if (!confirmDelete(t.column.deletes.mirror, mirroredKeys)) return;
+        tryWrite(t.column.what.unmirror, () => deleteMirror(text), () => onSelect({...column, mirrored: false}));
     };
 
     const input = (key: string, value: string, placeholder: string, disabled: string | false, commit: () => void) => (
@@ -239,7 +240,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
             value={drafts[key] ?? value}
             placeholder={placeholder}
             disabled={!!disabled}
-            title={disabled ? `Can't edit here: ${disabled}` : undefined}
+            title={disabled ? t.cantEdit(t.reason(disabled)) : undefined}
             onChange={e => setDrafts({...drafts, [key]: e.target.value})}
             onKeyDown={e => e.key === 'Enter' && commit()}
             onBlur={commit}
@@ -262,133 +263,132 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
     return (
         <Card onPointerDown={e => e.stopPropagation()}>
             <CardHead title={keyMeta?.name ?? `${column.zone} / ${column.col}`} folded={folded} onFold={onFold}
-                      subtitle={`zone ${column.zone} · ${column.col}${column.row ? ` · ${column.row}` : ''}${column.mirrored ? ' · mirrored' : ''}`}/>
+                      subtitle={[t.column.zone(column.zone), column.col, column.row, column.mirrored && t.column.mirrored].filter(Boolean).join(' · ')}/>
             {!folded && <>
-                <CardTabs value={shown} onChange={setTab} tabs={TABS.map(([value, label]) => ({
-                    value, label, disabled: ((value === 'key' || value === 'nets') && !keySites) || (value === 'row' && !isZoneRow)}))}/>
+                <CardTabs value={shown} onChange={setTab} tabs={TABS.map(value => ({
+                    value, label: t.column.tabs[value], disabled: ((value === 'key' || value === 'nets') && !keySites) || (value === 'row' && !isZoneRow)}))}/>
                 <div className="body">
                     {shown === 'key' && keySites && <>
-                        <About>This key only{column.mirrored ? ', on both halves' : ''}. Empty boxes show what it gets from its column and zone.</About>
-                        {field('Width', 'key.width', rawOf(keySites.width), keyMeta ? format(keyMeta.width) : '', reason(keySites.width), () => commitKey('width'), 'mm')}
-                        {field('Height', 'key.height', rawOf(keySites.height), keyMeta ? format(keyMeta.height) : '', reason(keySites.height), () => commitKey('height'), 'mm')}
-                        {field('Rotate', 'key.rotate', rawOf(keySites.rotate), keyMeta ? format(keyMeta.rotate) : '', reason(keySites.rotate), () => commitKey('rotate'), '°')}
-                        {(['X', 'Y'] as const).map((axis, i) => field(`Shift ${axis}`, `key.shift${axis}`, shiftRaw?.[i] ?? '',
-                            keyMeta ? format(keyMeta.shift?.[i] ?? 0) : '0', reason(keySites.shift), commitShift, 'mm', "in the key's own frame"))}
+                        <About>{t.column.keyAbout(!!column.mirrored)}</About>
+                        {field(t.column.width, 'key.width', rawOf(keySites.width), keyMeta ? format(keyMeta.width) : '', reason(keySites.width), () => commitKey('width'), 'mm')}
+                        {field(t.column.height, 'key.height', rawOf(keySites.height), keyMeta ? format(keyMeta.height) : '', reason(keySites.height), () => commitKey('height'), 'mm')}
+                        {field(t.column.rotate, 'key.rotate', rawOf(keySites.rotate), keyMeta ? format(keyMeta.rotate) : '', reason(keySites.rotate), () => commitKey('rotate'), '°')}
+                        {(['X', 'Y'] as const).map((axis, i) => field(t.column.shift(axis), `key.shift${axis}`, shiftRaw?.[i] ?? '',
+                            keyMeta ? format(keyMeta.shift?.[i] ?? 0) : '0', reason(keySites.shift), commitShift, 'mm', t.column.keyFrame))}
                         <Actions>
                             <Gap/>
-                            <Button $variant="danger" title="Skip this key: ergogen leaves it out" onClick={() => setKey(column.row!, 'skip', 'true', keySites.skip)}>Hide key</Button>
+                            <Button $variant="danger" title={t.column.hideTitle} onClick={() => setKey(column.row!, 'skip', 'true', keySites.skip)}>{t.column.hide}</Button>
                         </Actions>
                     </>}
                     {shown === 'column' && <>
-                        {ATTRS.map(attr => field(attr[0].toUpperCase() + attr.slice(1), attr, rawOf(sites[attr]),
+                        {ATTRS.map(attr => field(t.column.attrs[attr], attr, rawOf(sites[attr]),
                             effective ? format(effective[attr]) : '', reason(sites[attr]), () => commitAttr(attr), UNITS[attr]))}
                         {hidden.length > 0 && (
                             <Chips>
-                                Hidden keys
+                                {t.column.hidden}
                                 {hidden.map(row => (
-                                    <Button key={row} title={`Bring back the key in ${row}: skip: false`} onClick={() => setKey(row, 'skip', 'false')}>{row} ↺</Button>
+                                    <Button key={row} title={t.column.bringBack(row)} onClick={() => setKey(row, 'skip', 'false')}>{row} ↺</Button>
                                 ))}
                             </Chips>
                         )}
                         <Actions>
-                            <Button title="A new column to the left of this one" onClick={() => addColumn(false)}>+ Left</Button>
-                            <Button title="A new column to the right of this one" onClick={() => addColumn(true)}>+ Right</Button>
+                            <Button title={t.column.leftTitle} onClick={() => addColumn(false)}>{t.column.left}</Button>
+                            <Button title={t.column.rightTitle} onClick={() => addColumn(true)}>{t.column.right}</Button>
                             <Gap/>
-                            <Button $variant="danger" title={`Delete column ${column.col}`} onClick={removeColumn}>Delete</Button>
+                            <Button $variant="danger" title={t.column.deleteColumn(column.col)} onClick={removeColumn}>{t.column.delete}</Button>
                         </Actions>
                     </>}
                     {shown === 'row' && <>
-                        <About>Row {column.row} runs through every column of zone {column.zone}.</About>
+                        <About>{t.column.rowAbout(column.row ?? '', column.zone)}</About>
                         <Actions>
-                            <Button title="A new row above this one, in every column" onClick={() => addRow(true)}>+ Above</Button>
-                            <Button title="A new row below this one, in every column" onClick={() => addRow(false)}>+ Below</Button>
+                            <Button title={t.column.aboveTitle} onClick={() => addRow(true)}>{t.column.above}</Button>
+                            <Button title={t.column.belowTitle} onClick={() => addRow(false)}>{t.column.below}</Button>
                             <Gap/>
-                            <Button $variant="danger" title={`Delete row ${column.row}`} onClick={removeRow}>Delete</Button>
+                            <Button $variant="danger" title={t.column.deleteRow(column.row ?? '')} onClick={removeRow}>{t.column.delete}</Button>
                         </Actions>
                     </>}
                     {shown === 'zone' && <>
-                        <About>Where zone {column.zone} starts (a key of an earlier zone, and a shift from it) and how it turns.</About>
-                        <Field label="From key" title="the key it starts from; its shift and rotate are in that key's frame">
+                        <About>{t.column.zoneAbout(column.zone)}</About>
+                        <Field label={t.column.fromKey} title={t.column.fromKeyTitle}>
                             <select value={rawOf(zoneSites.ref)} disabled={typeof zoneSites.ref === 'string'}
-                                    onChange={e => e.target.value && setSite(zoneSites.ref, e.target.value, 'the anchor key')}>
-                                {!rawOf(zoneSites.ref) && <option value="">the origin</option>}
+                                    onChange={e => e.target.value && setSite(zoneSites.ref, e.target.value, t.column.sets.anchorKey)}>
+                                {!rawOf(zoneSites.ref) && <option value="">{t.column.origin}</option>}
                                 {rawOf(zoneSites.ref) && !anchorKeys.includes(rawOf(zoneSites.ref)) && <option value={rawOf(zoneSites.ref)}>{rawOf(zoneSites.ref)}</option>}
                                 {anchorKeys.map(k => <option key={k} value={k}>{k}</option>)}
                             </select>
                         </Field>
-                        {(['X', 'Y'] as const).map((axis, i) => field(`Shift ${axis}`, `anchor${axis}`,
+                        {(['X', 'Y'] as const).map((axis, i) => field(t.column.shift(axis), `anchor${axis}`,
                             typeof anchor === 'string' ? '' : anchor.raw[i] ?? '', '0', typeof anchor === 'string' && anchor, commitAnchor, 'mm'))}
-                        {field('Turn', 'zone.anchorRotate', rawOf(zoneSites.anchorRotate), '0', reason(zoneSites.anchorRotate),
-                            () => commitDraft('zone.anchorRotate', zoneSites.anchorRotate, 'the anchor rotate'), '°', "the anchor's rotate: the zone turns about where it starts")}
-                        {field('Rotate', 'zone.rotate', rawOf(zoneSites.rotate), '0', reason(zoneSites.rotate),
-                            () => commitDraft('zone.rotate', zoneSites.rotate, 'the zone rotate'), '°', 'the zone\'s rotate: its keys turn about the origin')}
+                        {field(t.column.turn, 'zone.anchorRotate', rawOf(zoneSites.anchorRotate), '0', reason(zoneSites.anchorRotate),
+                            () => commitDraft('zone.anchorRotate', zoneSites.anchorRotate, t.column.sets.anchorRotate), '°', t.column.turnTitle)}
+                        {field(t.column.rotate, 'zone.rotate', rawOf(zoneSites.rotate), '0', reason(zoneSites.rotate),
+                            () => commitDraft('zone.rotate', zoneSites.rotate, t.column.sets.zoneRotate), '°', t.column.zoneRotateTitle)}
                         <Actions>
-                            <Button title="A new zone of one key, starting from this key" onClick={() => setNewZone({
-                                name: nextName(zone.zones, 'zone'), ref: keyMeta?.name.replace(/^mirror_/, '') ?? anchorKeys[0] ?? '', x: '0', y: '-1.5u'})}>+ Zone</Button>
+                            <Button title={t.column.addZoneTitle} onClick={() => setNewZone({
+                                name: nextName(zone.zones, 'zone'), ref: keyMeta?.name.replace(/^mirror_/, '') ?? anchorKeys[0] ?? '', x: '0', y: '-1.5u'})}>{t.column.addZone}</Button>
                             <Gap/>
-                            <Button $variant="danger" title={`Delete zone ${column.zone}`} onClick={removeZone}>Delete</Button>
+                            <Button $variant="danger" title={t.column.deleteZone(column.zone)} onClick={removeZone}>{t.column.delete}</Button>
                         </Actions>
-                        <Section>Mirror, for the other half</Section>
+                        <Section>{t.column.mirror}</Section>
                         <Check className="check">
                             <input type="checkbox" checked={zone.mirrored} onChange={e => toggleMirror(e.target.checked)}/>
-                            {zone.mirrored ? 'the board is mirrored' : 'mirror the board (a split or a unibody with two halves)'}
+                            {zone.mirrored ? t.column.isMirrored : t.column.mirrorIt}
                         </Check>
                         {zone.mirrored && <>
-                            <Field label="Axis key" title="the key the mirror's axis is lined up with">
+                            <Field label={t.column.axisKey} title={t.column.axisKeyTitle}>
                                 <select value={rawOf(zoneSites.mirrorRef)} disabled={typeof zoneSites.mirrorRef === 'string'}
-                                        onChange={e => e.target.value && setSite(zoneSites.mirrorRef, e.target.value, 'the mirror key')}>
+                                        onChange={e => e.target.value && setSite(zoneSites.mirrorRef, e.target.value, t.column.sets.mirrorKey)}>
                                     {rawOf(zoneSites.mirrorRef) && !boardKeys.some(k => k.name === rawOf(zoneSites.mirrorRef)) &&
                                         <option value={rawOf(zoneSites.mirrorRef)}>{rawOf(zoneSites.mirrorRef)}</option>}
                                     {boardKeys.map(k => <option key={k.name} value={k.name}>{k.name}</option>)}
                                 </select>
                             </Field>
-                            {field('Distance', 'mirror.distance', rawOf(zoneSites.mirrorDistance), '0', reason(zoneSites.mirrorDistance),
-                                () => commitDraft('mirror.distance', zoneSites.mirrorDistance, 'the mirror distance'), 'mm',
-                                'between the axis key and its mirror image; negative brings the halves together')}
+                            {field(t.column.distance, 'mirror.distance', rawOf(zoneSites.mirrorDistance), '0', reason(zoneSites.mirrorDistance),
+                                () => commitDraft('mirror.distance', zoneSites.mirrorDistance, t.column.sets.mirrorDistance), 'mm', t.column.distanceTitle)}
                         </>}
                     </>}
                     {shown === 'nets' && keySites && <>
-                        <About>Its own nets beat its column's and its row's; empty boxes show what it gets.</About>
+                        <About>{t.column.netsAbout}</About>
                         {(['row_net', 'column_net'] as Net[]).map(net =>
                             field(net, `key.${net}`, rawOf(keySites[net]), nets?.[net] ?? '', reason(keySites[net]), () => commitKey(net),
-                                <Swatch $color={NET_COLORS[net]} title={`the colour of the keys of its board on its ${net}`}/>))}
+                                <Swatch $color={NET_COLORS[net]} title={t.column.netColour(net)}/>))}
                         {clashes.length > 0 && nets && (
-                            <Status>Also at {nets.row_net} / {nets.column_net}: {clashes.join(', ')} (red). KicadGen stops on two keys at one row_net and column_net.</Status>
+                            <Status>{t.column.clash(nets.row_net, nets.column_net, clashes.join(', '))}</Status>
                         )}
-                        <Section>Column {column.col}, all its keys</Section>
+                        <Section>{t.column.columnKeys(column.col)}</Section>
                         {field('column_net', 'column_net', rawOf(columnNet), column.col, reason(columnNet),
-                            () => commitDraft('column_net', columnNet, 'the column_net'))}
+                            () => commitDraft('column_net', columnNet, t.column.sets.columnNet))}
                         {isZoneRow && <>
-                            <Section>Row {column.row}, all of zone {column.zone}</Section>
+                            <Section>{t.column.rowKeys(column.row ?? '', column.zone)}</Section>
                             {field('row_net', 'row_net', rawOf(rowNet), column.row ?? '', reason(rowNet),
-                                () => commitDraft('row_net', rowNet, 'the row_net'))}
+                                () => commitDraft('row_net', rowNet, t.column.sets.rowNet))}
                         </>}
                     </>}
                     {note && <Status>{note}</Status>}
                 </div>
             </>}
             {newZone && (
-                <Dialog title="New zone" onClose={() => setNewZone(null)}>
-                    <Field label="Name">
+                <Dialog title={t.column.newZone} onClose={() => setNewZone(null)}>
+                    <Field label={t.project.name}>
                         <input autoFocus value={newZone.name} onChange={e => setNewZone({...newZone, name: e.target.value})}
                                onKeyDown={e => e.key === 'Enter' && createZone()}/>
                     </Field>
-                    <Field label="Starts at">
+                    <Field label={t.column.startsAt}>
                         <select value={newZone.ref} onChange={e => setNewZone({...newZone, ref: e.target.value})}>
                             {boardKeys.map(k => <option key={k.name} value={k.name}>{k.name}</option>)}
                         </select>
                     </Field>
-                    <Field label="Shift" unit="mm">
+                    <Field label={t.column.shiftLabel} unit="mm">
                         <div className="controls">
                             x <input className="short" value={newZone.x} onChange={e => setNewZone({...newZone, x: e.target.value})}/>
                             y <input className="short" value={newZone.y} onChange={e => setNewZone({...newZone, y: e.target.value})}/>
                         </div>
                     </Field>
-                    <div className="hint">one key (col0, row0) to start with: add columns and rows on the panel, Alt-drag it into place</div>
+                    <div className="hint">{t.column.newZoneHint}</div>
                     {note && <div className="note">{note}</div>}
                     <div className="buttons">
-                        <Button onClick={() => setNewZone(null)}>Cancel</Button>
-                        <Button $variant="go" onClick={createZone}>Add</Button>
+                        <Button onClick={() => setNewZone(null)}>{t.project.cancel}</Button>
+                        <Button $variant="go" onClick={createZone}>{t.project.create}</Button>
                     </div>
                 </Dialog>
             )}

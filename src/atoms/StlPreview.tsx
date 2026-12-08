@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import ErrorBoundary from "./ErrorBoundary";
 import Loading from "./Loading";
+import {Msg, useT} from "../i18n";
 import CaseParts, {MadePart, OPERATION_COLOURS} from "../molecules/CaseParts";
 import styled from "styled-components";
 import * as THREE from "three";
@@ -49,7 +50,9 @@ export const Message = styled.div<{ $beside?: boolean }>`
 // Left drag orbits, right drag pans, the wheel zooms.
 const StlPreview = ({stl, caseName, made, failed}: Props): JSX.Element => {
     const container = useRef<HTMLDivElement>(null);
-    const [error, setError] = useState<string | null>(null);
+    const t = useT();
+    // what is wrong with the STL, in the language picked
+    const [error, setError] = useState<Msg | null>(null);
     // the scene, its redraw and how far the STL was moved to centre it, for drawing a part's shape in it
     const scene3d = useRef<{ scene: THREE.Scene, render: () => void, offset: THREE.Vector3 } | null>(null);
     const [loaded, setLoaded] = useState(0);
@@ -104,7 +107,7 @@ const StlPreview = ({stl, caseName, made, failed}: Props): JSX.Element => {
             geometry = new STLLoader().parse(buffer);
             // made, and empty (a case with no parts, or none that makes anything, fails in ergogen instead)
             if (!geometry.getAttribute('position')?.count) {
-                setError(`No STL: ${caseName} comes out empty, its parts make no solid`);
+                setError(() => t => t.preview.noStl(t.preview.empty(caseName ?? '')));
                 return;
             }
             if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
@@ -132,7 +135,7 @@ const StlPreview = ({stl, caseName, made, failed}: Props): JSX.Element => {
             scene3d.current = {scene, render, offset};
             setLoaded(n => n + 1);
         }).catch((e: unknown) => {
-            if (!disposed) setError(`Cannot show this STL: ${e}`);
+            if (!disposed) setError(() => t => t.preview.cantShowStl(String(e)));
         });
 
         return () => {
@@ -185,9 +188,10 @@ const StlPreview = ({stl, caseName, made, failed}: Props): JSX.Element => {
 
     return (
         <Container ref={container}>
-            {!stl && <Message $beside={!!caseName}>{failed ? `No STL: ${caseName} could not be made: ${failed}` : <Loading text={`Generating ${caseName}…`}/>}</Message>}
-            {error && <Message $beside={!!caseName}>{error}</Message>}
-            {caseName && <ErrorBoundary area="the case's parts" resetKey={made}><CaseParts caseName={caseName} made={made} onLight={setLit}/></ErrorBoundary>}
+            {!stl && <Message $beside={!!caseName}>{failed ? t.preview.noStl(`${caseName} ${t.page.failed(t.reason(failed))}`)
+                : <Loading text={t.page.generatingItem(caseName ?? '')}/>}</Message>}
+            {error && <Message $beside={!!caseName}>{error(t)}</Message>}
+            {caseName && <ErrorBoundary area="caseParts" resetKey={made}><CaseParts caseName={caseName} made={made} onLight={setLit}/></ErrorBoundary>}
         </Container>
     );
 };

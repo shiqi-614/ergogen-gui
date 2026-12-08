@@ -3,6 +3,7 @@ import StlPreview, {Message} from "../atoms/StlPreview";
 import Loading from "../atoms/Loading";
 import PcbPreview from "./PcbPreview";
 import {useConfigContext} from "../context/ConfigContext";
+import {useT} from "../i18n";
 
 type Props = {
     previewKey: string,
@@ -16,6 +17,7 @@ const FilePreview = ({previewKey, previewContent, width = '100%', height = '100%
     const previewExt = previewKey.split(".").slice(-1)[0];
     const text = typeof previewContent === 'string' ? previewContent : "";
     const configContext = useConfigContext();
+    const t = useT();
     const results = configContext?.results as any;
     // a case or an assembly is made only while one is on show: one not made yet is being made, unless it failed
     const [kind, name] = previewKey.split('.');
@@ -34,7 +36,7 @@ const FilePreview = ({previewKey, previewContent, width = '100%', height = '100%
     if (assemblyName) {
         return (
             <div className={className}>
-                <Message>{failed ? `${assemblyName} could not be made: ${failed}` : <Loading text={`Generating ${assemblyName}…`}/>}</Message>
+                <Message>{failed ? `${assemblyName} ${t.page.failed(t.reason(failed))}` : <Loading text={t.page.generatingItem(assemblyName)}/>}</Message>
             </div>
         );
     }
