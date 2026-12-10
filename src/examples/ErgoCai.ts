@@ -16,6 +16,9 @@ units:
   funnelNarrow: 5.6
   funnelWide: 25
   funnelDepth: 10
+  # the power switch's funnel is narrower at its far end: the switch is over the cell, by the inner top corner, and a
+  # funnel funnelWide wide would come within 1 mm of the corner's screw boss (outlines._shell_mounts matrix_top_left)
+  funnelWideSwitch: 14
   # How far out from the board edge the funnels start, in every case part. The gap part is only a frame around
   # the board, and this strip of it between the board and the funnels holds the frame together.
   funnelLip: 2
@@ -117,10 +120,9 @@ units:
   tentSideTabOut: 1.5
   # The battery stack on the board's inner side, its middle at [-24, stackY] from matrix_col0_row0: a wired 18650
   # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the e-paper on its socket (modules.e-paper).
-  # stackDown lower than it was over the old holder, so that the strip above the cell takes the MCU and the cell's
-  # connector with the board no longer: 9.5, the right half's MCU's SWD header 0.9 mm from the cut-out, the middle
-  # plate's opening for the cell 1.45 mm from the thumb keys'
-  stackDown: 9.5
+  # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the power switch,
+  # the MCU being over the keys
+  stackDown: 0
   stackY: -31.5 - stackDown
   # The cell lies on the bottom plate in a cut-out of the board (outlines.battery_pocket), open to the inner edge.
   # The case is made for a cell at most cellD across and cellL long. At the board's top, 5 mm over the bottom
@@ -133,29 +135,34 @@ units:
   # is cellTop wide less 0.45 mm each side, so the plate's edges hold the cell down, and the e-paper's standoffs
   # stand on solid plate
   cellTop: 2 * sqrt(cellD * cellD / 4 - (15 - cellD / 2) * (15 - cellD / 2)) + 0.9
-  # The MCU module in the strip above the cell, from matrix_col0_row0 (modules.mcu on the right half, mcu-left on the
-  # left: the module board, the E73 on its back, is turned on the left, not mirrored, so each half has its own place).
-  # Each is in the strip's corner by the inner edge, its antenna's keep-out (11 mm from the module's middle) past an
-  # edge and clear of the other parts: on the right the antenna is toward the inner edge and the SWD header below the
-  # module, over the cell's end; on the left, where that turn would put the header out past the top edge, the
-  # antenna is toward the top edge.
-  mcuX: -24
-  mcuY: 14.5
-  mcuR: 90
-  mcuXL: -24
-  mcuYL: 12.7
+  # The MCU module on the board's back, upright (its antenna toward the top edge), between the power switch and the
+  # USB port, from matrix_col0_row0: modules.mcu on the right half, mcu-left on the left (the module board, the E73
+  # on its back, is not mirrored, so each half has its own place). Its two capacitors and escape vias below the E73
+  # go down between the first two keys' hot-swap sockets, as low as their courtyards, pads and holes let them (the
+  # lowest place for each half, the sockets being mirrored on the left); the E73 is then 1.7 mm over the sockets.
+  # The board's top edge has a tab over the module (outlines.board), the module's top on its edge (mcuTop) and its
+  # antenna's keep-out (11 mm from the module's middle) past it, from mcuX - 21 to mcuXL + 21: the SWD header beside
+  # the antenna, toward the inner edge on the right half (-x on the module), toward the keys on the left
+  mcuX: 12
+  mcuY: 17.8
+  mcuR: 0
+  mcuXL: 7.15
+  mcuYL: 17.8
   mcuRL: 0
-  # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell): leadRoom between
-  # the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins), for the plug and the leads' bend
-  # (outlines.battery_leads); phX from matrix_col0_row0, between the right half's MCU and the first key, its cut-out
-  # in the switchplate 1 mm from the key's; phY over the stack's middle
-  leadRoom: 8
-  phX: -12
+  mcuTop: mcuY + 9.3
+  # the case's wall over the MCU's tab: thinner than the 8 mm round the rest of the board, so that the case's top edge
+  # stays where it is (outlines.expand)
+  mcuWall: 8 - (mcuTop - 1ky - 3)
+  # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
+  # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
+  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (outlines.battery_leads)
+  leadRoom: 3.5
+  phX: -24
   phY: pocketLen / 2 + leadRoom + 6.79
-  # the charger (modules.charger, on the back), from matrix_col0_row0: by the top edge over the second column, out
-  # of the strip the MCU takes, between the power switch and the USB port
-  chgX: 22.5
-  chgY: 13.9
+  # the charger (modules.charger, on the back), from matrix_col0_row0: by the cell's connector and the power switch,
+  # between them and the first key
+  chgX: -12.5
+  chgY: 15.5
   chgR: -90
 points:
   zones:
@@ -249,18 +256,18 @@ outlines:
   # front of each part. The two are added, not stacked: their far ends overlap, and stacked they'd merge into one
   # open line.
   usb_and_switch:
-    # the power switch, on the board tab that ends at 1ky + 5
+    # the power switch, over the cell (x -24), at the top edge (1ky + 3); its far end funnelWideSwitch wide
     - what: polygon
       operation: add
       points:
-        - ref: matrix_col1_row0
-          shift: [-9.5 + funnelWide, 1ky + 5 + funnelLip + funnelDepth]
-        - ref: matrix_col1_row0
-          shift: [-9.5 + funnelNarrow, 1ky + 5 + funnelLip]
-        - ref: matrix_col1_row0
-          shift: [-9.5 - funnelNarrow, 1ky + 5 + funnelLip]
-        - ref: matrix_col1_row0
-          shift: [-9.5 - funnelWide, 1ky + 5 + funnelLip + funnelDepth]
+        - ref: matrix_col0_row0
+          shift: [-24 + funnelWideSwitch, 1ky + 3 + funnelLip + funnelDepth]
+        - ref: matrix_col0_row0
+          shift: [-24 + funnelNarrow, 1ky + 3 + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [-24 - funnelNarrow, 1ky + 3 + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [-24 - funnelWideSwitch, 1ky + 3 + funnelLip + funnelDepth]
     # the USB port, on the board tab that ends at 1ky
     - what: polygon
       operation: add
@@ -300,14 +307,15 @@ outlines:
           shift: [-0.3kx, 1ky]
         - ref: matrix_col3_row0
           shift: [-0.3kx, 1ky - 2]
-        - ref: matrix_col1_row0
-          shift: [-0.15kx, 1ky + 3]
-        - ref: matrix_col1_row0
-          shift: [-0.15kx, 1ky + 5]
-        - ref: matrix_col1_row0
-          shift: [-0.85kx, 1ky + 5]
-        - ref: matrix_col1_row0
-          shift: [-0.85kx, 1ky + 3]
+        # the MCU's tab (units mcu*): both halves' modules and SWD headers, the module's top on its edge
+        - ref: matrix_col0_row0
+          shift: [mcuXL + 21, 1ky + 3]
+        - ref: matrix_col0_row0
+          shift: [mcuXL + 21, mcuTop]
+        - ref: matrix_col0_row0
+          shift: [mcuX - 21, mcuTop]
+        - ref: matrix_col0_row0
+          shift: [mcuX - 21, 1ky + 3]
         - ref: matrix_col1_row0
           shift: [-2.75kx, 1ky + 3]
         - ref: matrix_col1_row0
@@ -337,6 +345,12 @@ outlines:
     - what: rectangle
       where: {ref: matrix_col0_row0, shift: [(phX - 24) / 2, stackY + pocketLen / 2 + leadRoom / 2]}
       size: [abs(phX + 24) + 7, leadRoom + 1]
+  # between the cell's connector and the power switch, from the connector's pins to the switch's middle, as wide as the
+  # connector: in the switchplate it joins their cut-outs, which a 0.8 mm bar would part
+  ph_switch:
+    - what: rectangle
+      where: {ref: matrix_col0_row0, shift: [phX, (stackY + phY + 1ky + 0.5) / 2]}
+      size: [7, 1ky + 0.5 - stackY - phY]
   # the cell's opening in the top plate (cellTop)
   battery_top:
     - what: rectangle
@@ -389,9 +403,21 @@ outlines:
     $extends: outlines._shell_mounts
     $args: [circle, screwSize]
 
+  # The case's outline: the board 8 mm out, but only mcuWall round the MCU's tab. A part's expand applies to the whole
+  # outline so far, so the two are apart: expand_body, the board less its tab (all of the tab is above the top edge,
+  # 1ky + 3), 8 mm out, added to the whole board mcuWall out.
+  expand_body:
+    - name: board
+    - operation: subtract
+      what: rectangle
+      where: {ref: matrix_col0_row0, shift: [(mcuX + mcuXL) / 2, (1ky + 3 + mcuTop) / 2 + 1]}
+      size: [mcuXL - mcuX + 44, mcuTop - 1ky - 1]
+      expand: 8
   expand:
     - name: board
-      expand: 8
+      expand: mcuWall
+    - operation: add
+      name: expand_body
 
   combo:
     - name: expand
@@ -636,14 +662,16 @@ pcbs:
           ref: [matrix_col0_row0]
           shift: [-24, stackY]
           rotate: -0
+      # the power switch over the cell (x -24) and its connector, its body 2.5 mm each side of its middle, its
+      # actuator at the top edge (1ky + 3)
       power_switch:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
-          ref: matrix_col1_row0
-          shift: [-9.5, 21.5]
+          ref: matrix_col0_row0
+          shift: [-24, 1ky + 0.5]
         asym: source
       power_switch-left:
         what:
@@ -651,8 +679,8 @@ pcbs:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
-          ref: matrix_col1_row0
-          shift: [-9.5, 21.5]
+          ref: matrix_col0_row0
+          shift: [-24, 1ky + 0.5]
         asym: clone
       # the joystick module, or the trackball module in its place, by the six pogo pins on its back, on the mount's
       # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead). Its
@@ -679,7 +707,8 @@ pcbs:
           ref: [matrix_col3_row0]
           # its mouth 2.55 mm past the tab's edge (1ky), its shield pads 0.9 mm inside it: the module's origin 1.2 mm in
           shift: [0, 1ky - 1.2]
-      # the MCU module on the board's back, in the strip above the cell (units mcu*: each half's own place)
+      # the MCU module on the board's back, upright over the first two keys, in the board's tab (units mcu*: each
+      # half's own place)
       mcu:
         what:  
           github: 
@@ -700,9 +729,6 @@ pcbs:
           shift: [mcuXL, mcuYL]
           rotate: mcuRL
         asym: clone
-      # the reset button on the back, by the stack's -y end: 6.5 mm lower and 8 mm further in than it was over the old
-      # holder, clear of the e-paper socket's area and standoff holes (stackDown up to 15) and of the thumb key's
-      # stabiliser under it
       reset:
         what: 
           github: 
@@ -710,7 +736,7 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where: 
           ref: [matrix_col0_row0]
-          shift: [-4, -78.5]
+          shift: [-12, -72]
           rotate: 180
         asym: source
   
@@ -721,7 +747,7 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where: 
           ref: [matrix_col0_row0]
-          shift: [-4, -78.5]
+          shift: [-12, -72]
           rotate: 0
         asym: clone
   ergo_cai_left:
@@ -786,6 +812,14 @@ cases:
       extrude: 3
       operation: subtract
       layers: ["*.Cu"]
+    # the MCU's SWD header (MCU_J1, 1x4 2.54 mm, on the front, 8.5 mm tall): its pins' pads 1.2 mm out, round the
+    # header's body, so that a probe reaches it from above
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 3
+      operation: subtract
+      expand: 1.2
+      layers: ["*.Cu"]
 
   right_middle:
     - what: outline
@@ -844,6 +878,13 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       side: back
+    # the MCU's SWD header (MCU_J1), as in right_top
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 5
+      operation: subtract
+      expand: 1.2
+      layers: ["*.Cu"]
 
   right_switchplate:
     - what: outline
@@ -876,6 +917,11 @@ cases:
       name: battery_leads
       extrude: 5
       operation: subtract
+    # the connector's cut-out joined to the power switch's
+    - what: outline
+      name: ph_switch
+      extrude: 5
+      operation: subtract
     - what: pcb
       name: /modules.joystick/
       extrude: 5
@@ -899,6 +945,13 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       side: back
+    # the MCU's SWD header (MCU_J1), as in right_top
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 5
+      operation: subtract
+      expand: 1.2
+      layers: ["*.Cu"]
 
   right_gap: 
     - what: outline
