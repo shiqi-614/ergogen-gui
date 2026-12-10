@@ -120,8 +120,8 @@ units:
   tentSideTabOut: 1.5
   # The battery stack on the board's inner side, its middle at [-24, stackY] from matrix_col0_row0: a wired 18650
   # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the e-paper on its socket (modules.e-paper).
-  # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the power switch,
-  # the MCU being over the keys
+  # stackDown 0: where the old holder was; the strip above the cell's +y end holds the e-paper's FFC socket and the
+  # power switch, the cell's connector being under its -y end and the MCU over the keys
   stackDown: 0
   stackY: -31.5 - stackDown
   # The cell lies on the bottom plate in a cut-out of the board (outlines.battery_pocket), open to the inner edge.
@@ -157,13 +157,14 @@ units:
   # stays where it is (outlines.expand)
   topWall: 8 - (topY - 1ky - 3)
   # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
-  # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
-  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (outlines.battery_leads)
+  # under its -y end, half a turn from the e-paper's socket at the +y end: leadRoom between the cut-out's -y end and
+  # the socket's courtyard (6.79 mm in front of its pins), for the plug, which stands about 2 mm out of the socket,
+  # and the leads' bend (outlines.battery_leads)
   leadRoom: 3.5
   phX: -24
   phY: pocketLen / 2 + leadRoom + 6.79
-  # the charger (modules.charger, on the back), from matrix_col0_row0: by the cell's connector and the power switch,
-  # between them and the first key
+  # the charger (modules.charger, on the back), from matrix_col0_row0: over the cell's +y end by the power switch,
+  # between it and the first key
   chgX: -12.5
   chgY: 15.5
   chgR: -90
@@ -335,11 +336,11 @@ outlines:
     - name: board
     - operation: subtract
       name: battery_pocket
-  # the room for the cell's plug and leads, from the cut-out's +y end to the connector (units leadRoom), and across
+  # the room for the cell's plug and leads, from the cut-out's -y end to the connector (units leadRoom), and across
   # from the cell's axis, where the leads leave its end, to the connector (phX), as wide as the connector
   battery_leads:
     - what: rectangle
-      where: {ref: matrix_col0_row0, shift: [(phX - 24) / 2, stackY + pocketLen / 2 + leadRoom / 2]}
+      where: {ref: matrix_col0_row0, shift: [(phX - 24) / 2, stackY - pocketLen / 2 - leadRoom / 2]}
       size: [abs(phX + 24) + 7, leadRoom + 1]
   # the cell's opening in the top plate (cellTop)
   battery_top:
@@ -611,7 +612,8 @@ pcbs:
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [thumbs_col2_row5, thumbs_col3_row5]
       # the wired 18650, lying in the board's cut-out (outlines.battery_pocket) on the bottom plate: no pads, its
-      # outline on F.CrtYd, for the case's openings and the 3D view; its leads at its +y end, to modules.battery-ph
+      # outline on F.CrtYd, for the case's openings and the 3D view; turned half a turn, so that its leads leave it
+      # at its -y end, to modules.battery-ph
       battery:
         what:
           github:
@@ -620,6 +622,7 @@ pcbs:
         where: [matrix_col0_row0]
         adjust:
           shift: [-24, stackY]
+          rotate: 180
     modules:
       charger:
         what:
@@ -631,7 +634,7 @@ pcbs:
           shift: [chgX, chgY]
           rotate: chgR
         side: back
-      # the cell's connector: a JST PH socket (side entry, S2B-PH-K; pin 1 VBAT, pin 2 GND) by the cell's +y end, its
+      # the cell's connector: a JST PH socket (side entry, S2B-PH-K; pin 1 VBAT, pin 2 GND) by the cell's -y end, its
       # entry toward the cell, so that the cell's plug goes in from the battery opening, which the connector's
       # cut-out in the switchplate joins
       battery-ph:
@@ -641,8 +644,10 @@ pcbs:
             file: "battery/JST_PH_P2.00mm/JST_PH_P2.00mm.kicad_pcb"
         where:
           ref: [matrix_col0_row0]
-          shift: [phX, stackY + phY]
-          rotate: 0
+          shift: [phX, stackY - phY]
+          rotate: 180
+      # the e-paper's socket, turned half a turn about the cell's middle: its FFC connector EPM_FPC1 by the cell's +y
+      # end, toward the MCU, its entry toward the cell; the e-paper module (assemblies, at_module) turns with it
       e-paper:
         what: 
           github:
@@ -651,7 +656,7 @@ pcbs:
         where:
           ref: [matrix_col0_row0]
           shift: [-24, stackY]
-          rotate: -0
+          rotate: 180
       # the power switch over the cell (x -24) and its connector, its body 2.5 mm each side of its middle, its
       # actuator at the top edge (topY)
       power_switch:
