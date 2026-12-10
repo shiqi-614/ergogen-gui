@@ -138,21 +138,24 @@ units:
   # The MCU module on the board's back, upright (its antenna toward the top edge), between the power switch and the
   # USB port, from matrix_col0_row0: modules.mcu on the right half, mcu-left on the left (the module board, the E73
   # on its back, is not mirrored, so each half has its own place). Its two capacitors and escape vias below the E73
-  # go down between the first two keys' hot-swap sockets, as low as their courtyards, pads and holes let them (the
-  # lowest place for each half, the sockets being mirrored on the left); the E73 is then 1.7 mm over the sockets.
-  # The board's top edge has a tab over the module (outlines.board), the module's top on its edge (mcuTop) and its
-  # antenna's keep-out (11 mm from the module's middle) past it, from mcuX - 21 to mcuXL + 21: the SWD header beside
-  # the antenna, toward the inner edge on the right half (-x on the module), toward the keys on the left
+  # go down between the first two keys' hot-swap sockets, as low as their courtyards, pads and holes let them: the
+  # lowest place for each half (between the next two keys, toward the USB port, it would be 2.5 mm higher on the
+  # right half and 1 mm on the left); the E73 is then 1.7 mm over the sockets.
   mcuX: 12
   mcuY: 17.8
   mcuR: 0
   mcuXL: 7.15
   mcuYL: 17.8
   mcuRL: 0
-  mcuTop: mcuY + 9.3
-  # the case's wall over the MCU's tab: thinner than the 8 mm round the rest of the board, so that the case's top edge
+  # The board's top edge from the power switch to the USB port (outlines.board): one straight line topY over
+  # matrix_col0_row0, the MCU module's top on it and its antenna's keep-out (11 mm from the module's middle) past it,
+  # the switch and the USB port at it too. Inside topFrom, by the inner top corner, it stays at 1ky + 3, clear of the
+  # corner's screw boss (outlines._shell_mounts matrix_top_left).
+  topY: mcuY + 9.3
+  topFrom: -24 - 6.5
+  # the case's wall over that line: thinner than the 8 mm round the rest of the board, so that the case's top edge
   # stays where it is (outlines.expand)
-  mcuWall: 8 - (mcuTop - 1ky - 3)
+  topWall: 8 - (topY - 1ky - 3)
   # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
   # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
   # for the plug, which stands about 2 mm out of the socket, and the leads' bend (outlines.battery_leads)
@@ -256,30 +259,30 @@ outlines:
   # front of each part. The two are added, not stacked: their far ends overlap, and stacked they'd merge into one
   # open line.
   usb_and_switch:
-    # the power switch, over the cell (x -24), at the top edge (1ky + 3); its far end funnelWideSwitch wide
+    # the power switch, over the cell (x -24), at the top edge (topY); its far end funnelWideSwitch wide
     - what: polygon
       operation: add
       points:
         - ref: matrix_col0_row0
-          shift: [-24 + funnelWideSwitch, 1ky + 3 + funnelLip + funnelDepth]
+          shift: [-24 + funnelWideSwitch, topY + funnelLip + funnelDepth]
         - ref: matrix_col0_row0
-          shift: [-24 + funnelNarrow, 1ky + 3 + funnelLip]
+          shift: [-24 + funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-24 - funnelNarrow, 1ky + 3 + funnelLip]
+          shift: [-24 - funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-24 - funnelWideSwitch, 1ky + 3 + funnelLip + funnelDepth]
-    # the USB port, on the board tab that ends at 1ky
+          shift: [-24 - funnelWideSwitch, topY + funnelLip + funnelDepth]
+    # the USB port, over the fourth column (3kx), at the top edge
     - what: polygon
       operation: add
       points:
-        - ref: matrix_col3_row0
-          shift: [funnelWide, 1ky + funnelLip + funnelDepth]
-        - ref: matrix_col3_row0
-          shift: [funnelNarrow, 1ky + funnelLip]
-        - ref: matrix_col3_row0
-          shift: [-funnelNarrow, 1ky + funnelLip]
-        - ref: matrix_col3_row0
-          shift: [-funnelWide, 1ky + funnelLip + funnelDepth]
+        - ref: matrix_col0_row0
+          shift: [3kx + funnelWide, topY + funnelLip + funnelDepth]
+        - ref: matrix_col0_row0
+          shift: [3kx + funnelNarrow, topY + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [3kx - funnelNarrow, topY + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [3kx - funnelWide, topY + funnelLip + funnelDepth]
   cut:
     - what: polygon
       operation: stack
@@ -299,23 +302,16 @@ outlines:
       points:
         - ref: matrix_col6_row0
           shift: [0.8kx, 1ky + 3]
-        - ref: matrix_col3_row0
-          shift: [0.3kx, 1ky - 2]
-        - ref: matrix_col3_row0
-          shift: [0.3kx, 1ky]
-        - ref: matrix_col3_row0
-          shift: [-0.3kx, 1ky]
-        - ref: matrix_col3_row0
-          shift: [-0.3kx, 1ky - 2]
-        # the MCU's tab (units mcu*): both halves' modules and SWD headers, the module's top on its edge
+        # the top edge at topY from past the USB module's outer resistor (3.4kx) to the power switch's inner side (units
+        # topY, topFrom): both halves' MCU modules and SWD headers, their tops on it
         - ref: matrix_col0_row0
-          shift: [mcuXL + 21, 1ky + 3]
+          shift: [3.4kx, 1ky + 3]
         - ref: matrix_col0_row0
-          shift: [mcuXL + 21, mcuTop]
+          shift: [3.4kx, topY]
         - ref: matrix_col0_row0
-          shift: [mcuX - 21, mcuTop]
+          shift: [topFrom, topY]
         - ref: matrix_col0_row0
-          shift: [mcuX - 21, 1ky + 3]
+          shift: [topFrom, 1ky + 3]
         - ref: matrix_col1_row0
           shift: [-2.75kx, 1ky + 3]
         - ref: matrix_col1_row0
@@ -345,12 +341,6 @@ outlines:
     - what: rectangle
       where: {ref: matrix_col0_row0, shift: [(phX - 24) / 2, stackY + pocketLen / 2 + leadRoom / 2]}
       size: [abs(phX + 24) + 7, leadRoom + 1]
-  # between the cell's connector and the power switch, from the connector's pins to the switch's middle, as wide as the
-  # connector: in the switchplate it joins their cut-outs, which a 0.8 mm bar would part
-  ph_switch:
-    - what: rectangle
-      where: {ref: matrix_col0_row0, shift: [phX, (stackY + phY + 1ky + 0.5) / 2]}
-      size: [7, 1ky + 0.5 - stackY - phY]
   # the cell's opening in the top plate (cellTop)
   battery_top:
     - what: rectangle
@@ -403,19 +393,19 @@ outlines:
     $extends: outlines._shell_mounts
     $args: [circle, screwSize]
 
-  # The case's outline: the board 8 mm out, but only mcuWall round the MCU's tab. A part's expand applies to the whole
-  # outline so far, so the two are apart: expand_body, the board less its tab (all of the tab is above the top edge,
-  # 1ky + 3), 8 mm out, added to the whole board mcuWall out.
+  # The case's outline: the board 8 mm out, but only topWall over the top edge at topY. A part's expand applies to the
+  # whole outline so far, so the two are apart: expand_body, the board less its strip above 1ky + 3 from topFrom to
+  # the USB port, 8 mm out, added to the whole board topWall out.
   expand_body:
     - name: board
     - operation: subtract
       what: rectangle
-      where: {ref: matrix_col0_row0, shift: [(mcuX + mcuXL) / 2, (1ky + 3 + mcuTop) / 2 + 1]}
-      size: [mcuXL - mcuX + 44, mcuTop - 1ky - 1]
+      where: {ref: matrix_col0_row0, shift: [(topFrom + 3.4kx) / 2, (1ky + 3 + topY) / 2 + 1]}
+      size: [3.4kx - topFrom + 2, topY - 1ky - 1]
       expand: 8
   expand:
     - name: board
-      expand: mcuWall
+      expand: topWall
     - operation: add
       name: expand_body
 
@@ -663,7 +653,7 @@ pcbs:
           shift: [-24, stackY]
           rotate: -0
       # the power switch over the cell (x -24) and its connector, its body 2.5 mm each side of its middle, its
-      # actuator at the top edge (1ky + 3)
+      # actuator at the top edge (topY)
       power_switch:
         what:
           github:
@@ -671,7 +661,7 @@ pcbs:
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
           ref: matrix_col0_row0
-          shift: [-24, 1ky + 0.5]
+          shift: [-24, topY - 2.5]
         asym: source
       power_switch-left:
         what:
@@ -680,7 +670,7 @@ pcbs:
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
           ref: matrix_col0_row0
-          shift: [-24, 1ky + 0.5]
+          shift: [-24, topY - 2.5]
         asym: clone
       # the joystick module, or the trackball module in its place, by the six pogo pins on its back, on the mount's
       # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead). Its
@@ -704,10 +694,11 @@ pcbs:
             repo: "shiqi-614/ErgoCai.modules"
             file: "usb/default_usb/default_usb.kicad_pcb"
         where:
-          ref: [matrix_col3_row0]
-          # its mouth 2.55 mm past the tab's edge (1ky), its shield pads 0.9 mm inside it: the module's origin 1.2 mm in
-          shift: [0, 1ky - 1.2]
-      # the MCU module on the board's back, upright over the first two keys, in the board's tab (units mcu*: each
+          ref: [matrix_col0_row0]
+          # over the fourth column, its mouth 2.55 mm past the top edge (topY), its shield pads 0.9 mm inside it: the
+          # module's origin 1.2 mm in
+          shift: [3kx, topY - 1.2]
+      # the MCU module on the board's back, upright over the first two keys, its top on the top edge (units mcu*: each
       # half's own place)
       mcu:
         what:  
@@ -915,11 +906,6 @@ cases:
     # the cell's plug and leads, in front of its connector
     - what: outline
       name: battery_leads
-      extrude: 5
-      operation: subtract
-    # the connector's cut-out joined to the power switch's
-    - what: outline
-      name: ph_switch
       extrude: 5
       operation: subtract
     - what: pcb
@@ -1315,7 +1301,7 @@ assemblies:
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       - &tent_side_right_joystick
         name: joystick
         model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
@@ -1428,7 +1414,7 @@ assemblies:
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the feet's blocks and legs, where their pivots are on the case's face (the right half's mirror images)
       - &tent_side_left_block_top
         name: tent-side-block-top
