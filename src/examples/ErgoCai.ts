@@ -163,11 +163,13 @@ units:
   leadRoom: 3.5
   phX: -24
   phY: pocketLen / 2 + leadRoom + 6.79
-  # the charger (modules.charger, on the back), from matrix_col0_row0: over the cell's +y end by the power switch,
-  # between it and the first key
-  chgX: -12.5
-  chgY: 15.5
-  chgR: -90
+  # the charger (modules.charger, on the back), from matrix_col0_row0: under the top edge between the power switch's
+  # pins and the MCU (its SWD header on the right half, the module itself on the left), its pads clear of the pins,
+  # its courtyard 0.5 mm inside the edge, so that the strip between the e-paper's FFC socket and the MCU is left to
+  # the e-paper's lines
+  chgX: -13.1
+  chgY: 21.9
+  chgR: 90
 points:
   zones:
     matrix:
