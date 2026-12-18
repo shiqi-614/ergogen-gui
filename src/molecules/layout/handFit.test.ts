@@ -1,8 +1,10 @@
 import {describe, expect, it} from "vitest";
+import yaml from "js-yaml";
 import {
-    Anchor, DEFAULT_HAND, FINGERS, Hand, HandModel, PAIRS, attrsBetween, bend, estimatedDots, fitThumb, handModel, handProblem, isMsg,
-    nextColumn, placeHand, straighten, stretchDrop, withDefaults, zoneAnchor,
+    Anchor, DEFAULT_HAND, FINGERS, Finger, Hand, HandModel, Item, PAIRS, attrsBetween, bend, estimatedDots, fitCurve, fitThumb, handModel,
+    handProblem, isMsg, nextColumn, placeHand, straighten, stretchDrop, withDefaults, zoneAnchor,
 } from "./handFit";
+import {applyEdits} from "../../utils/layoutEdit";
 import {rotate} from "./geometry";
 import en from "../../i18n/en";
 import zh from "../../i18n/zh";
@@ -290,5 +292,100 @@ describe('fan', () => {
                 near(straight[i].y, key.at.y);
             });
         }
+    });
+});
+
+describe('curve', () => {
+    // a curved zone as typed, and as ergogen reads it (dotted keys nested)
+    const TEXT = `points:
+  zones:
+    matrix:
+      curve:
+        home: row1
+        column: 15
+        center: b
+      columns:
+        a:
+          key.stagger: 2
+          curve.lift: 2 # raised
+        b:
+          curve:
+            column: 12
+        c:
+        d:
+          key:
+            spread: 20
+      rows:
+        row1:
+`;
+    const config = (curve: object = {}, columns: object = {}) => ({points: {zones: {matrix: {
+        curve: {home: 'row1', column: 15, center: 'b', ...curve},
+        columns: {a: {key: {stagger: 2}, curve: {lift: 2}}, b: {curve: {column: 12}}, c: null, d: {key: {spread: 20}}, ...columns},
+    }}}});
+    const FINGERED: { col: string, finger: Finger, pitch: number }[] =
+        [['a', 'index'], ['b', 'middle'], ['c', 'ring'], ['d', 'pinky']].map(([col, finger]) => ({col, finger: finger as Finger, pitch: 19}));
+    const fitOf = (...args: Parameters<typeof fitCurve>): Item[] => {
+        const items = fitCurve(...args);
+        if (isMsg(items)) throw new Error(items(en));
+        return items;
+    };
+    const next = (items: Item[]) => Object.fromEntries(items.map(i => [i.label, i.next]));
+
+    it("fits each finger's column: keycap tops a pitch apart on the arc its tip sweeps, shorter fingers lifted", () => {
+        const items = fitOf(TEXT, config(), 'matrix', FINGERED, DEFAULT_HAND);
+        // the centre column's lift stays, and so does a value already as near as a rounded one (c's 14.96°)
+        expect(next(items)).toEqual({
+            'a curve.column': '15.6°', 'a curve.lift': '3.6',
+            'b curve.column': '14°',
+            'c curve.lift': '2.2',
+            'd curve.column': '19.2°', 'd curve.lift': '9.4',
+        });
+        expect(items.find(i => i.label === 'a curve.lift')?.now).toBe('2');
+        expect(items.find(i => i.label === 'c curve.lift')?.now).toBe('0');
+
+        // written where they are, dotted or nested, else added; what was there stays as typed
+        const text = applyEdits(TEXT, items.flatMap(i => i.edits));
+        const zone = (yaml.load(text) as any).points.zones.matrix;
+        expect(zone.columns.a).toEqual({'curve.column': 15.6, 'key.stagger': 2, 'curve.lift': 3.6});
+        expect(zone.columns.b).toEqual({curve: {column: 14}});
+        expect(zone.columns.c).toEqual({'curve.lift': 2.2});
+        expect(zone.columns.d).toEqual({'curve.lift': 9.4, 'curve.column': 19.2, key: {spread: 20}});
+        expect(text).toContain('curve.lift: 3.6 # raised');
+    });
+
+    it('goes by the centre column, its lift kept: higher knuckles lift the others more, curled fingers steepen every column', () => {
+        const centred = next(fitOf(TEXT, config({lift: -3}), 'matrix', FINGERED, {...DEFAULT_HAND, knuckle: 50}));
+        expect(centred['d curve.lift']).toBe(String(Number((-3 + 50 * 21 / 78).toFixed(1))));
+        expect(centred['b curve.lift']).toBeUndefined();
+        const curled = next(fitOf(TEXT, config(), 'matrix', FINGERED, {...DEFAULT_HAND, reach: 80}));
+        expect(curled['b curve.column']).toBe('17.5°');
+        // every tip comes back by the same share: the same lifts
+        expect(curled['d curve.lift']).toBe('9.4');
+    });
+
+    it("takes each tip's rest ahead of its knuckle as it is given (from the dots on paper), not from the reach", () => {
+        // the middle tip 60 mm ahead of its knuckle: 2 asin(19 / 120) = 18.2°; the pinky's 48: lifted 35 × 12 / 60
+        const rest = {index: 55, middle: 60, ring: 57, pinky: 48};
+        const items = next(fitOf(TEXT, config(), 'matrix', FINGERED, {...DEFAULT_HAND, reach: 50}, rest));
+        expect(items['b curve.column']).toBe('18.2°');
+        expect(items['d curve.lift']).toBe('7');
+    });
+
+    it("says what it can't fit, and what it can't write", () => {
+        const say = (...args: Parameters<typeof fitCurve>) => {
+            const r = fitCurve(...args);
+            return isMsg(r) ? r(en) : null;
+        };
+        expect(say(TEXT, config({center: 'e'}), 'matrix', FINGERED, DEFAULT_HAND)).toMatch(/centred on e/);
+        expect(say(TEXT, config(), 'matrix', FINGERED, {...DEFAULT_HAND, knuckle: -1})).toMatch(/knuckles/);
+        expect(say(TEXT, config(), 'matrix', FINGERED, {...DEFAULT_HAND, finger: {...DEFAULT_HAND.finger, pinky: 9}})).toMatch(/pinky finger is too short/);
+        expect(say(TEXT, config({}, {b: {curve: {lift: 'u/4'}}}), 'matrix', FINGERED, DEFAULT_HAND)).toMatch(/lift of b.*"u\/4"/);
+        // a value written as an expression is shown, not written over
+        const typed = TEXT.replace('curve.lift: 2 # raised', 'curve.lift: 1+1');
+        const item = fitOf(typed, config({}, {a: {key: {stagger: 2}, curve: {lift: '1+1'}}}), 'matrix', FINGERED, DEFAULT_HAND)
+            .find(i => i.label === 'a curve.lift')!;
+        expect(item.now).toBe('1+1');
+        expect(item.edits).toEqual([]);
+        expect(item.problem?.(zh)).toMatch(/1\+1/);
     });
 });

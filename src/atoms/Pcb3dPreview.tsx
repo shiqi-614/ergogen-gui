@@ -5,7 +5,9 @@ import * as THREE from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls";
 import {STLLoader} from "three/examples/jsm/loaders/STLLoader";
 import {BoardData, Model3d, PlacedFootprint, readBoard} from "../utils/pcb3d/board";
-import {boardSection, buildBoard, loadManifold} from "../utils/pcb3d/boardMesh";
+import {BOARD_EDGE, boardSection, buildBoard, loadManifold, SOLDER_MASK, toGeometry} from "../utils/pcb3d/boardMesh";
+import {boardPieces, Fold, Folding, foldKey, footprintFrame, nearestFold} from "../utils/pcb3d/fold";
+import {CaseSolid, findFoldedCollisions, KeyGroup} from "../utils/pcb3d/foldedCollisions";
 import {Body, caseSlabs, Collision, findCollisions, findLayerCollisions, Slab, stlSolid, TOLERANCE} from "../utils/pcb3d/collisions";
 import {MeshPart} from "../utils/pcb3d/meshCache";
 import {loadModel, loadSources} from "../utils/pcb3d/models";
@@ -19,8 +21,9 @@ import {Messages, Msg, useT} from "../i18n";
 export type StackedPart = { name: string, z: number, height: number, stl: Blob };
 // one of the assembly's other parts, a 3D model (a module board exported from KiCad, say): where its origin is
 export type StackedModel = { name: string, model: string, x: number, y: number, r: number, z: number };
-// the board in the stack, and how the config places it: level with a part's top, on a part, or at a height, shifted
-export type StackedPcb = { z: number, thickness: number, shift: number, top: string | null, on: string | null };
+// the board in the stack, and how the config places it: level with a part's top, on a part, or at a height, shifted;
+// or folded (a curved layout's: each footprint with its key, the board a piece per key, see fold.ts)
+export type StackedPcb = { z: number, thickness: number, shift: number, top: string | null, on: string | null, fold?: Folding | null };
 export type Stack = { name: string, pcb: StackedPcb, parts: StackedPart[], models: StackedModel[] };
 
 // an assembly of a run's results as stacked in 3D, its case parts those that were made; null if the results have no
@@ -33,7 +36,8 @@ export const stackOf = (results: any, assembly: string, board?: string): Stack |
         .filter((p: any) => p.stl instanceof Blob);
     const models = (found.parts || []).map((p: any) => ({name: p.name, model: p.model, x: p.x, y: p.y, r: p.r || 0, z: p.z || 0}));
     const {z, thickness, shift, top, on} = found.pcb;
-    return {name: assembly, pcb: {z, thickness, shift: shift || 0, top: top || null, on: on || null}, parts, models};
+    const fold = typeof found.pcb.fold === 'number' ? {depth: found.pcb.fold, folds: found.pcb.folds || []} : null;
+    return {name: assembly, pcb: {z, thickness, shift: shift || 0, top: top || null, on: on || null, fold}, parts, models};
 };
 
 type Props = {
@@ -213,6 +217,9 @@ type Scene = {
     // the board, its copper and its models, at the board's height in the stack
     onBoard: THREE.Group,
     board: BoardData,
+    // a folded board's: how, and its pieces (each a single-key board where its key is)
+    folding: Folding | null,
+    pieces: { mesh: THREE.Mesh, fold: Fold | null }[],
     // the footprints' models, and the other parts'
     models: THREE.InstancedMesh[],
     parts: Record<string, { mesh: THREE.Mesh, stl: ArrayBuffer, height: number }>,
@@ -314,7 +321,37 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
     onBoard.position.z = at().pcb;
     root.add(onBoard);
 
-    const boardIn = buildBoard(board).then(geometry => {
+    const folding = stack?.pcb.fold || null;
+    const pieces: Scene['pieces'] = [];
+    // a folded board: a piece per key, each where its key is (the board itself is not there)
+    const foldedIn = !folding ? null : Promise.all([loadManifold(), boardSection(board)]).then(([, section]) => {
+        if (disposed) {
+            section.delete();
+            return;
+        }
+        const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.6, metalness: 0});
+        disposables.push(body);
+        for (const {piece, fold, frame} of boardPieces(section, folding, board.thickness)) {
+            const solid = piece.extrude(board.thickness);
+            const geometry = toGeometry(solid, nz => Math.abs(nz) > 0.5 ? SOLDER_MASK : BOARD_EDGE);
+            solid.delete();
+            piece.delete();
+            const mesh = new THREE.Mesh(geometry, body);
+            mesh.name = 'board';
+            mesh.matrixAutoUpdate = false;
+            mesh.matrix.copy(frame);
+            onBoard.add(mesh);
+            pieces.push({mesh, fold});
+            disposables.push(geometry);
+        }
+        section.delete();
+        on.built?.();
+        on.changed?.();
+    }).catch((e: unknown) => {
+        const why = messageOf(e);
+        if (!disposed) on.failed?.(t => t.view3d.cantBuild(t.reason(why)));
+    });
+    const boardIn = folding ? foldedIn : buildBoard(board).then(geometry => {
         if (disposed) return;
         const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.6, metalness: 0});
         disposables.push(geometry.body, body);
@@ -368,7 +405,7 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
 
     // a model's parts, drawn at each of the matrices (in parent's frame), each instance named by its reference
     const instanced = (parts: MeshPart[], matrices: THREE.Matrix4[], references: string[], opacity: number,
-                       name: string, parent: THREE.Object3D) => {
+                       name: string, parent: THREE.Object3D, folds?: (Fold | null)[]) => {
         // parts of a model can share their vertices
         const shared = new Map<Float32Array, THREE.BufferAttribute>();
         const attribute = (array: Float32Array) => {
@@ -394,6 +431,7 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
             matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
             mesh.name = name;
             (mesh.userData as InstanceNames).footprints = references;
+            if (folds) mesh.userData.folds = folds;
             mesh.instanceMatrix.needsUpdate = true;
             // three.js would cull the instances by the model's own bounds, at the origin
             mesh.frustumCulled = false;
@@ -427,8 +465,11 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
         ...(stack?.models || []).map((m, i) => ({path: m.model, show: (parts: MeshPart[]) => showStacked(parts, m, i)})),
         ...Object.values(placements).sort((a, b) => b.length - a.length).map(where => ({
             path: where[0].model.path,
-            show: (parts: MeshPart[]) => instanced(parts, where.map(p => modelMatrix(p.fp, p.model, board.thickness)),
-                where.map(p => p.fp.reference), where[0].model.opacity, where[0].model.path.split('/').pop() || 'model', onBoard),
+            show: (parts: MeshPart[]) => instanced(parts, where.map(p => folding
+                    ? footprintFrame(folding, p.fp, board.thickness).multiply(modelMatrix(p.fp, p.model, board.thickness))
+                    : modelMatrix(p.fp, p.model, board.thickness)),
+                where.map(p => p.fp.reference), where[0].model.opacity, where[0].model.path.split('/').pop() || 'model', onBoard,
+                folding ? where.map(p => nearestFold(folding, p.fp.at[0], -p.fp.at[1])) : undefined),
         })),
     ];
     const total = jobs.length;
@@ -461,7 +502,7 @@ const buildScene = (board: BoardData, stack: Stack | null | undefined, at: () =>
     });
 
     return {
-        root, onBoard, board, models, parts, stacked,
+        root, onBoard, board, folding, pieces, models, parts, stacked,
         ready: Promise.all([boardIn, ...partsIn, modelsIn]).then(() => undefined),
         dispose: () => {
             disposed = true;
@@ -596,7 +637,14 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
 
         // the board in the middle, seen from the front and above
         const xs: number[] = [], ys: number[] = [];
-        board.outline.forEach(loop => loop.forEach(([x, y]) => {
+        // a folded board: where its footprints are folded to
+        const folds = stack?.pcb.fold?.folds || [];
+        folds.forEach(f => {
+            const at = new THREE.Vector3(f.x, f.y, 0).applyMatrix4(new THREE.Matrix4().fromArray(f.fold));
+            xs.push(at.x);
+            ys.push(at.y);
+        });
+        if (!folds.length) board.outline.forEach(loop => loop.forEach(([x, y]) => {
             xs.push(x);
             ys.push(-y);
         }));
@@ -692,11 +740,79 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
         return () => showGlb(null);
     }, [stack, built, loading, exporting]);
 
+    // A folded board's check (foldedCollisions.ts): each key's models and board piece in that key's own frame, the case
+    // parts against each other exactly
+    const checkFolded = async (v: Built) => {
+        const made: any[] = [];
+        try {
+            const wasm = await loadManifold();
+            const cases: CaseSolid[] = [];
+            Object.keys(v.parts).filter(name => !hidden[name]).forEach(name => {
+                const {stl, mesh} = v.parts[name];
+                const solid = stlSolid(wasm, stl, mesh.position.z);
+                made.push(solid);
+                cases.push({name, solid});
+            });
+            const groups: Record<string, KeyGroup> = {};
+            const group = (fold: Fold | null) => groups[foldKey(fold)] = groups[foldKey(fold)] || {fold, bodies: [], indices: []};
+            // every body, with where in the view it is (a model instance) or nothing (a board piece)
+            const where: ({ mesh: THREE.InstancedMesh, index: number } | null)[] = [];
+            const section = await boardSection(v.board);
+            made.push(section);
+            const pieces = section.decompose();
+            pieces.forEach((piece: any) => made.push(piece));
+            const z0 = v.folding!.depth - v.board.thickness;
+            pieces.forEach((piece: any) => {
+                const {min, max} = piece.bounds();
+                const g = group(nearestFold(v.folding!, (min[0] + max[0]) / 2, (min[1] + max[1]) / 2));
+                g.bodies.push({reference: 'board', model: '', section: piece, bottom: z0, top: z0 + v.board.thickness});
+                g.indices.push(where.length);
+                where.push(null);
+            });
+            v.root.updateMatrixWorld(true);
+            const fromWorld = v.root.matrixWorld.clone().invert();
+            v.models.forEach(mesh => {
+                let shown = true;
+                mesh.traverseAncestors(a => {
+                    shown = shown && a.visible;
+                });
+                if (!shown) return;
+                const frame = fromWorld.clone().multiply(mesh.matrixWorld);
+                const names = (mesh.userData as InstanceNames).footprints;
+                const folds: (Fold | null)[] = mesh.userData.folds || [];
+                const positions = (mesh.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
+                const index = (mesh.geometry.getIndex() as THREE.BufferAttribute).array as Uint32Array;
+                for (let i = 0; i < mesh.count; i++) {
+                    const m = new THREE.Matrix4();
+                    mesh.getMatrixAt(i, m);
+                    const g = group(folds[i] || null);
+                    g.bodies.push({reference: names[i], model: mesh.name, positions, index, matrix: frame.clone().multiply(m)});
+                    g.indices.push(where.length);
+                    where.push({mesh, index: i});
+                }
+            });
+            const collisions = await findFoldedCollisions(wasm, Object.values(groups), cases,
+                (done, total) => setCheck({state: 'running', done, total}));
+            const hit = new Set<string>();
+            collisions.forEach(c => {
+                const w = c.body >= 0 ? where[c.body] : null;
+                if (w) hit.add(`${v.models.indexOf(w.mesh)}:${w.index}`);
+            });
+            mark(v, hit);
+            setCheck({state: 'done', found: summarize(collisions)});
+        } catch (e) {
+            setCheck({state: 'failed', why: e instanceof Error ? e.message : String(e)});
+        } finally {
+            made.forEach(m => m.delete());
+        }
+    };
+
     const checkCollisions = async () => {
         const v = view.current;
         if (!v) return;
         setCheck({state: 'running', done: 0, total: 0});
         const made: any[] = [];
+        if (v.folding) return checkFolded(v);
         try {
             const wasm = await loadManifold();
             const slabs: Slab[] = [];

@@ -26,6 +26,7 @@ const SAMPLES = [
     'outlines.board defines &plate, which other parts of the config still use',
     'column pinky is not written out in the config',
     'the key of column pinky is not a plain map',
+    'the curve of column pinky is not a plain map',
     'column pinky is not a plain map',
     'the rows of matrix are not a plain map',
     'row home of pinky is not a plain map',

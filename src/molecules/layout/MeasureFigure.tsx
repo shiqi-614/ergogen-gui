@@ -1,6 +1,6 @@
 // How to take a measurement of the hand: the hand drawn to the sizes given, in the pose the measurement is taken in,
 // with the measurement's line in the accent colour, then what it is and how to take it. Reach, which isn't measured but
-// picked, is a finger from the side, curled as much as the reach says.
+// picked, is a finger from the side, curled as much as the reach says; so is the knuckles' height, a curved zone's.
 import styled from "styled-components";
 import {Messages, useT} from "../../i18n";
 import {colors, fontSize} from "../../ui";
@@ -8,14 +8,15 @@ import {Vec, rotate} from "./geometry";
 import {DEFAULT_HAND, FINGERS, Finger, Hand, HandModel, PAIRS, Pair, Placement, handModel, handShape, isMsg} from "./handFit";
 
 export type Measure = `tip.${Finger}` | `finger.${Finger}` | 'palm' | 'span' | 'thumb.index' | 'thumb.pinky' | 'thumb.wrist'
-    | `line.${Finger}` | `between.${Pair}` | 'reach';
+    | `line.${Finger}` | `between.${Pair}` | 'reach' | 'knuckle';
 
 // the figure's height on the card (px), and how far the relaxed thumb turns out from the hand's axis when flat
 const HEIGHT = 150, REACH_HEIGHT = 80, THUMB_OUT = 35;
 const ARROW = 'hand-measure-arrow';
 
 // the words for each measurement: those of a finger say which, the others are their own
-const KEYS = {palm: 'palm', span: 'span', 'thumb.index': 'thumbIndex', 'thumb.pinky': 'thumbPinky', 'thumb.wrist': 'thumbWrist', reach: 'reach'} as const;
+const KEYS = {palm: 'palm', span: 'span', 'thumb.index': 'thumbIndex', 'thumb.pinky': 'thumbPinky', 'thumb.wrist': 'thumbWrist', reach: 'reach',
+    knuckle: 'knuckle'} as const;
 
 const words = (t: Messages, measure: Measure): { name: string, how: string } => {
     const [kind, finger] = measure.split('.') as ['tip' | 'finger' | 'line' | 'between', Finger & Pair];
@@ -231,16 +232,38 @@ export const PaperSide = ({hand, finger}: { hand: Hand, finger: Finger }): JSX.E
     );
 };
 
+// The middle finger from the side, its tip resting reach % of its length ahead of its knuckle on a keycap the knuckles'
+// height below it; the finger is a curve between the two, not drawn to its length
+const KnuckleDrawing = ({hand, label}: { hand: Hand, label: string }) => {
+    const ahead = Math.min(Math.max(hand.reach, 50), 100) / 100 * hand.finger.middle, width = 0.85 * hand.palm / 4;
+    const high = Math.max(hand.knuckle, 0);
+    // framed for knuckles at least 50 mm up, so that the drawing doesn't jump as the height changes
+    const {viewBox, aspect} = frame([{x: -0.25 * hand.finger.middle, y: -width}, {x: ahead + 9, y: Math.max(high, 50) + 5}], 2);
+    return (
+        <svg viewBox={viewBox} width={Math.round(REACH_HEIGHT * aspect)} height={REACH_HEIGHT} role="img" aria-label={label}>
+            <Arrows/>
+            {/* the back of the hand to the knuckle, the finger down to the key, the keycap tops' level */}
+            <line x1={-0.25 * hand.finger.middle} y1={-width / 3} x2={0} y2={0} stroke={HAND} strokeWidth={width * 1.4} strokeLinecap="round"/>
+            <path d={`M0,0 Q${0.8 * ahead},0 ${ahead},${high - width / 2}`} fill="none" stroke={HAND} strokeWidth={width} strokeLinecap="round"/>
+            <rect x={ahead - 9} y={high} width={18} height={5} rx={1} fill="none" stroke={colors.label} strokeWidth={0.8}/>
+            <line x1={0} y1={high} x2={ahead - 9} y2={high} stroke={colors.label} strokeWidth={0.5} strokeDasharray="1.5 1.5"/>
+            <Span a={{x: 0, y: high}} b={{x: 0, y: 0}}/>
+        </svg>
+    );
+};
+
 const MeasureFigure = ({hand, measure, sticky = false}: { hand: Hand, measure: Measure, sticky?: boolean }): JSX.Element => {
     const t = useT();
     const {name, how} = words(t, measure);
     // a hand whose sizes don't make one is drawn as the default hand
     const own = handModel(hand, 1);
-    const drawn = isMsg(own) ? {...DEFAULT_HAND, reach: hand.reach} : hand;
+    const drawn = isMsg(own) ? {...DEFAULT_HAND, reach: hand.reach, knuckle: hand.knuckle} : hand;
     const model = isMsg(own) ? handModel(DEFAULT_HAND, 1) as HandModel : own;
     return (
         <Figure $sticky={sticky} data-measure={measure}>
-            {measure === 'reach' ? <ReachDrawing hand={drawn} label={name}/> : <HandDrawing model={model} hand={drawn} measure={measure} label={name}/>}
+            {measure === 'reach' ? <ReachDrawing hand={drawn} label={name}/>
+                : measure === 'knuckle' ? <KnuckleDrawing hand={drawn} label={name}/>
+                : <HandDrawing model={model} hand={drawn} measure={measure} label={name}/>}
             <div><strong>{name}</strong>{how}</div>
         </Figure>
     );

@@ -1,6 +1,6 @@
 // "Fit to your hand" on a flat board, the 2D way: a hand measured with a ruler, where its fingertips rest in typing
 // posture, and the columns' spread, stagger and splay and the thumb zone's anchor that put a key under each, the thumb's
-// keys along the arc it swings on.
+// keys along the arc it swings on. On a curved zone, each finger's column's curve too (fitCurve).
 //
 // The hand is a right hand seen from above, palm down, in millimetres: x across it toward the pinky, y along it from the
 // wrist crease toward the fingers. A left hand is its mirror image.
@@ -36,6 +36,8 @@ export type Hand = {
     paper: boolean,
     line?: Record<Finger, number>,
     between?: Record<Pair, number>,
+    // how high the knuckles at the fingers' bases are over the keycaps the fingertips rest on (a curved zone's lifts)
+    knuckle: number,
 };
 
 // a hand of about the middle of adults' sizes
@@ -47,6 +49,7 @@ export const DEFAULT_HAND: Hand = {
     thumb: {index: 68, pinky: 102, wrist: 122},
     reach: 100,
     paper: false,
+    knuckle: 35,
 };
 
 // a hand kept from before a measurement was added takes the default one
@@ -446,6 +449,8 @@ export type Fit = {
     tips: Record<Finger | 'thumb', Vec>,
     // where the board is mirrored now, if it is
     axis: number | null,
+    // whether the fingers' zone is curved: its columns' curve is fitted too, with the knuckles' height
+    curved: boolean,
     notes: Msg[],
 };
 
@@ -653,7 +658,8 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
     }
 
     const tips = {...byFinger(f => place.at(model.tip[f])), thumb: place.at(model.thumb)};
-    const fit: Fit = {mapping, choices: choicesOf(points, config, mapping), items, hand: handShape(model, place), tips, axis: mirrorAxis(points), notes};
+    const curved = !!config.points.zones[zone].curve;
+    const fit: Fit = {mapping, choices: choicesOf(points, config, mapping), items, hand: handShape(model, place), tips, axis: mirrorAxis(points), curved, notes};
     if (mapping.thumbs && config.points.zones[mapping.thumbs]) {
         const fitted = items.some(i => i.edits.length) ? await run(applyEdits(text, items.flatMap(i => i.edits))) : now;
         const thumbs = fitThumbs(text, fitted.points, fitted.canonical, units, mapping.thumbs, tips.thumb, place.at(model.pivot), mapping.fan);
@@ -665,7 +671,63 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
             notes.push(t => t.hand.fit.thumbKeys(keys, format(pitch), THUMB_SWEEP, radius, zone, thumbs.count, thumbs.home));
         }
     }
+    if (curved) {
+        // the fingers' columns and those the index and the pinky reach sideways, each with its home key's padding
+        const fingers = ([...FINGERS.map(f => [at[f], f]), [at.index - toward, 'index'], [at.pinky + toward, 'pinky']] as [number, Finger][])
+            .filter(([i]) => cols[i]).sort(([a], [b]) => a - b).map(([i, f]) => ({col: cols[i], finger: f, pitch: (column(i).home ?? home[f]).meta.padding}));
+        const curve = fitCurve(text, config, zone, fingers, hand, byFinger(f => distance(model.knuckle[f], model.tip[f])));
+        if (isMsg(curve)) notes.push(t => t.hand.fit.noCurve(curve(t)));
+        else {
+            items.push(...curve);
+            notes.push(t => t.hand.fit.curve(zone));
+        }
+    }
     return fit;
+};
+
+// On a curved zone (ergogen's points.zones.<zone>.curve), the curve of each finger's column, the four fingers curled the
+// same way, scaled to their lengths: a tip rests rho ahead of its knuckle (rest: reach × its finger, or as far as its
+// dot on paper puts it), and the knuckles are level, hand.knuckle over the keycap of the column the zone's curve is
+// centred on. So:
+//   curve.column, the degrees between neighbouring rows: keycap tops a pitch apart (the home key's padding, as ergogen's
+//     curve has it) on the arc the tip sweeps as the finger curls, a circle of radius rho: 2 asin(pitch / (2 rho));
+//   curve.lift: a shorter finger's tip rests higher, by knuckle × (rho_c - rho) / rho_c over the centre column's, which
+//     keeps its own.
+// The row curvature, tent, tilt and z stay as they are: a ruler doesn't measure them.
+export const fitCurve = (text: string, config: any, zone: string, fingers: { col: string, finger: Finger, pitch: number }[], hand: Hand,
+                         rest: Record<Finger, number> = byFinger(f => hand.reach / 100 * hand.finger[f])): Msg | Item[] => {
+    const {curve, columns} = config.points.zones[zone];
+    const center = String(curve.center ?? columnOrder(config, zone)[0]);
+    const centred = fingers.find(c => c.col === center);
+    if (!centred) return t => t.hand.fit.curveCenter(center);
+    if (!(hand.knuckle >= 0)) return t => t.hand.fit.knuckle;
+    const rho = (f: Finger) => rest[f];
+    const short = fingers.find(c => 2 * rho(c.finger) <= c.pitch);
+    if (short) return t => t.hand.fit.curveShort(short.finger, format(short.pitch));
+    // what a column has now: its own, else the zone's
+    const now = (col: string, attr: 'column' | 'lift') => columns?.[col]?.curve?.[attr] ?? curve[attr] ?? 0;
+    const lift = now(center, 'lift');
+    if (typeof lift !== 'number') return t => t.hand.fit.curveLift(center, String(lift));
+    const items: Item[] = [];
+    for (const {col, finger, pitch} of fingers) {
+        const fitted = {
+            column: 2 * degrees(Math.asin(pitch / (2 * rho(finger)))),
+            lift: lift + hand.knuckle * (rho(centred.finger) - rho(finger)) / rho(centred.finger),
+        };
+        for (const attr of ['column', 'lift'] as const) {
+            const [unit, step] = attr === 'column' ? ['°', ANGLE_STEP] : ['', LENGTH_STEP];
+            const current = now(col, attr);
+            if (typeof current === 'number' && Math.abs(fitted[attr] - current) <= step / 2) continue;
+            const next = format(round(fitted[attr], step));
+            const site = findSite(text, zone, col, attr, 'curve');
+            const raw = typeof site === 'string' ? undefined : site.raw;
+            const item = {key: `${zone}.${col}.curve.${attr}`, label: `${col} curve.${attr}`, now: (raw ?? String(current)) + unit, next: next + unit};
+            if (typeof site === 'string') items.push({...item, edits: [], problem: asSaid(site)});
+            else if (raw !== undefined && !isPlainNumber(raw)) items.push({...item, edits: [], problem: t => t.hand.fit.written(raw)});
+            else items.push({...item, edits: [{site, value: next}]});
+        }
+    }
+    return items;
 };
 
 // The thumb zone's anchor shift and rotate (written where they are in text), from where the zone is in points, and with

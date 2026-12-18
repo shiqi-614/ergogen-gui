@@ -234,7 +234,7 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
 
     return (
         <Card>
-            <CardHead title={t.hand.title} subtitle={t.hand.subtitle} folded={folded} onFold={onFold}
+            <CardHead title={t.hand.title} subtitle={typeof fit === 'object' && fit?.curved ? t.hand.subtitleCurved : t.hand.subtitle} folded={folded} onFold={onFold}
                       actions={<Button $variant="ghost" title={t.hand.close} onClick={onClose}>×</Button>}/>
             {!folded && (
                 <>
@@ -281,6 +281,10 @@ const HandPanel = ({text, onCommit, onShow, onClose, folded, onFold}: Props): JS
                                         <MeasureFigure hand={hand} measure="reach"/>
                                     </>
                                 )}
+                                {typeof fit === 'object' && fit?.curved && <>
+                                    {box('knuckle', t.hand.knuckle, 'mm', t.hand.how.knuckle)}
+                                    <MeasureFigure hand={hand} measure="knuckle"/>
+                                </>}
                                 {typeof fit === 'object' && fit ? fitBody(fit) : <Status>{isMsg(fit) ? fit(t) : t.hand.fitting}</Status>}
                             </>
                         )}

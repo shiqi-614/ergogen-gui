@@ -8,6 +8,7 @@ import Tiny20 from "./tiny20";
 import Alpha from "./alpha";
 import Plank from "./plank";
 import ErgoCai from "./ErgoCai";
+import ErgoCaiCurvedM2 from "./ErgoCaiCurvedM2";
 import Flatfootfox from "./Flatfootfox";
 import RowStaggerSplit from "./RowStaggerSplit";
 
@@ -43,6 +44,11 @@ const completeExamples = [
     RowStaggerSplit,
 ];
 
+// keyboards whose keys are bent into 3D (points.zones.*.curve), their cases a shell round them
+const curvedExamples = [
+    ErgoCaiCurvedM2,
+];
+
 const miscExamples = [
     Wubbo,
     Alpha,
@@ -57,6 +63,10 @@ export const exampleOptions: readonly GroupedOption[] = [
     {
         label: 'Complete (with pcb)',
         options: completeExamples,
+    },
+    {
+        label: 'Curved (3D)',
+        options: curvedExamples,
     },
     {
         label: 'Miscellaneous',

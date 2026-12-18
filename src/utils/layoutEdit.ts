@@ -55,10 +55,14 @@ const insertInto = (text: string, map: YAMLMap, line: string, before = map.items
     return {start, end: start, render: v => `${line}: ${v}\n${indent}`};
 };
 
-// Finds points.zones.<zone>.columns.<col>.key.<attr> in the config text, written either
-// nested (key: {stagger: 1}) or dotted (key.stagger: 1). If the column doesn't set it,
+// What a curved zone's column sets for its own curve (ergogen's points.zones.<zone>.columns.<col>.curve)
+export type CurveAttr = 'column' | 'lift';
+
+// Finds points.zones.<zone>.columns.<col>.key.<attr> in the config text (or .curve.<attr>, group 'curve'), written
+// either nested (key: {stagger: 1}) or dotted (key.stagger: 1). If the column doesn't set it,
 // the site inserts it. Returns a reason when the config is shaped in a way this can't edit.
-export const findSite = (text: string, zone: string, col: string, attr: Attr | Net): EditSite | string => {
+export const findSite = (text: string, zone: string, col: string, attr: Attr | Net | CurveAttr,
+                         group: 'key' | 'curve' = 'key'): EditSite | string => {
     const doc = parseDocument(text, {keepCstNodes: true});
     if (doc.errors.length) return 'the config has YAML errors';
     const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
@@ -72,19 +76,19 @@ export const findSite = (text: string, zone: string, col: string, attr: Attr | N
         const keyStart = (colPair.key as Scalar).range?.[0] ?? 0;
         const at = endOfLine(text, keyStart);
         const indent = ' '.repeat(columnOf(text, keyStart) + 2);
-        return {start: at, end: at, render: v => `\n${indent}key.${attr}: ${v}`};
+        return {start: at, end: at, render: v => `\n${indent}${group}.${attr}: ${v}`};
     }
     if (!isBlockMap(colNode)) return `column ${col} is not a plain map`;
 
-    const keyPair = findPair(colNode, 'key');
+    const keyPair = findPair(colNode, group);
     const keyMap = isBlockMap(keyPair?.value) ? keyPair?.value as YAMLMap : undefined;
     const nested = keyMap && findPair(keyMap, attr);
     if (nested) return replaceScalar(text, nested.value);
-    const dotted = findPair(colNode, `key.${attr}`);
+    const dotted = findPair(colNode, `${group}.${attr}`);
     if (dotted) return replaceScalar(text, dotted.value);
     if (keyMap) return insertInto(text, keyMap, attr);
-    if (keyPair) return `the key of column ${col} is not a plain map`;
-    return insertInto(text, colNode, `key.${attr}`);
+    if (keyPair) return `the ${group} of column ${col} is not a plain map`;
+    return insertInto(text, colNode, `${group}.${attr}`);
 };
 
 // What one key sets for itself

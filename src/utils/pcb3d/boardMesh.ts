@@ -7,8 +7,8 @@ import {BoardData, Hole, placer, Pt} from "./board";
 const COPPER = 0.035;
 // as the 3D view draws: linear, from sRGB
 const linear = (c: number) => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-const SOLDER_MASK = [0.08, 0.3, 0.16].map(linear) as [number, number, number];
-const BOARD_EDGE = [0.72, 0.65, 0.45].map(linear) as [number, number, number];
+export const SOLDER_MASK = [0.08, 0.3, 0.16].map(linear) as [number, number, number];
+export const BOARD_EDGE = [0.72, 0.65, 0.45].map(linear) as [number, number, number];
 
 let starting: Promise<any> | null = null;
 export const loadManifold = () => starting || (starting = (async () => {
@@ -57,7 +57,7 @@ export const holeOutline = (hole: Hole): Pt[] => {
 };
 
 // flat-shaded triangles; colour, if given, by each triangle's normal
-const toGeometry = (solid: any, colourOf?: (nz: number) => [number, number, number]) => {
+export const toGeometry = (solid: any, colourOf?: (nz: number) => [number, number, number]) => {
     const {numProp, vertProperties, triVerts} = solid.getMesh();
     const position = new Float32Array(triVerts.length * 3);
     for (let i = 0; i < triVerts.length; i++) {
