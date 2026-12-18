@@ -40,7 +40,7 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved M.2 both halves' carriers lie along the back wall: the M.2 socket, ErgoCai's card over it with its gold fingers on one long edge and its USB-C on the other, towards the wall, a nylon spacer and a steel standoff at the card's short ends, JST PH sockets for the rows, the columns and the battery lead in front of its shoulders and at one end, six SWD holes at the other, and on the right half's tab two FFC sockets; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PH for the lead at each end, its mouth out, the switch in the middle of its back edge",
+        name: "curve: in ErgoCai Curved M.2 both halves' carriers lie along the back wall: the M.2 socket, ErgoCai's card over it with its gold fingers on one long edge and its USB-C on the other, towards the wall, a nylon spacer and a steel standoff at the card's short ends, JST PH sockets for the rows, the columns and the battery lead in front of its shoulders and at one end, six SWD holes at the other, and on its tab the e-ink's FFC socket, the right half's also the joystick's; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PH for the lead at each end, its mouth out, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved M.2');
@@ -54,8 +54,13 @@ export const tests = [
                     const mod = (m, n) => { const p = pcb.modules?.[m]?.footprints?.[n]?.point; return p && [p.x, p.y, p.r]; };
                     const used = [...pcb.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1]);
                     const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'mounts1', 'mounts2', 'usb', 'ldo', 'ph_rows', 'ph_cols', 'ph_power', 'swd',
-                        'ffc_epaper', 'ffc_stick', 'ph_rows_left', 'ph_cols_left', 'ph_power_left', 'swd_left', 'ph_battery_r', 'ph_battery_l', 'mounts4', 'mounts5'];
-                    return [name, {...Object.fromEntries(parts.map(n => [n, at(n)])), cell: mod('jst-ph', 'BAT_JST_PH1'), sw: mod('power_switch', 'BAT_SW1'), used}];
+                        'ffc_epaper', 'ffc_stick', 'ph_rows_left', 'ph_cols_left', 'ph_power_left', 'swd_left', 'ffc_epaper_left', 'ph_battery_r', 'ph_battery_l', 'mounts4', 'mounts5'];
+                    // where a part is in the case: its place moved by its island's fold (the carrier and the battery board are
+                    // laid out below the keys and moved flat into the case)
+                    const inCase = p => p && p.x + (p.meta.fold ? p.meta.fold[12] : 0);
+                    const col = c => r.points[(name === 'curved_left' ? 'mirror_' : '') + 'matrix_col' + c + '_row0'].x;
+                    return [name, {...Object.fromEntries(parts.map(n => [n, at(n)])), cell: mod('jst-ph', 'BAT_JST_PH1'), sw: mod('power_switch', 'BAT_SW1'), used,
+                        usbX: inCase(pcb.footprints.card?.point), swX: inCase(pcb.modules?.power_switch?.footprints?.BAT_SW1?.point), col1: col(1), col4: col(4)}];
                 }));
             })()`);
             const PH = n => `JST_PH_S${n}B-PH-K_1x0${n}_P2.00mm_Horizontal`;
@@ -65,9 +70,10 @@ export const tests = [
             // board in both halves, moved and not mirrored: the card's antenna (and so the nylon spacer) at -x in both,
             // the rows', the columns' and the lead's PH and the SWD holes swapped end for end
             const places = {
-                curved_right: {ph_rows: [-23.9, -0.86, 0], ph_cols: [13.9, -0.86, 0], ph_power: [-28.52, 1, -90], swd: [30.2, 1.5, 0],
-                    ffc_epaper: [5, -8.9, 180], ffc_stick: [-6, -8.9, 180]},
-                curved_left: {ph_rows_left: [13.9, -0.86, 0], ph_cols_left: [-25.9, -0.86, 0], ph_power_left: [28.52, -5, 90], swd_left: [-30.2, 1.5, 0]},
+                curved_right: {ph_rows: [13.9, -0.86, 0], ph_cols: [-25.9, -0.86, 0], ph_power: [28.52, -5, 90], swd: [-30.2, 1.5, 0],
+                    ffc_epaper: [-5, -8.9, 180], ffc_stick: [6, -8.9, 180]},
+                curved_left: {ph_rows_left: [-23.9, -0.86, 0], ph_cols_left: [13.9, -0.86, 0], ph_power_left: [-28.52, 1, -90], swd_left: [30.2, 1.5, 0],
+                    ffc_epaper_left: [5, -8.9, 180]},
             };
             for (const [name, h] of Object.entries(halves)) {
                 for (const fp of ['M.2_E_TE_2199230-4', 'M.2_ErgoCai_nRF52840_LongEdge', 'Standoff_M2.5_Wurth_9774025151R', 'Spacer_M2.5_Nylon_2.5mm',
@@ -78,7 +84,9 @@ export const tests = [
                     'Connector_THT_7x4_2.54', 'Connector_THT_1x4_2.54']) assert(!h.used.includes(fp), `${name}: no ${fp}`);
                 assert(count(h, 'Standoff_M2.5_Wurth_9774025151R') === 1 && count(h, 'Spacer_M2.5_Nylon_2.5mm') === 1, `${name}: one steel standoff and one nylon spacer`);
                 assert(count(h, PH(4)) === 3 && count(h, PH(6)) === 1 && count(h, PH(7)) === 1, `${name}: the lead's PH on the carrier and two on the battery board, one PH for the rows, one for the columns`);
-                for (const fp of FFC) assert(count(h, fp) === (name === 'curved_right' ? 1 : 0), `${name}: ${name === 'curved_right' ? 'one' : 'no'} ${fp}`);
+                // the e-ink's on both carriers; the joystick's on the right half's carrier and on its pogo seat
+                const ffcs = name === 'curved_right' ? [1, 2] : [1, 0];
+                FFC.forEach((fp, i) => assert(count(h, fp) === ffcs[i], `${name}: ${ffcs[i]} ${fp}, ${count(h, fp)} on the board`));
                 assert(!h.usb && !h.ldo, `${name}: no USB or LDO on the carrier, the card has them`);
                 assert(JSON.stringify(h.card) === JSON.stringify(h.m2), `${name}: the card at the socket, ${JSON.stringify(h)}`);
                 // the socket turned 90 on both halves: the card's USB-C edge towards the back wall (+y)
@@ -100,10 +108,10 @@ export const tests = [
                 // the battery board, the same in both halves (moved, not mirrored), from the middle of its
                 // two M2 holes, [across, along, turned]: the lead's PH4 at each end, side on, its mouth out (+90: to +x;
                 // -90: to -x), both on both halves; the cell's PH2 (its pin 1, 1 mm to -x of its module's origin) in the
-                // middle of the front edge; the switch in the middle of the back edge
+                // middle of the front edge; the switch on the tongue in the middle of the back edge
                 assert(h.mounts4 && h.mounts5, `${name}: the battery board's M2 holes`);
                 const mid = [(h.mounts4[0] + h.mounts5[0]) / 2, (h.mounts4[1] + h.mounts5[1]) / 2];
-                const battery = {ph_battery_r: [5.64, -10.94, 90], ph_battery_l: [-5.64, -4.94, -90], mounts4: [-8.7, 0, 0], mounts5: [8.7, 0, 0], cell: [-1, -6.64, 0], sw: [0, 0.5, 180]};
+                const battery = {ph_battery_r: [5.64, -10.94, 90], ph_battery_l: [-5.64, -4.94, -90], mounts4: [-8.7, 0, 0], mounts5: [8.7, 0, 0], cell: [-1, -6.64, 0], sw: [0, 1.6, 180]};
                 for (const [part, [dx, dy, r]] of Object.entries(battery)) {
                     const p = h[part];
                     assert(p, `${name}: the battery board's ${part}`);
@@ -111,6 +119,81 @@ export const tests = [
                     near(p[1] - mid[1], dy, 1e-6, `${name}: the battery board's ${part} along, ${JSON.stringify(p)}`);
                     assert(p[2] === r, `${name}: the battery board's ${part} turned ${r}, ${JSON.stringify(p)}`);
                 }
+                // the USB and the switch: the card's USB (the middle of its long edge, over the socket) behind col1, by
+                // the inner wall; the switch behind col4, outside (each within half a key's pitch of its column)
+                assert(Math.abs(h.usbX - h.col1) < 9.5, `${name}: the card's USB behind col1, at x ${h.usbX} (col1 at ${h.col1})`);
+                assert(Math.abs(h.swX - h.col4) < 9.5, `${name}: the switch behind col4, at x ${h.swX} (col4 at ${h.col4})`);
+            }
+        },
+    },
+    {
+        name: "curve: in ErgoCai Curved M.2 the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin FFC socket, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its FFC's end to the front, its FFC's slot in front of it), the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await pickExample(page, 'ErgoCai Curved M.2');
+            await page.until(`${config}.includes('curved_right')`, 30, 'ErgoCai Curved M.2 in the editor');
+            const u = (await parsed(page)).units;
+            const got = await page.ev(`(async () => {
+                const c = jsyaml.load(${config});
+                const input = Object.fromEntries(['points', 'units', 'variables', 'outlines', 'pcbs'].map(k => [k, c[k]]));
+                const r = await window.ergogen.process({...input, is_preview: true}, true, () => {}, {tolerant: true});
+                const pt = p => p && {x: p.x, y: p.y, r: p.r, w: p.meta.width, h: p.meta.height, fold: p.meta.fold && [...p.meta.fold]};
+                const pcb = name => {
+                    const b = r.pcbs[name], fp = n => b.footprints[n] && pt(b.footprints[n].point);
+                    const mod = n => pt(b.modules?.stick_mount?.footprints?.[n]?.point);
+                    return {stick_ffc: fp('stick_ffc'), stick_mounts1: fp('stick_mounts1'), stick_mounts2: fp('stick_mounts2'), h1: mod('JOYSTICK_H1'), p1: mod('JOYSTICK_P1'),
+                        used: [...b.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1])};
+                };
+                return {points: Object.fromEntries(['epaper', 'mirror_epaper', 'stick', 'mirror_stick'].map(n => [n, pt(r.points[n])])),
+                    right: pcb('curved_right'), left: pcb('curved_left'), slot: c.outlines.epaper_slot.map(o => o.where.shift)};
+            })()`);
+            const level = (p, z, what) => {
+                assert(p?.fold, `${what}: a point with a fold, ${JSON.stringify(p)}`);
+                // a level plate: the fold only lifts it
+                [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1].forEach((v, i) => near(p.fold[i], v, 1e-9, `${what}'s fold [${i}], ${JSON.stringify(p.fold)}`));
+            };
+            const {points} = got;
+            for (const n of ['epaper', 'mirror_epaper']) {
+                level(points[n], u.epZ, n);
+                assert(points[n].w === u.epW && points[n].h === u.epD, `${n}: epW x epD, ${JSON.stringify(points[n])}`);
+            }
+            level(points.stick, u.stickZ, 'stick');
+            assert(points.stick.w === u.stickW && points.stick.h === u.stickD, `stick: stickW x stickD, ${JSON.stringify(points.stick)}`);
+            assert(!points.mirror_stick, 'no joystick plate on the left half');
+            // the pogo seat: laid out under the joystick's plate, turned with it, and only lifted, to 13 mm under the plate's top
+            const {right, left} = got, s = points.stick, th = s.r * Math.PI / 180;
+            const at = ([dx, dy]) => [s.x + dx * Math.cos(th) - dy * Math.sin(th), s.y + dx * Math.sin(th) + dy * Math.cos(th)];
+            const lift = u.stickZ - 13 - u.boardTop;
+            for (const [part, shift] of [['h1', [0, 0]], ['stick_ffc', [7, 17.5]], ['stick_mounts1', [-8, 19.5]], ['stick_mounts2', [8, -19.5]]]) {
+                const p = right[part], [x, y] = at(shift);
+                assert(p, `curved_right: the pogo seat's ${part}`);
+                near(p.x, x, 1e-6, `curved_right: ${part}'s x, ${JSON.stringify(p)}`);
+                near(p.y, y, 1e-6, `curved_right: ${part}'s y, ${JSON.stringify(p)}`);
+                near(p.r, s.r, 1e-6, `curved_right: ${part} turned with the plate, ${JSON.stringify(p)}`);
+                level(p, lift, `curved_right's ${part}`);
+            }
+            // the joystick mount's pogo pads on its own place in the mount, x -11, turned half a turn
+            const [px, py] = at([-11, 0]);
+            assert(right.p1, 'curved_right: the joystick mount\'s pogo pads');
+            near(right.p1.x, px, 1e-6, `curved_right: the pogo pads' x, ${JSON.stringify(right.p1)}`);
+            near(right.p1.y, py, 1e-6, `curved_right: the pogo pads' y, ${JSON.stringify(right.p1)}`);
+            for (const part of ['h1', 'p1', 'stick_ffc', 'stick_mounts1', 'stick_mounts2']) assert(!left[part], `curved_left: no ${part}`);
+            // the e-ink's FFC slot in front of the plate's middle (the module's end with its LED and its FFC)
+            assert(got.slot.length === 1 && got.slot[0][1] < 0, `the e-ink's FFC slot in front of the module, ${JSON.stringify(got.slot)}`);
+            // the 3D view: the e-ink on both halves, not turned; the joystick and its retainer on the right, turned half a
+            // turn on the mount, or the trackball in their place
+            await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('▸ Assemblies'))?.click()`);
+            for (const [name, want, turns] of [['curved_right', ['e-paper', 'joystick', 'retainer'], ['', '180', '180']], ['curved_left', ['e-paper'], ['']],
+                ['curved_right_trackball', ['e-paper', 'trackball'], ['', '180']]]) {
+                await page.until(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(name)}); b?.click(); return !!b })()`, 30, `${name} in the list`);
+                await page.until(`[...document.querySelectorAll('[role="tab"]')].some(t => t.textContent === 'Parts') && document.body.textContent.includes('Case (${name})')`, 120, `${name}'s 3D view`);
+                await page.ev(`[...document.querySelectorAll('[role="tab"]')].find(t => t.textContent === 'Parts').click()`);
+                await page.until(`document.body.textContent.includes('${want.length} part${want.length === 1 ? '' : 's'}: other 3D models')`, 30, `${name}'s parts panel`);
+                const names = await page.ev(`[...document.querySelectorAll('.part input.name')].map(i => i.value)`);
+                assert(JSON.stringify(names) === JSON.stringify(want), `${name}'s parts: ${JSON.stringify(names)}`);
+                const rotates = await page.ev(`[...document.querySelectorAll('.part input.rotate')].map(i => i.value)`);
+                assert(JSON.stringify(rotates) === JSON.stringify(turns), `${name}'s parts' turns: ${JSON.stringify(rotates)}`);
+                await page.ev(`[...document.querySelectorAll('[role="tab"]')].find(t => t.textContent === 'Case')?.click()`);
             }
         },
     },
