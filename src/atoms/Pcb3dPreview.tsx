@@ -7,8 +7,8 @@ import {STLLoader} from "three/examples/jsm/loaders/STLLoader";
 import {BoardData, Model3d, PlacedFootprint, readBoard} from "../utils/pcb3d/board";
 import {BOARD_EDGE, boardSection, buildBoard, loadManifold, SOLDER_MASK, toGeometry} from "../utils/pcb3d/boardMesh";
 import {boardPieces, Fold, Folding, foldKey, footprintFrame, nearestFold} from "../utils/pcb3d/fold";
-import {CaseSolid, findFoldedCollisions, KeyGroup} from "../utils/pcb3d/foldedCollisions";
-import {Body, caseSlabs, Collision, findCollisions, findLayerCollisions, Slab, stlSolid, TOLERANCE} from "../utils/pcb3d/collisions";
+import {CaseSolid, findFoldedCollisions, KeyGroup, levelSlabs} from "../utils/pcb3d/foldedCollisions";
+import {Body, Collision, findCollisions, findLayerCollisions, Slab, stlSolid, TOLERANCE} from "../utils/pcb3d/collisions";
 import {MeshPart} from "../utils/pcb3d/meshCache";
 import {loadModel, loadSources} from "../utils/pcb3d/models";
 import {modelMatrix} from "../utils/pcb3d/placement";
@@ -819,7 +819,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
             Object.keys(v.parts).filter(name => !hidden[name]).forEach(name => {
                 const {stl, mesh, height} = v.parts[name];
                 const solid = stlSolid(wasm, stl, mesh.position.z);
-                caseSlabs(name, solid, mesh.position.z, mesh.position.z + height).forEach(slab => {
+                levelSlabs(name, solid, mesh.position.z, mesh.position.z + height).forEach(slab => {
                     made.push(slab.material);
                     slabs.push(slab);
                 });

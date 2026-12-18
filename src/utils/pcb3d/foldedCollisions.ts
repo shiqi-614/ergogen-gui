@@ -39,6 +39,19 @@ export const levelsOf = (solid: any, z0: number, z1: number): number[] => {
     return levels;
 };
 
+// A case part's slabs from z0 to z1, split at its levels first, a folded key's or a flat board's: between two levels
+// an extruded part is a prism, one slab, so that no slab takes a section over a height where it isn't there (a
+// bottom plate's under a post on it, which raises the part's top, would run into the layer on the plate)
+export const levelSlabs = (name: string, solid: any, z0: number, z1: number): Slab[] => {
+    const levels = levelsOf(solid, z0, z1);
+    const slabs: Slab[] = [];
+    for (let k = 0; k + 1 < levels.length; k++) {
+        if (levels[k + 1] - levels[k] <= 2 * TOLERANCE) continue;
+        caseSlabs(name, solid, levels[k], levels[k + 1]).forEach(slab => slabs.push(slab));
+    }
+    return slabs;
+};
+
 // the box round bodies (a model part's corners, a board piece's section and heights)
 const boxOf = (bodies: Body[]) => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -81,11 +94,7 @@ export const findFoldedCollisions = async (wasm: any, groups: KeyGroup[], cases:
             const near = moved.intersect(placed);
             if (!near.isEmpty()) {
                 const {min, max} = near.boundingBox();
-                const levels = levelsOf(near, min[2], max[2]);
-                for (let k = 0; k + 1 < levels.length; k++) {
-                    if (levels[k + 1] - levels[k] <= 2 * TOLERANCE) continue;
-                    caseSlabs(c.name, near, levels[k], levels[k + 1]).forEach(slab => slabs.push(slab));
-                }
+                levelSlabs(c.name, near, min[2], max[2]).forEach(slab => slabs.push(slab));
             }
             [moved, box, placed, near].forEach(x => x.delete());
         }

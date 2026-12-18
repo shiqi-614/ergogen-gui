@@ -1,8 +1,8 @@
 import {beforeAll, expect, it} from "vitest";
 import {Matrix4} from "three";
-import {Body, TOLERANCE} from "./collisions";
+import {Body, caseSlabs, findLayerCollisions, TOLERANCE} from "./collisions";
 import {Fold} from "./fold";
-import {findFoldedCollisions, levelsOf} from "./foldedCollisions";
+import {findFoldedCollisions, levelSlabs, levelsOf} from "./foldedCollisions";
 
 let m: any;
 beforeAll(async () => {
@@ -100,4 +100,24 @@ it('reports case parts that run into each other, not ones that only touch', asyn
     const hits = await findFoldedCollisions(m, [], [{name: 'shell', solid: shell}, {name: 'sunk', solid: sunk}]);
     expect(hits.map(c => [c.body, c.reference, c.layer])).toEqual([[-1, 'shell', 'sunk']]);
     [shell, floor, lid, sunk].forEach(s => s.delete());
+});
+
+it('splits a flat case part at its levels: a post on a bottom plate does not put the plate under the layer on it', () => {
+    // a bottom plate 3 thick with a post 2.1 high on it, and the frame on the plate (3 to 8) open round the post
+    const parts = [box([40, 40, 3], 0), box([5, 5, 2.1], 3), box([40, 40, 5], 3), box([20, 20, 6], 2.5)];
+    const bottom = parts[0].add(parts[1]);
+    const frame = parts[2].subtract(parts[3]);
+    const slabsOf = (make: typeof levelSlabs, z: number) => [...make('bottom', bottom, 0, 5.1),
+        ...make('frame', frame.translate([0, 0, z - 3]), z, z + 5)];
+    const pairs = (slabs: ReturnType<typeof levelSlabs>) => {
+        const found = findLayerCollisions(slabs).map(c => [c.reference, c.layer]);
+        slabs.forEach(s => s.material.delete());
+        return found;
+    };
+    expect(pairs(slabsOf(levelSlabs, 3))).toEqual([]);
+    // the same height cut in even slabs (5.1 in six) takes the plate's section up to 3.4, into the frame
+    expect(pairs(slabsOf(caseSlabs, 3))).toEqual([['bottom', 'frame']]);
+    // the frame 0.1 lower runs into the plate
+    expect(pairs(slabsOf(levelSlabs, 2.9))).toEqual([['bottom', 'frame']]);
+    [...parts, bottom, frame].forEach(s => s.delete());
 });
