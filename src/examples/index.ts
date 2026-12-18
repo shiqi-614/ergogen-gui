@@ -9,6 +9,7 @@ import Alpha from "./alpha";
 import Plank from "./plank";
 import ErgoCai from "./ErgoCai";
 import ErgoCaiCurvedM2 from "./ErgoCaiCurvedM2";
+import ErgoCaiM2 from "./ErgoCaiM2";
 import Flatfootfox from "./Flatfootfox";
 import RowStaggerSplit from "./RowStaggerSplit";
 
@@ -41,6 +42,7 @@ const completeExamples = [
     Tiny20,
     Flatfootfox,
     ErgoCai,
+    ErgoCaiM2,
     RowStaggerSplit,
 ];
 
