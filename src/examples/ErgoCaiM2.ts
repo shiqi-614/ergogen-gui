@@ -12,18 +12,19 @@ const ErgoCaiM2 : ConfigExample = {
 # ErgoCai's M.2 card on the board's back (pcbs: modules: mcu, ErgoCai.modules mcu/M.2_ErgoCai_card): the socket
 # (LOTES APCI0147-P001A, H2.3, SMD on the back like the rest) near col0, the card towards the inner edge, its parts
 # down, the card's bottom 0.5 mm under the board (a 0.5 mm steel standoff under its notch at the far end), its
-# USB-C's mouth 2.55 mm past the inner edge, as the E73 board's USB receptacle is past the col3 tab's (units m2*);
-# the USB-C's body goes 1.21 mm lower than the 3.4 mm between the board and the bottom plate, into a 1.5 mm pocket in
-# the plate. The card has the charger, so the board has no charger and no USB receptacle; the power switch stays on
-# col1's tab (the card's OUT to it, back to the card's VSYS). The card is 50 mm long and the 18650 holder's pads
-# (6 through holes) leave 44 mm between them on the back, so the cell goes on leads to the pouch cell's JST PH
-# (jst-ph-battery-backup) in the same opening (modules: battery, a holder's outline without pads)
+# USB-C's mouth 5.07 mm past the inner edge (units m2*); the USB-C (power only, mid-mount: its shell sunk 0.8 mm into
+# a slot in the card, flush with the card's side towards the board) goes 0.26 mm lower than the 3.4 mm between the
+# board and the bottom plate, into a 0.6 mm pocket in the plate. The card has the charger, so the board has no
+# charger and no USB receptacle; the power switch stays on col1's tab (the card's OUT to it, back to the card's VSYS).
+# The card is 50 mm long and the 18650 holder's pads (6 through holes) leave 44 mm between them on the back, so the
+# cell goes on leads to the pouch cell's JST PH (jst-ph-battery-backup) in the same opening (modules: battery, a
+# holder's outline without pads)
 units:
   kx: u
   ky: u
-  # the card's socket from matrix_col0_row0: its USB-C's mouth (17.18 from the socket's origin) 2.55 past the board's
+  # the card's socket from matrix_col0_row0: its USB-C's mouth (19.7 from the socket's origin) 5.07 past the board's
   # inner edge (-1.75kx), and the middle of the card (y) in the middle of the battery opening
-  m2X: -1.75kx - 2.55 + 17.18
+  m2X: -1.75kx - 5.07 + 19.7
   m2Y: -31.5
   screwSize: 1.05
   studSize: 1.75
@@ -840,9 +841,9 @@ cases:
       name: usb_and_switch
       extrude: 5
       operation: subtract
-    # the card's USB-C through the frame's lip at the inner edge: the plug's room (Dwgs.User in the card's footprint,
-    # on the back; both halves' cards, as the mirrored case takes the footprints that match where they are) and the
-    # funnel
+    # the card's USB-C through the frame's lip at the inner edge: the plug's room and the room of the card's tongue
+    # under the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
+    # case takes the footprints that match where they are) and the funnel
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
       extrude: 5
@@ -886,8 +887,8 @@ cases:
       name: _tent_pegs
       extrude: 3
       operation: subtract
-    # the card's USB-C: the plug's funnel through the plate, and a pocket 1.5 deep (the plate 1.5 thick under it)
-    # under the receptacle's body (Eco1.User in the card's footprint, 0.5 round it), 1.21 mm lower than the plate's
+    # the card's USB-C: the plug's funnel through the plate, and a pocket 0.6 deep (the plate 2.4 thick under it)
+    # under the receptacle's shell (Eco1.User in the card's footprint, 0.5 round it), 0.26 mm lower than the plate's
     # top
     - what: outline
       name: card_usb
@@ -895,8 +896,8 @@ cases:
       operation: subtract
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
-      extrude: 1.5
-      shift: [0, 0, 1.5]
+      extrude: 0.6
+      shift: [0, 0, 2.4]
       operation: subtract
       expand: 0.5
       layers: [Eco1.User]

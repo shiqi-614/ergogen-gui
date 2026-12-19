@@ -19,14 +19,15 @@ const ErgoCaiCurvedM2: ConfigExample = {
 # a long edge, so that the boards are narrow. The card is 50 x 15.2 mm,
 # 0.8 mm, 4 layers: in the middle of one long edge key E's gold fingers on a 22 mm tab, as M.2's (75 positions;
 # ErgoCai's pinout: 41 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out; GND, RESET and SWD
-# where MicroMod has them) in TE's 2199230-4 socket (4.2 mm high), in the middle of the other the USB-C on a tongue as
-# wide as the receptacle, and a half-round notch in each short end, each held by an M2.5 screw: the card 2.5 mm over
-# the carrier, its top 3.3. On its top: the nRF52840 (aQFN73; its 3.3 V from its own REG0 out of VSYS, no LDO) beside
-# the fingers, its two crystals and its chip antenna at one end (no copper under it, on the carrier neither), the
-# battery charger (BQ24072) at the other. At the antenna's end the notch is on an all-plastic fixing (no metal there,
-# so that the card need not be longer to keep its screw away from the antenna): a nylon spacer, an M2.5 nylon screw,
-# a nylon nut under the carrier in a hex pocket of a post on the floor; at the other end on a steel standoff soldered on
-# the carrier (the nut on the board below), an M2.5 steel screw.
+# where MicroMod has them) in TE's 2199230-4 socket (4.2 mm high), in the middle of the other a power-only USB-C (6
+# pins, mid-mount: its shell sunk 0.8 mm into a slot in the card) on a tongue as wide as the receptacle's legs, and a
+# half-round notch in each short end, each held by an M2.5 screw: the card 2.5 mm over the carrier, its top 3.3. On its
+# top: the nRF52840 (aQFN73; its 3.3 V from its own REG0 out of VSYS, no LDO) beside the fingers, its two crystals and
+# its chip antenna at one end (no copper under it, on the carrier neither), the battery charger (BQ24072) at the other.
+# At the antenna's end the notch is on an all-plastic fixing (no metal there, so that the card need not be longer to
+# keep its screw away from the antenna): a nylon spacer, an M2.5 nylon screw, a nylon nut under the carrier in a hex
+# pocket of a post on the floor; at the other end on a steel standoff soldered on the carrier (the nut on the board
+# below), an M2.5 steel screw.
 # Each half has its own carrier (the two differ; they link to the rest by JST PH or flat flex cable), 66.76 x 18.17 mm,
 # 2 layers, assembled on one side: in the inner back corner under col0-col2, the socket in the middle of its front
 # part, its opening to the wall, the card along the wall over the carrier's back part, the USB's mouth in col1's wall
@@ -73,17 +74,17 @@ units:
   boardGrow: 1.5
   # the carrier, ctrlW x ctrlF + ctrlB: laid out round ctrlX, ctrlY from matrix_col0_row0 (below the keys' boards,
   # clear of the thumbs and of the left half's islands), not turned, and moved by ctrlDx, ctrlDy to the inner back
-  # corner: the card's socket (where the carrier's parts are laid out from, the card to +y from it) at x 21.1, y 77.55
-  # of the case, the board ctrlF in front of it and ctrlB behind it (x -10.78-55.98, y 70.33-88.5), its back -x corner
-  # 0.63 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 91, its USB on a
-  # tongue to y 93.5, 0.65 mm in front of col1's wall (inside at y 94.15): the USB's slot 13.2 mm wide in that wall (and
-  # in col2's, which overlaps it from x 24), the USB's mouth 1.55 mm inside the wall's face. Further in, the card's USB
-  # cannot go: its middle is 25 mm from the card's ends, and the carrier's -x end, 6.9 mm past the card's for the SWD
-  # holes, is at the inner wall. The left half's carrier: its socket at the mirrored place, the board the same way round
-  # (x -238.1 to -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only the PH sockets'
-  # and the SWD holes' pins under it). ctrlEnd more at the end nearer the battery board (the right half's +x end; the
-  # left half's -x end) for the lead's PH, and on the right half's a tab ctrlTabW wide, ctrlTab in front of the board,
-  # for the two FFC sockets
+  # corner: the card's socket (where the carrier's parts are laid out from, the card to +y from it) at x 21.1, y 76.55
+  # of the case, the board ctrlF in front of it and ctrlB behind it (x -10.78-55.98, y 69.33-87.5), its back -x corner
+  # 0.82 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 90, its USB on a
+  # tongue to y 95.02, 0.87 mm into col1's wall (inside at y 94.15): the USB's slot 13.5 mm wide in that wall (and in
+  # col2's, which overlaps it from x 24), the tongue 13 wide in it, the USB's mouth at the wall's face. Further in, the
+  # card's USB cannot go: its middle is 25 mm from the card's ends, and the carrier's -x end, 6.9 mm past the card's
+  # for the SWD holes, is at the inner wall. The left half's carrier: its socket at the mirrored place, the board the
+  # same way round (x -238.1 to -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only
+  # the PH sockets' and the SWD holes' pins under it). ctrlEnd more at the end nearer the battery board (the right
+  # half's +x end; the left half's -x end) for the lead's PH, and on the right half's a tab ctrlTabW wide, ctrlTab in
+  # front of the board, for the two FFC sockets
   ctrlW: 63.76
   ctrlF: 7.22
   ctrlB: 10.95
@@ -93,7 +94,7 @@ units:
   ctrlX: -40
   ctrlY: -163.5
   ctrlDx: 61.1
-  ctrlDy: 167.55
+  ctrlDy: 166.55
   ctrlTop: 4.6
   ctrlLift: ctrlTop - boardTop
   # the card's top over the carrier's
@@ -308,7 +309,7 @@ outlines:
   # the right half's carrier, as laid out (see units ctrl*): ctrlF in front of the card's socket, ctrlB behind it
   # (resist: the left half's the same way round), ctrlEnd more at its +x end (the battery board's lead's PH), and a
   # tab in front of the socket for the e-ink's and the pogo seat's FFC sockets; the card's back edge 2.5 mm past the
-  # board's, its USB's tongue 5 mm
+  # board's, its USB's tongue 7.52 mm
   controller:
     - what: rectangle
       where: &carrier {ref: matrix_col0_row0, shift: [ctrlX, ctrlY]}
@@ -578,8 +579,8 @@ pcbs:
         fold: *ctrl_fold
       # the card's socket (TE's 2199230-4, MicroMod's: 4.2 mm high) and ErgoCai's card in it, turned to lie along +y
       # (the socket's opening to the back wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; its
-      # fingers' tab 22 wide to y 3.45, and in the middle of its back edge a tongue 10.7 wide to y 15.95, the USB-C on
-      # it, the mouth at y 17.18), 2.5 mm over the board, nothing on the board under it but the socket, the standoff,
+      # fingers' tab 22 wide to y 3.45, and in the middle of its back edge a tongue 13 wide to y 18.47, the USB-C on
+      # it, the mouth at y 19.7), 2.5 mm over the board, nothing on the board under it but the socket, the standoff,
       # the nylon spacer and the M2 screws' heads; no copper under its chip antenna, at its -x end (x -26..-18.5, y
       # 6.95 on: its footprint keeps it out); its USB-C's plug room on Dwgs.User (the back wall's slot, see cases)
       m2:
