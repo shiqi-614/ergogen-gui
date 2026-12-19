@@ -12,8 +12,8 @@ const ErgoCaiM2 : ConfigExample = {
 # ErgoCai's M.2 card on the board's back (pcbs: modules: mcu, ErgoCai.modules mcu/M.2_ErgoCai_card): the socket
 # (LOTES APCI0147-P001A, H2.3, SMD on the back like the rest) near col0, the card towards the inner edge, its parts
 # down, the card's bottom 0.5 mm under the board (a 0.5 mm steel standoff under its notch at the far end), its
-# USB-C's mouth 5.07 mm past the inner edge (units m2*); the USB-C (power only, mid-mount: its shell sunk 0.8 mm into
-# a slot in the card, flush with the card's side towards the board) goes 0.26 mm lower than the 3.4 mm between the
+# USB-C's mouth 5.07 mm past the inner edge (units m2*); the USB-C (USB 2.0, 16 pins, mid-mount: its shell sunk 0.8 mm
+# into a slot in the card, flush with the card's side towards the board) goes 0.26 mm lower than the 3.4 mm between the
 # board and the bottom plate, into a 0.6 mm pocket in the plate. The card has the charger, so the board has no
 # charger and no USB receptacle; the power switch stays on col1's tab (the card's OUT to it, back to the card's VSYS).
 # The card is 50 mm long and the 18650 holder's pads (6 through holes) leave 44 mm between them on the back, so the
