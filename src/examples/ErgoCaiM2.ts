@@ -1,40 +1,28 @@
 import {ConfigExample} from "./index";
 
 // ErgoCai with ErgoCai's M.2 card (the ErgoCai Curved M.2's: the nRF52840, the BQ24072 charger and the USB-C on it)
-// instead of the E73 module, in a low M.2 key E socket on the board's back, and the 18650 cell on leads to the
-// pouch cell's JST PH: the board loses the charger and the USB receptacle, the case its USB opening on col3's tab,
-// and gets one in the inner wall, a pocket in the bottom plate under the card's USB-C and a post under the card's
-// antenna end
+// instead of the E73 module, in a low M.2 key E socket on the board's back along the top edge: the board loses the
+// charger and the USB receptacle, the case its USB opening over col3, and gets one in the top wall under the board, a
+// pocket in the bottom plate under the card's USB-C and a post under the card's antenna end
 const ErgoCaiM2 : ConfigExample = {
     label: "ErgoCai M.2",
     author: "jinsongc",
     value: `
-# ErgoCai's M.2 card on the board's back (pcbs: modules: mcu, ErgoCai.modules mcu/M.2_ErgoCai_card): the socket
-# (LOTES APCI0147-P001A, H2.3, SMD on the back like the rest) near col0, the card towards the inner edge, its parts
-# down, the card's bottom 0.5 mm under the board (a 0.5 mm steel standoff under its notch at the far end), its
-# USB-C's mouth 5.07 mm past the inner edge (units m2*); the USB-C (USB 2.0, 16 pins, mid-mount: its shell sunk 0.8 mm
-# into a slot in the card, flush with the card's side towards the board) goes 0.26 mm lower than the 3.4 mm between the
-# board and the bottom plate, into a 0.6 mm pocket in the plate. The card has the charger, so the board has no
-# charger and no USB receptacle; the power switch stays on col1's tab (the card's OUT to it, back to the card's VSYS).
-# The card is 50 mm long and the 18650 holder's pads (6 through holes) leave 44 mm between them on the back, so the
-# cell goes on leads to the pouch cell's JST PH (jst-ph-battery-backup) in the same opening (modules: battery, a
-# holder's outline without pads)
 units:
   kx: u
   ky: u
-  # the card's socket from matrix_col0_row0: its USB-C's mouth (19.7 from the socket's origin) 5.07 past the board's
-  # inner edge (-1.75kx), and the middle of the card (y) in the middle of the battery opening
-  m2X: -1.75kx - 5.07 + 19.7
-  m2Y: -31.5
   screwSize: 1.05
   studSize: 1.75
-  # the funnels through the case wall in front of the power switch and the USB port (usb_and_switch): half width
+  # the funnels through the case wall in front of the power switch (usb_and_switch) and the card's USB-C (card_usb): half width
   # where they start, half width at the far end, and how far out the far end is. The start is as wide as the
   # switchplate's cut-outs for the two parts (the Dwgs.User rectangles in their footprints, 11.2 mm), so the
   # sides of those openings run straight on into the funnels.
   funnelNarrow: 5.6
   funnelWide: 25
   funnelDepth: 10
+  # the power switch's funnel is narrower at its far end: the switch is over the cell, by the inner top corner, and a
+  # funnel funnelWide wide would come within 1 mm of the corner's screw boss (outlines._shell_mounts matrix_top_left)
+  funnelWideSwitch: 14
   # How far out from the board edge the funnels start, in every case part. The gap part is only a frame around
   # the board, and this strip of it between the board and the funnels holds the frame together.
   funnelLip: 2
@@ -134,6 +122,51 @@ units:
   tentSideTab: -5.5
   tentSideTabW: 3
   tentSideTabOut: 1.5
+  # The battery stack on the board's inner side, its middle at [-24, stackY] from matrix_col0_row0: a wired 18650
+  # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the e-paper on its socket (modules.e-paper).
+  # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the power switch,
+  # the MCU being over the keys
+  stackDown: 0
+  stackY: -31.5 - stackDown
+  # The cell lies on the bottom plate in a cut-out of the board (outlines.battery_pocket), open to the inner edge.
+  # The case is made for a cell at most cellD across and cellL long. At the board's top, 5 mm over the bottom
+  # plate (the gap), the cell is pocketHalf wide each side of its axis, 0.5 mm clear; 0.25 mm clear at its ends
+  cellD: 18.8
+  cellL: 69.5
+  pocketHalf: sqrt(cellD * cellD / 4 - (cellD / 2 - 5) * (cellD / 2 - 5)) + 0.5
+  pocketLen: cellL + 0.5
+  # The top plate's opening, narrower than the cell: at the plate's underside, 15 mm over the cell's bottom, the cell
+  # is cellTop wide less 0.45 mm each side, so the plate's edges hold the cell down, and the e-paper's standoffs
+  # stand on solid plate
+  cellTop: 2 * sqrt(cellD * cellD / 4 - (15 - cellD / 2) * (15 - cellD / 2)) + 0.9
+  # ErgoCai's M.2 card on the board's back (modules.mcu, ErgoCai.modules mcu/M.2_ErgoCai_card), along the top edge
+  # over the first two columns: the socket (LOTES APCI0147-P001A, H2.3, SMD on the back like the rest) over the first
+  # row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under the board, its USB-C's
+  # mouth up through the top wall; the module turned a quarter turn (m2R), its origin at [m2X, m2Y] from
+  # matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that its
+  # USB-C points up too. m2Y: the socket's fanout (its lowest via, 8.75 under the module's origin) 0.2 mm clear of the
+  # first row's hot-swap pads (6.73 over matrix_col0_row0)
+  m2X: 13
+  m2Y: 15.68
+  m2R: -90
+  m2XL: 13
+  m2YL: 15.68
+  m2RL: 90
+  # The board's top edge from the power switch to past the card (outlines.board): one straight line topY over
+  # matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73 board's USB
+  # receptacle's was, and the switch at it too. Inside topFrom, by the inner top corner, it stays at 1ky + 3, clear of
+  # the corner's screw boss (outlines._shell_mounts matrix_top_left).
+  topY: m2Y + 19.73 - 2.55
+  topFrom: -24 - 6.5
+  # the case's wall over that line, as thin as the E73 board's (outlines.expand): the case's top edge goes up with
+  # the board's
+  topWall: 2.9
+  # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
+  # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
+  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (outlines.battery_leads)
+  leadRoom: 3.5
+  phX: -24
+  phY: pocketLen / 2 + leadRoom + 6.79
 points:
   zones:
     matrix:
@@ -226,32 +259,33 @@ outlines:
   # front of each part. The two are added, not stacked: their far ends overlap, and stacked they'd merge into one
   # open line.
   usb_and_switch:
-    # the power switch, on the board tab that ends at 1ky + 5
+    # the power switch, over the cell (x -24), at the top edge (topY); its far end funnelWideSwitch wide
     - what: polygon
       operation: add
       points:
-        - ref: matrix_col1_row0
-          shift: [-9.5 + funnelWide, 1ky + 5 + funnelLip + funnelDepth]
-        - ref: matrix_col1_row0
-          shift: [-9.5 + funnelNarrow, 1ky + 5 + funnelLip]
-        - ref: matrix_col1_row0
-          shift: [-9.5 - funnelNarrow, 1ky + 5 + funnelLip]
-        - ref: matrix_col1_row0
-          shift: [-9.5 - funnelWide, 1ky + 5 + funnelLip + funnelDepth]
-  # the card's USB-C, under the board at the inner edge (-1.75kx): the same funnel, turned to -x, in the bottom plate
-  # and the gap frame only (cases right_bottom, right_gap), the plug's way in under the board
+        - ref: matrix_col0_row0
+          shift: [-24 + funnelWideSwitch, topY + funnelLip + funnelDepth]
+        - ref: matrix_col0_row0
+          shift: [-24 + funnelNarrow, topY + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [-24 - funnelNarrow, topY + funnelLip]
+        - ref: matrix_col0_row0
+          shift: [-24 - funnelWideSwitch, topY + funnelLip + funnelDepth]
+  # the card's USB-C, under the board at the top edge, over the module's origin: the same funnel, in the bottom
+  # plate and the gap frame only (cases right_bottom, right_gap), the plug's way in under the board. The left half's
+  # card is the right one's mirror image there, so the mirrored cases take this one
   card_usb:
     - what: polygon
       operation: add
       points:
         - ref: matrix_col0_row0
-          shift: [-1.75kx - funnelLip - funnelDepth, m2Y + funnelWide]
+          shift: [m2X + funnelWide, topY + funnelLip + funnelDepth]
         - ref: matrix_col0_row0
-          shift: [-1.75kx - funnelLip, m2Y + funnelNarrow]
+          shift: [m2X + funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-1.75kx - funnelLip, m2Y - funnelNarrow]
+          shift: [m2X - funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-1.75kx - funnelLip - funnelDepth, m2Y - funnelWide]
+          shift: [m2X - funnelWide, topY + funnelLip + funnelDepth]
   cut:
     - what: polygon
       operation: stack
@@ -271,22 +305,16 @@ outlines:
       points:
         - ref: matrix_col6_row0
           shift: [0.8kx, 1ky + 3]
-        - ref: matrix_col3_row0
-          shift: [0.3kx, 1ky - 2]
-        - ref: matrix_col3_row0
-          shift: [0.3kx, 1ky]
-        - ref: matrix_col3_row0
-          shift: [-0.3kx, 1ky]
-        - ref: matrix_col3_row0
-          shift: [-0.3kx, 1ky - 2]
-        - ref: matrix_col1_row0
-          shift: [-0.15kx, 1ky + 3]
-        - ref: matrix_col1_row0
-          shift: [-0.15kx, 1ky + 5]
-        - ref: matrix_col1_row0
-          shift: [-0.85kx, 1ky + 5]
-        - ref: matrix_col1_row0
-          shift: [-0.85kx, 1ky + 3]
+        # the top edge at topY from 3.4kx, past the card's far end, to the power switch's inner side (units topY,
+        # topFrom)
+        - ref: matrix_col0_row0
+          shift: [3.4kx, 1ky + 3]
+        - ref: matrix_col0_row0
+          shift: [3.4kx, topY]
+        - ref: matrix_col0_row0
+          shift: [topFrom, topY]
+        - ref: matrix_col0_row0
+          shift: [topFrom, 1ky + 3]
         - ref: matrix_col1_row0
           shift: [-2.75kx, 1ky + 3]
         - ref: matrix_col1_row0
@@ -300,6 +328,27 @@ outlines:
         - ref: matrix_col6_row0
           shift: [0.8kx , -4.7ky]
       fillet: 0.9
+  # The keyboard board itself: the board less the battery's cut-out, from pocketHalf past the cell's axis out past
+  # the inner edge. The case parts go round the whole board, so the cell lies in the gap's frame on the bottom plate.
+  battery_pocket:
+    - what: rectangle
+      where: {ref: matrix_col0_row0, shift: [-24 + pocketHalf - 15, stackY]}
+      size: [30, pocketLen]
+  pcb_board:
+    - name: board
+    - operation: subtract
+      name: battery_pocket
+  # the room for the cell's plug and leads, from the cut-out's +y end to the connector (units leadRoom), and across
+  # from the cell's axis, where the leads leave its end, to the connector (phX), as wide as the connector
+  battery_leads:
+    - what: rectangle
+      where: {ref: matrix_col0_row0, shift: [(phX - 24) / 2, stackY + pocketLen / 2 + leadRoom / 2]}
+      size: [abs(phX + 24) + 7, leadRoom + 1]
+  # the cell's opening in the top plate (cellTop)
+  battery_top:
+    - what: rectangle
+      where: {ref: matrix_col0_row0, shift: [-24, stackY]}
+      size: [cellTop, pocketLen]
 
   # where the case parts are screwed together
   _shell_mounts:
@@ -347,9 +396,21 @@ outlines:
     $extends: outlines._shell_mounts
     $args: [circle, screwSize]
 
+  # The case's outline: the board 8 mm out, but only topWall over the top edge at topY. A part's expand applies to the
+  # whole outline so far, so the two are apart: expand_body, the board less its strip above 1ky + 3 from topFrom to
+  # 3.4kx, 8 mm out, added to the whole board topWall out.
+  expand_body:
+    - name: board
+    - operation: subtract
+      what: rectangle
+      where: {ref: matrix_col0_row0, shift: [(topFrom + 3.4kx) / 2, (1ky + 3 + topY) / 2 + 1]}
+      size: [3.4kx - topFrom + 2, topY - 1ky - 1]
+      expand: 8
   expand:
     - name: board
-      expand: 8
+      expand: topWall
+    - operation: add
+      name: expand_body
 
   combo:
     - name: expand
@@ -516,7 +577,7 @@ pcbs:
   ergo_cai_right: 
     outlines:
       main:
-        outline: board
+        outline: pcb_board
     footprints:
       keys1:
         what: 
@@ -552,27 +613,28 @@ pcbs:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [thumbs_col2_row5, thumbs_col3_row5]
-    modules:
+      # the wired 18650, lying in the board's cut-out (outlines.battery_pocket) on the bottom plate: no pads, its
+      # outline on F.CrtYd, for the case's openings and the 3D view; its leads at its +y end, to modules.battery-ph
       battery:
         what:
           github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "battery/18650_Leads/18650_Leads.kicad_pcb"
-        where:
-          ref: [matrix_col0_row0]
-          shift: [-24, -31.5]
-          rotate: 0
-      # A pouch LiPo's connector, for a cell in the battery opening instead of the 18650 (fit one or the other). It
-      # is on the holder's axis, its entry facing the holder's end and its courtyard 0.5 mm past the holder's, so the
-      # cell's plug goes in from the opening, which the connector's cut-out in the switchplate joins.
-      jst-ph-battery-backup:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/Battery_18650_Wired.kicad_mod"
+        where: [matrix_col0_row0]
+        adjust:
+          shift: [-24, stackY]
+    modules:
+      # the cell's connector: a JST PH socket (side entry, S2B-PH-K; pin 1 VBAT, pin 2 GND) by the cell's +y end, its
+      # entry toward the cell, so that the cell's plug goes in from the battery opening, which the connector's
+      # cut-out in the switchplate joins
+      battery-ph:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/JST_PH_P2.00mm/JST_PH_P2.00mm.kicad_pcb"
         where:
           ref: [matrix_col0_row0]
-          shift: [-24, 11]
+          shift: [phX, stackY + phY]
           rotate: 0
       e-paper:
         what: 
@@ -581,16 +643,18 @@ pcbs:
             file: "e-paper/2.13inch-socket/2.13inch-socket.kicad_pcb"
         where:
           ref: [matrix_col0_row0]
-          shift: [-24, -31.5]
+          shift: [-24, stackY]
           rotate: -0
+      # the power switch over the cell (x -24) and its connector, its body 2.5 mm each side of its middle, its
+      # actuator at the top edge (topY)
       power_switch:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
-          ref: matrix_col1_row0
-          shift: [-9.5, 21.5]
+          ref: matrix_col0_row0
+          shift: [-24, topY - 2.5]
         asym: source
       power_switch-left:
         what:
@@ -598,8 +662,8 @@ pcbs:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
-          ref: matrix_col1_row0
-          shift: [-9.5, 21.5]
+          ref: matrix_col0_row0
+          shift: [-24, topY - 2.5]
         asym: clone
       # the joystick module, or the trackball module in its place, by the six pogo pins on its back, on the mount's
       # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead). Its
@@ -618,29 +682,29 @@ pcbs:
           rotate: -90
         asym: source
       # ErgoCai's M.2 card in its socket on the back (the module's footprints are on B.Cu already), with its SWD holes
-      # beyond the card's far end and the card's 0.5 mm standoff; the card's antenna end towards the top edge
+      # beyond the card's end toward the power switch and the card's 0.5 mm standoff; its USB-C up through the top
+      # wall (units m2*)
       mcu:
-        what:  
-          github: 
+        what:
+          github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "mcu/M.2_ErgoCai_card/M.2_ErgoCai_card.kicad_pcb"
         where:
           ref: matrix_col0_row0
           shift: [m2X, m2Y]
-          rotate: 0
+          rotate: m2R
         asym: source
-      # the left half's: the same module turned a half turn (a mirror image would need a mirrored socket), so that
-      # its card goes towards that half's inner edge too; there the card's antenna end is towards the thumbs and its
-      # SWD holes towards the top edge
+      # the left half's: the same module (a mirror image would need a mirrored socket), turned so that its USB-C
+      # points up too; there its antenna end is toward the inner edge and its SWD holes toward the outer one
       mcu-left:
-        what:  
-          github: 
+        what:
+          github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "mcu/M.2_ErgoCai_card/M.2_ErgoCai_card.kicad_pcb"
         where:
           ref: matrix_col0_row0
-          shift: [m2X, m2Y]
-          rotate: 180
+          shift: [m2XL, m2YL]
+          rotate: m2RL
         asym: clone
       reset:
         what: 
@@ -702,11 +766,11 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       asym: source
-    - what: pcb
-      name: /modules.battery/
+    # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down
+    - what: outline
+      name: battery_top
       extrude: 3
       operation: subtract
-      expand: 0.5
     - what: pcb
       # the pogo mount's courtyard, for the joystick or the trackball read from above (right_top_side opens it further
       # for the side-read trackball, as right_middle_side and right_switchplate_side do the middle and switch plates)
@@ -724,6 +788,14 @@ cases:
       name: /modules.e-paper.EPM_H/
       extrude: 3
       operation: subtract
+      layers: ["*.Cu"]
+    # the MCU's SWD header (MCU_J1, 1x4 2.54 mm, on the front, 8.5 mm tall): its pins' pads 1.2 mm out, round the
+    # header's body, so that a probe reaches it from above
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 3
+      operation: subtract
+      expand: 1.2
       layers: ["*.Cu"]
 
   right_middle:
@@ -743,16 +815,21 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /modules.(charger|battery)/
+      name: /footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
     - what: pcb
-      name: /modules.battery/
+      name: /footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
       shift: [5, 0, 0]
+    # the cell's plug and leads, in front of its connector
+    - what: outline
+      name: battery_leads
+      extrude: 5
+      operation: subtract
     # 1 mm wider than right_top's: the edge of right_top's opening is the ledge the joystick retainer's hooks
     # catch under (ErgoCai.modules joystick/Alpsalpine-pogo/retainer)
     - what: pcb
@@ -778,6 +855,13 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       side: back
+    # the MCU's SWD header (MCU_J1), as in right_top
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 5
+      operation: subtract
+      expand: 1.2
+      layers: ["*.Cu"]
 
   right_switchplate:
     - what: outline
@@ -801,10 +885,15 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /modules.(charger|battery|jst-ph-battery-backup)/
+      name: /footprints.battery|modules.battery-ph/
       extrude: 5
       operation: subtract
       expand: 0.5
+    # the cell's plug and leads, in front of its connector
+    - what: outline
+      name: battery_leads
+      extrude: 5
+      operation: subtract
     - what: pcb
       name: /modules.joystick/
       extrude: 5
@@ -814,10 +903,9 @@ cases:
       name: usb_and_switch
       extrude: 5
       operation: subtract
-    # the power switch and the USB receptacle, with the room the lever and the plug need: drawn on Dwgs.User in
-    # their footprints, over the whole part
+    # the power switch, with the room the lever needs: drawn on Dwgs.User in its footprint, over the whole part
     - what: pcb
-      name: /modules.(usb.USB_J1|power_switch(-left)?.BAT_SW1)/
+      name: /modules.power_switch(-left)?.BAT_SW1/
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
@@ -828,6 +916,13 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       side: back
+    # the MCU's SWD header (MCU_J1), as in right_top
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_J1/
+      extrude: 5
+      operation: subtract
+      expand: 1.2
+      layers: ["*.Cu"]
 
   right_gap: 
     - what: outline
@@ -841,8 +936,8 @@ cases:
       name: usb_and_switch
       extrude: 5
       operation: subtract
-    # the card's USB-C through the frame's lip at the inner edge: the plug's room and the room of the card's tongue
-    # under the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
+    # the card's USB-C through the frame at the top edge: the plug's room and the room of the card's tongue under
+    # the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
     # case takes the footprints that match where they are) and the funnel
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
@@ -860,8 +955,8 @@ cases:
       operation: subtract
 
   # The bottom plate under the board, without the post under the card's antenna end: each half's own plate
-  # (right_bottom, left_bottom) adds it, as the left half's card is turned a half turn (pcbs: modules: mcu-left), so
-  # its antenna end is at the other end than a mirror image's
+  # (right_bottom, left_bottom) adds it, as the left half's card is not the right one's mirror image (pcbs: modules:
+  # mcu-left), so its antenna end is at the other end than a mirror image's
   _right_bottom_plate:
     - what: outline
       name: expand
@@ -971,9 +1066,7 @@ cases:
   left_bottom:
     - what: case
       name: _left_bottom_plate
-    # the post under the card's antenna end (Eco2.User in the card's footprint, 5 mm round): from the plate's top
-    # (3) to the card (5.1: the board's bottom at 6.4, the card 0.5 under it, 0.8 thick); no screw there, the socket's
-    # spring holds the card on it. It makes the plate 5.1 high, so the gap frame goes at 3 in the stacks
+    # the post under the card's antenna end (Eco2.User in the card's footprint, 5 mm round), as right_bottom's
     - what: pcb
       name: /^ergo_cai_left.modules.mcu-left.MCU_CARD1$/
       extrude: 2.1
@@ -1069,13 +1162,14 @@ assemblies:
       name: ergo_cai_right
       top: right_gap
     # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on the e-paper
-    # socket's four holes, over the 18650 cell: its board's bottom at 30 mm, on 9 mm standoffs that stand on the top
-    # plate (its top at 21), the M2 screws coming up through the middle layer
+    # socket's four holes, over the 18650 cell: its board's bottom at 25 mm, on 4 mm standoffs that stand on the top
+    # plate (its top at 21), the M2 screws coming up through the middle layer. Its lowest part, the FFC connector
+    # 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top at 21.8)
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the joystick module (ErgoCai.modules joystick/Alpsalpine-pogo, exported from KiCad with its models) on the
       # joystick mount: its board's bottom 3.8 mm over the pcb's top
       - name: joystick
@@ -1103,7 +1197,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the trackball module (ErgoCai.modules trackball/PMW3610-pogo) with its ball cup and 20 mm ball, turned half a
       # turn as the joystick is, its board on the cup's base 3.8 mm over the pcb
       - name: trackball
@@ -1120,7 +1214,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the side-read trackball module (ErgoCai.modules trackball/PMW3610-side-pogo, its cartridge and sensor board in
       # its model) as it is on the mount, not turned: its board's bottom at 11.8, on the base's 3.8 mm spacers
       - name: side-trackball
@@ -1137,20 +1231,21 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
   ergocai_left:
     stack: [left_bottom, {name: left_gap, z: 3}, left_switchplate, left_middle, left_top]
     pcb:
       name: ergo_cai_left
       top: left_gap
     # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on the e-paper
-    # socket's four holes, over the 18650 cell: its board's bottom at 30 mm, on 9 mm standoffs that stand on the top
-    # plate (its top at 21), the M2 screws coming up through the middle layer
+    # socket's four holes, over the 18650 cell: its board's bottom at 25 mm, on 4 mm standoffs that stand on the top
+    # plate (its top at 21), the M2 screws coming up through the middle layer. Its lowest part, the FFC connector
+    # 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top at 21.8)
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
   # Each half with the tenting legs folded (cases *_tent_folded): the seats under the inner screws, the bumpers by
   # the outer edge. The case of legs hangs under the bottom plate, its bottom that far under the plate's underside
   # (z 0).
@@ -1169,7 +1264,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       - name: joystick
         model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
         at_module: joystick
@@ -1210,7 +1305,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the left half's seats: the mirror images of the right half's, which are the other seat turned a half turn
       - name: tent-seat-top
         model: "github:shiqi-614/ErgoCai.modules/tent/seat-mirrored.glb"
@@ -1245,7 +1340,7 @@ assemblies:
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       - &tent_side_right_joystick
         name: joystick
         model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
@@ -1358,7 +1453,7 @@ assemblies:
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: e-paper
-        z: 30
+        z: 25
       # the feet's blocks and legs, where their pivots are on the case's face (the right half's mirror images)
       - &tent_side_left_block_top
         name: tent-side-block-top
