@@ -3,9 +3,9 @@ import {ConfigExample} from "./index";
 // ErgoCai Curved with its controller as an M.2 card: ErgoCai's own card, long and slim, M.2's key E gold fingers in the
 // middle of one long edge and the USB-C in the middle of the other, the nRF52840 and the charger on it, in a socket on
 // a carrier board along the back wall, the socket's opening facing the USB; the card comes out with two screws (a nylon
-// one at its antenna's end), the carrier stays; each half's carrier links to the matrix, the battery board (the same in
-// both halves) and the e-ink (both halves) by JST PH and FFC sockets, the right half's also to the joystick or the
-// trackball
+// one at its antenna's end), the carrier stays; each half's carrier links to the matrix by JST GH sockets, to the
+// battery board (the same in both halves) by a JST PH and to the e-ink (both halves) by an FFC socket, the right half's
+// also to the joystick or the trackball
 const ErgoCaiCurvedM2: ConfigExample = {
     label: "ErgoCai Curved M.2",
     author: "jinsongc",
@@ -29,12 +29,12 @@ const ErgoCaiCurvedM2: ConfigExample = {
 # keep its screw away from the antenna): a nylon spacer, an M2.5 nylon screw, a nylon nut under the carrier in a hex
 # pocket of a post on the floor; at the other end on a steel standoff soldered on the carrier (the nut on the board
 # below), an M2.5 steel screw.
-# Each half has its own carrier (the two differ; they link to the rest by JST PH or flat flex cable), 66.76 x 18.17 mm,
-# 2 layers, assembled on one side: in the inner back corner under col0-col2, the socket in the middle of its front
-# part, its opening to the wall, the card along the wall over the carrier's back part, the USB's mouth in col1's wall
-# (the battery board's switch in col4's, outside); in front of
-# the card's shoulders, on each side of the socket, a side-entry JST PH socket for the rows (6 pins) and one for the
-# columns (7 pins), their mouths at the front edge; at the end nearer the battery board (ctrlEnd longer there) a PH
+# Each half has its own carrier (the two differ; they link to the rest by JST GH, JST PH or flat flex cable),
+# 66.76 x 18.17 mm, 2 layers, assembled on one side: in the inner back corner under col0-col2, the socket in the middle
+# of its front part, its opening to the wall, the card along the wall over the carrier's back part, the USB's mouth in
+# col1's wall (the battery board's switch in col4's, outside); in front of the card's shoulders, on each side of the
+# socket, a side-entry JST GH socket (1.25 mm, its plug latched) for the rows (6 pins) and one for the columns (7 pins),
+# their mouths facing the front edge; at the end nearer the battery board (ctrlEnd longer there) a PH
 # socket (4 pins: the cell, the charger's OUT, VSYS, GND) for its lead, its mouth to that end; at the other end 6 holes
 # for SWD and RESET. Each carrier adds, on a tab in front of the socket, the e-ink's 10-pin FFC socket (the flat
 # ErgoCai's pinout), the right half's also a 6-pin one for the joystick's or the trackball's pogo seat. Nothing on a
@@ -58,8 +58,8 @@ const ErgoCaiCurvedM2: ConfigExample = {
 # right half the -x one, the left half the +x one (the board is moved, not mirrored); the two are in parallel, so
 # fitting both does no harm. Its lead, PH to PH, to the carrier's
 # nearer end. The matrix is wired by hand: each key board's row and column pads to the next board's, and every row and
-# column (6 + 7 on a half) on from its last board into a pin of the carrier's rows' or columns' PH (crimped PH contacts
-# in a PHR housing).
+# column (6 + 7 on a half) on from its last board into a pin of the carrier's rows' or columns' GH (crimped GH contacts
+# in a GHR housing).
 # The card comes out with its two screws (the nylon screw's nut stays in its pocket). The floor comes off with the
 # carrier, the card and the battery board on it, on their leads; take the card out and unscrew the carrier from its
 # two standoffs (both under the card) to take the floor away.
@@ -83,7 +83,7 @@ units:
   # slot (the flat ErgoCai M.2's goes as far into its funnel). Further in, the card's USB cannot go: the card's middle
   # is 25 mm from its ends, and the carrier's -x end, 6.9 mm past the card's for the SWD holes, is at the inner wall. The left half's carrier: its socket at the mirrored place, the board the
   # same way round (x -238.1 to -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only
-  # the PH sockets' and the SWD holes' pins under it). ctrlEnd more at the end nearer the battery board (the right
+  # the lead's PH's and the SWD holes' pins under it). ctrlEnd more at the end nearer the battery board (the right
   # half's +x end; the left half's -x end) for the lead's PH, and on the right half's a tab ctrlTabW wide, ctrlTab in
   # front of the board, for the two FFC sockets
   ctrlW: 63.76
@@ -448,11 +448,14 @@ pcbs:
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: long
       # the carrier (shifts from the card's socket, +y: towards the back wall) is assembled by machine on one side
-      # only, its front (up): the card's socket, the steel standoff, the JST PH and FFC sockets; its back has nothing but
-      # the through holes' pins (the PH's 1.84 mm under it). The card covers its back part (from y -1.75, its shoulders
-      # from y 3.45; the socket from y -6.3), so the sockets are in front of the card's shoulders, on each side of the
-      # socket, side entry, their mouths at the front edge (y -7.22): the rows' PH (6 pins) on the side of the PH for
-      # the battery board's lead, the columns' (7 pins) on the other; the lead's PH (4 pins: GND, VSYS, OUT, VBAT, the
+      # only, its front (up): the card's socket, the steel standoff, the JST GH, JST PH and FFC sockets; its back has
+      # nothing but the through holes' pins (the PH's 1.84 mm under it). The card covers its back part (from y -1.75,
+      # its shoulders from y 3.45; the socket from y -6.3), so the sockets are in front of the card's shoulders, on each
+      # side of the socket, side entry, their mouths facing the front edge (y -7.22): the rows' GH (6 pins) on the side
+      # of the PH for the battery board's lead, the columns' (7 pins) on the other, each GH's mouth 0.8 mm behind the
+      # edge (its mounting pads, 0.25 mm in front of its mouth, 0.55 mm from the edge; copper to the board's edge 0.5 mm
+      # at least), its pins' middle where the PH that was there had its pins' middle; the lead's PH (4 pins: GND, VSYS,
+      # OUT, VBAT, the
       # battery board's order backwards: both sockets face up and, seen from outside, each one's pin 1 is on the left of
       # its mouth, so a cable laid flat, its wires side by side, joins pin k to pin 5 - k) at the carrier's end nearer
       # the battery board (the right half's +x end, the left half's -x end: the carrier is moved, not mirrored, and 3 mm
@@ -465,20 +468,20 @@ pcbs:
       # fingers, pin 1 on +x): the rows IO3-IO8 and the columns IO34-IO40 on the right half (the columns IO3-IO9 and the
       # rows IO34-IO39 on the left), the e-ink IO13-IO19, the pogo seat IO20-IO22 and IO26-IO27 (P0.28 and P0.30: AIN4,
       # AIN6)
-      ph_rows:
-        what: &ph6
+      gh_rows:
+        what: &gh6
           github:
             repo: "shiqi-614/ErgoCaiLib"
-            file: "footprints/ErgoCai.pretty/JST_PH_S6B-PH-K_1x06_P2.00mm_Horizontal.kicad_mod"
-        where: [*carrier, {shift: [13.9, -0.86], resist: true}]
+            file: "footprints/ErgoCai.pretty/JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal.kicad_mod"
+        where: [*carrier, {shift: [18.9, -3.97], resist: true}]
         fold: &ctrl_fold [ctrlDx, ctrlDy, ctrlLift]
         asym: source
-      ph_cols:
-        what: &ph7
+      gh_cols:
+        what: &gh7
           github:
             repo: "shiqi-614/ErgoCaiLib"
-            file: "footprints/ErgoCai.pretty/JST_PH_S7B-PH-K_1x07_P2.00mm_Horizontal.kicad_mod"
-        where: [*carrier, {shift: [-25.9, -0.86], resist: true}]
+            file: "footprints/ErgoCai.pretty/JST_GH_SM07B-GHS-TB_1x07-1MP_P1.25mm_Horizontal.kicad_mod"
+        where: [*carrier, {shift: [-19.9, -3.97], resist: true}]
         fold: *ctrl_fold
         asym: source
       ph_power:
@@ -513,15 +516,15 @@ pcbs:
         where: [*carrier, {shift: [6, -8.9], rotate: 180, resist: true}]
         fold: *ctrl_fold
         asym: source
-      # the left half's (asym: clone): the rows' PH on -x, the columns' on +x, the lead's at the -x end, SWD at +x
-      ph_rows_left:
-        what: *ph6
-        where: [*carrier, {shift: [-23.9, -0.86], resist: true}]
+      # the left half's (asym: clone): the rows' GH on -x, the columns' on +x, the lead's PH at the -x end, SWD at +x
+      gh_rows_left:
+        what: *gh6
+        where: [*carrier, {shift: [-18.9, -3.97], resist: true}]
         fold: *ctrl_fold
         asym: clone
-      ph_cols_left:
-        what: *ph7
-        where: [*carrier, {shift: [13.9, -0.86], resist: true}]
+      gh_cols_left:
+        what: *gh7
+        where: [*carrier, {shift: [19.9, -3.97], resist: true}]
         fold: *ctrl_fold
         asym: clone
       ph_power_left:

@@ -40,7 +40,7 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved M.2 both halves' carriers lie along the back wall: the M.2 socket, ErgoCai's card over it with its gold fingers on one long edge and its USB-C on the other, towards the wall, a nylon spacer and a steel standoff at the card's short ends, JST PH sockets for the rows, the columns and the battery lead in front of its shoulders and at one end, six SWD holes at the other, and on its tab the e-ink's FFC socket, the right half's also the joystick's; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PH for the lead at each end, its mouth out, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
+        name: "curve: in ErgoCai Curved M.2 both halves' carriers lie along the back wall: the M.2 socket, ErgoCai's card over it with its gold fingers on one long edge and its USB-C on the other, towards the wall, a nylon spacer and a steel standoff at the card's short ends, JST GH sockets for the rows and the columns in front of its shoulders, a JST PH for the battery lead at one end, six SWD holes at the other, and on its tab the e-ink's FFC socket, the right half's also the joystick's; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PH for the lead at each end, its mouth out, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved M.2');
@@ -53,8 +53,8 @@ export const tests = [
                     const pcb = r.pcbs[name], at = n => pcb.footprints[n] && [pcb.footprints[n].point.x, pcb.footprints[n].point.y, pcb.footprints[n].point.r];
                     const mod = (m, n) => { const p = pcb.modules?.[m]?.footprints?.[n]?.point; return p && [p.x, p.y, p.r]; };
                     const used = [...pcb.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1]);
-                    const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'mounts1', 'mounts2', 'usb', 'ldo', 'ph_rows', 'ph_cols', 'ph_power', 'swd',
-                        'ffc_epaper', 'ffc_stick', 'ph_rows_left', 'ph_cols_left', 'ph_power_left', 'swd_left', 'ffc_epaper_left', 'ph_battery_r', 'ph_battery_l', 'mounts4', 'mounts5'];
+                    const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'mounts1', 'mounts2', 'usb', 'ldo', 'gh_rows', 'gh_cols', 'ph_power', 'swd',
+                        'ffc_epaper', 'ffc_stick', 'gh_rows_left', 'gh_cols_left', 'ph_power_left', 'swd_left', 'ffc_epaper_left', 'ph_battery_r', 'ph_battery_l', 'mounts4', 'mounts5'];
                     // where a part is in the case: its place moved by its island's fold (the carrier and the battery board are
                     // laid out below the keys and moved flat into the case)
                     const inCase = p => p && p.x + (p.meta.fold ? p.meta.fold[12] : 0);
@@ -64,26 +64,27 @@ export const tests = [
                 }));
             })()`);
             const PH = n => `JST_PH_S${n}B-PH-K_1x0${n}_P2.00mm_Horizontal`;
+            const GH = n => `JST_GH_SM0${n}B-GHS-TB_1x0${n}-1MP_P1.25mm_Horizontal`;
             const FFC = ['FPC-SMD_10P-P0.50_JS_AFD01-S10FCA-00', 'FPC-SMD_6P-P0.50_JS_AFD01-S06FCA-00'];
             const count = (h, fp) => h.used.filter(f => f === fp).length;
             // from the socket's posts (+y: towards the back wall), [across, along, turned]; the carrier is the same
             // board in both halves, moved and not mirrored: the card's antenna (and so the nylon spacer) at -x in both,
-            // the rows', the columns' and the lead's PH and the SWD holes swapped end for end
+            // the rows' and the columns' GH, the lead's PH and the SWD holes swapped end for end
             const places = {
-                curved_right: {ph_rows: [13.9, -0.86, 0], ph_cols: [-25.9, -0.86, 0], ph_power: [28.52, -5, 90], swd: [-30.2, 1.5, 0],
+                curved_right: {gh_rows: [18.9, -3.97, 0], gh_cols: [-19.9, -3.97, 0], ph_power: [28.52, -5, 90], swd: [-30.2, 1.5, 0],
                     ffc_epaper: [-5, -8.9, 180], ffc_stick: [6, -8.9, 180]},
-                curved_left: {ph_rows_left: [-23.9, -0.86, 0], ph_cols_left: [13.9, -0.86, 0], ph_power_left: [-28.52, 1, -90], swd_left: [30.2, 1.5, 0],
+                curved_left: {gh_rows_left: [-18.9, -3.97, 0], gh_cols_left: [19.9, -3.97, 0], ph_power_left: [-28.52, 1, -90], swd_left: [30.2, 1.5, 0],
                     ffc_epaper_left: [5, -8.9, 180]},
             };
             for (const [name, h] of Object.entries(halves)) {
                 for (const fp of ['M.2_E_TE_2199230-4', 'M.2_ErgoCai_nRF52840_LongEdge', 'Standoff_M2.5_Wurth_9774025151R', 'Spacer_M2.5_Nylon_2.5mm',
-                    PH(6), PH(7), PH(4), 'Connector_THT_1x6_2.54']) {
+                    GH(6), GH(7), PH(4), 'Connector_THT_1x6_2.54']) {
                     assert(h.used.includes(fp), `${name}: ${fp} on the board (${h.used.join(', ')})`);
                 }
                 for (const fp of ['MicroMod_SparkFun_nRF52840_2222', 'M.2_ErgoCai_nRF52840_2242', 'M.2_ErgoCai_nRF52840_2242_EndUSB', 'Connector_THT_3x9_2.54',
-                    'Connector_THT_7x4_2.54', 'Connector_THT_1x4_2.54']) assert(!h.used.includes(fp), `${name}: no ${fp}`);
+                    'Connector_THT_7x4_2.54', 'Connector_THT_1x4_2.54', PH(6), PH(7)]) assert(!h.used.includes(fp), `${name}: no ${fp}`);
                 assert(count(h, 'Standoff_M2.5_Wurth_9774025151R') === 1 && count(h, 'Spacer_M2.5_Nylon_2.5mm') === 1, `${name}: one steel standoff and one nylon spacer`);
-                assert(count(h, PH(4)) === 3 && count(h, PH(6)) === 1 && count(h, PH(7)) === 1, `${name}: the lead's PH on the carrier and two on the battery board, one PH for the rows, one for the columns`);
+                assert(count(h, PH(4)) === 3 && count(h, GH(6)) === 1 && count(h, GH(7)) === 1, `${name}: the lead's PH on the carrier and two on the battery board, one GH for the rows, one for the columns`);
                 // the e-ink's on both carriers; the joystick's on the right half's carrier and on its pogo seat
                 const ffcs = name === 'curved_right' ? [1, 2] : [1, 0];
                 FFC.forEach((fp, i) => assert(count(h, fp) === ffcs[i], `${name}: ${ffcs[i]} ${fp}, ${count(h, fp)} on the board`));
