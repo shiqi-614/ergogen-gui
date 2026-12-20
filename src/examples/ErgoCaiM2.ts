@@ -20,9 +20,6 @@ units:
   funnelNarrow: 5.6
   funnelWide: 25
   funnelDepth: 10
-  # the power switch's funnel is narrower at its far end: the switch is over the cell, by the inner top corner, and a
-  # funnel funnelWide wide would come within 1 mm of the corner's screw boss (outlines._shell_mounts matrix_top_left)
-  funnelWideSwitch: 14
   # How far out from the board edge the funnels start, in every case part. The gap part is only a frame around
   # the board, and this strip of it between the board and the funnels holds the frame together.
   funnelLip: 2
@@ -124,8 +121,8 @@ units:
   tentSideTabOut: 1.5
   # The battery stack on the board's inner side, its middle at [-24, stackY] from matrix_col0_row0: a wired 18650
   # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the e-paper on its socket (modules.e-paper).
-  # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the power switch,
-  # the MCU being over the keys
+  # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the card's end, the
+  # rest of the card being over the keys
   stackDown: 0
   stackY: -31.5 - stackDown
   # The cell lies on the bottom plate in a cut-out of the board (outlines.battery_pocket), open to the inner edge.
@@ -140,24 +137,29 @@ units:
   # stand on solid plate
   cellTop: 2 * sqrt(cellD * cellD / 4 - (15 - cellD / 2) * (15 - cellD / 2)) + 0.9
   # ErgoCai's M.2 card on the board's back (modules.mcu, ErgoCai.modules mcu/M.2_ErgoCai_card), along the top edge
-  # over the first two columns: the socket (LOTES APCI0147-P001A, H2.3, SMD on the back like the rest) over the first
-  # row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under the board, its USB-C's
-  # mouth up through the top wall; the module turned a quarter turn (m2R), its origin at [m2X, m2Y] from
-  # matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that its
-  # USB-C points up too. m2Y: the socket's fanout (its lowest via, 8.75 under the module's origin) 0.2 mm clear of the
-  # first row's hot-swap pads (6.73 over matrix_col0_row0)
-  m2X: 13
+  # from over the cell's axis across the first column: the socket (LOTES APCI0147-P001A, H2.3, SMD on the back like
+  # the rest) over the first row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under
+  # the board, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at
+  # [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL,
+  # so that its USB-C points up too. m2X: as near the cell as the module goes, its SWD holes (30 from its origin,
+  # toward the cell on the right half) 0.65 mm inside the board's inner top corner (topFrom); the left half's the same
+  # (its antenna end toward the cell there). m2Y: the socket's fanout (its lowest via, 8.75 under the module's origin)
+  # 0.2 mm clear of the first row's hot-swap pads (6.73 over matrix_col0_row0)
+  m2X: 1
   m2Y: 15.68
   m2R: -90
-  m2XL: 13
+  m2XL: 1
   m2YL: 15.68
   m2RL: 90
-  # The board's top edge from the power switch to past the card (outlines.board): one straight line topY over
-  # matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73 board's USB
-  # receptacle's was, and the switch at it too. Inside topFrom, by the inner top corner, it stays at 1ky + 3, clear of
-  # the corner's screw boss (outlines._shell_mounts matrix_top_left).
+  # The board's top edge from the card's SWD holes to past the power switch (outlines.board): one straight line topY
+  # over matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73
+  # board's USB receptacle's was, and the switch at it too. Inside topFrom, by the inner top corner, it stays at
+  # 1ky + 3, clear of the corner's screw boss (outlines._shell_mounts matrix_top_left).
   topY: m2Y + 19.73 - 2.55
-  topFrom: -24 - 6.5
+  topFrom: -30.5
+  # The power switch in the middle of the top edge, over the fourth column, where the E73 board's USB receptacle was
+  # (modules.power_switch; its funnel in usb_and_switch)
+  swX: 3kx
   # the case's wall over that line, as thin as the E73 board's (outlines.expand): the case's top edge goes up with
   # the board's
   topWall: 2.9
@@ -259,18 +261,18 @@ outlines:
   # front of each part. The two are added, not stacked: their far ends overlap, and stacked they'd merge into one
   # open line.
   usb_and_switch:
-    # the power switch, over the cell (x -24), at the top edge (topY); its far end funnelWideSwitch wide
+    # the power switch, over the fourth column (swX), at the top edge (topY)
     - what: polygon
       operation: add
       points:
         - ref: matrix_col0_row0
-          shift: [-24 + funnelWideSwitch, topY + funnelLip + funnelDepth]
+          shift: [swX + funnelWide, topY + funnelLip + funnelDepth]
         - ref: matrix_col0_row0
-          shift: [-24 + funnelNarrow, topY + funnelLip]
+          shift: [swX + funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-24 - funnelNarrow, topY + funnelLip]
+          shift: [swX - funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
-          shift: [-24 - funnelWideSwitch, topY + funnelLip + funnelDepth]
+          shift: [swX - funnelWide, topY + funnelLip + funnelDepth]
   # the card's USB-C, under the board at the top edge, over the module's origin: the same funnel, in the bottom
   # plate and the gap frame only (cases right_bottom, right_gap), the plug's way in under the board. The left half's
   # card is the right one's mirror image there, so the mirrored cases take this one
@@ -305,8 +307,7 @@ outlines:
       points:
         - ref: matrix_col6_row0
           shift: [0.8kx, 1ky + 3]
-        # the top edge at topY from 3.4kx, past the card's far end, to the power switch's inner side (units topY,
-        # topFrom)
+        # the top edge at topY from 3.4kx, past the power switch, to the card's SWD holes (units topY, topFrom)
         - ref: matrix_col0_row0
           shift: [3.4kx, 1ky + 3]
         - ref: matrix_col0_row0
@@ -645,8 +646,8 @@ pcbs:
           ref: [matrix_col0_row0]
           shift: [-24, stackY]
           rotate: -0
-      # the power switch over the cell (x -24) and its connector, its body 2.5 mm each side of its middle, its
-      # actuator at the top edge (topY)
+      # the power switch over the fourth column (swX), its body 2.5 mm each side of its middle, its actuator at the
+      # top edge (topY)
       power_switch:
         what:
           github:
@@ -654,7 +655,7 @@ pcbs:
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
           ref: matrix_col0_row0
-          shift: [-24, topY - 2.5]
+          shift: [swX, topY - 2.5]
         asym: source
       power_switch-left:
         what:
@@ -663,7 +664,7 @@ pcbs:
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where:
           ref: matrix_col0_row0
-          shift: [-24, topY - 2.5]
+          shift: [swX, topY - 2.5]
         asym: clone
       # the joystick module, or the trackball module in its place, by the six pogo pins on its back, on the mount's
       # contact pads JOYSTICK_P1 (joystick-mount/joystick-mount.kicad_pcb: the joystick by its 6P FFC instead). Its
@@ -682,8 +683,8 @@ pcbs:
           rotate: -90
         asym: source
       # ErgoCai's M.2 card in its socket on the back (the module's footprints are on B.Cu already), with its SWD holes
-      # beyond the card's end toward the power switch and the card's 0.5 mm standoff; its USB-C up through the top
-      # wall (units m2*)
+      # beyond the card's end toward the cell and the card's 0.5 mm standoff; its USB-C up through the top wall
+      # (units m2*)
       mcu:
         what:
           github:
