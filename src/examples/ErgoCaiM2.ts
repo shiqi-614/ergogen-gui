@@ -20,7 +20,9 @@ units:
   # the same way beside the outer edge, which goes straight up to the top edge too, from matrix_col6_row0
   topLeftStudX: -1.75kx - 1.6 - studSize
   topRightStudX: 0.8kx + 1.6 + studSize
-  # the funnels through the case wall in front of the power switch and the card's USB-C (usb_and_switch): half width
+  # the funnels through the case wall in front of the power switch (switch_funnel) and the card's USB-C (User.2 in the
+  # card's footprint, drawn with these numbers: each half's case opens the one in front of its own card, as the USB-C
+  # is not in the card's middle and the left half's card is not the right one's mirror image): half width
   # where they start, half width at the far end, and how far out the far end is. The start is as wide as the
   # switchplate's cut-outs for the two parts (the Dwgs.User rectangles in their footprints, 11.2 mm), so the
   # sides of those openings run straight on into the funnels.
@@ -154,23 +156,24 @@ units:
   # the board, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at
   # [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL,
   # so that its USB-C points up too. m2X: the pad of its standoff (6 mm round, 25 from the module's origin, toward the
-  # cell on the right half) 3.25 mm inside the board's inner edge; the left half's the same, as the cases' way in for
-  # its USB-C is the right one's mirror image (outlines.usb_and_switch; its antenna end toward the cell there, its antenna's
-  # keep-out 3.25 mm inside the inner edge). m2Y: the socket's fanout (its lowest via, 8.75 under
-  # the module's origin) 0.2 mm clear of the first row's hot-swap pads (6.73 over matrix_col0_row0)
+  # cell on the right half) 3.25 mm inside the board's inner edge; the left half's the same (its antenna end toward the
+  # cell there, its antenna's keep-out 3.25 mm inside the inner edge). m2Y: the socket's courtyard (6.35 under the
+  # module's origin; its escapes fan in under its housing, between its two rows of pads) 0.05 mm clear of the first
+  # row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0)
   m2X: -2
-  m2Y: 15.68
+  m2Y: 13.2
   m2R: -90
   m2XL: -2
-  m2YL: 15.68
+  m2YL: 13.2
   m2RL: 90
   # The board's top edge from its inner edge to its outer one (outlines.board): one straight line topY over
-  # matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73 board's USB
-  # receptacle's was, and the switch at it too; the corners' studs beside the inner and outer edges (topLeftStudX,
-  # topRightStudX)
-  topY: m2Y + 19.73 - 2.55
+  # matrix_col0_row0, the card's USB-C's mouth (16.5 from the module's origin) 2.55 mm past it, as the E73 board's
+  # USB receptacle's was, and the switch at it too; so 0.5 mm past the card's back edge (13.45 from the module's
+  # origin): the card stays under the board, inside the frame round it (cases: right_gap); the corners' studs beside
+  # the inner and outer edges (topLeftStudX, topRightStudX)
+  topY: m2Y + 16.5 - 2.55
   # The power switch in the middle of the top edge, over the fourth column, where the E73 board's USB receptacle was
-  # (modules.power_switch; its funnel in usb_and_switch)
+  # (modules.power_switch; its funnel in switch_funnel)
   swX: 3kx
   # the case's wall over that line (outlines.expand): funnelLip and 4 mm more, so that the funnels in front of the
   # switch and the card's USB-C are 4 mm deep at the case's face, as ErgoCai's first case had them (its parts on 2 mm
@@ -282,8 +285,9 @@ points:
 outlines:
   # One funnel shape (units funnelNarrow, funnelWide, funnelDepth), starting funnelLip out from the board edge in
   # front of each part: a recess in the top wall (unit topWall), 4 mm deep at the face, through every case part but
-  # the top plate, as in ErgoCai's first case. The two are added, not stacked: stacked they'd merge into one open line.
-  usb_and_switch:
+  # the top plate, as in ErgoCai's first case. The power switch's is this outline; the card's USB-C's, the same shape,
+  # is User.2 in the card's footprint, so that each half's case takes its own (the cases' pcb parts)
+  switch_funnel:
     # the power switch, over the fourth column (swX), at the top edge (topY)
     - what: polygon
       operation: add
@@ -296,19 +300,6 @@ outlines:
           shift: [swX - funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
           shift: [swX - funnelWide, topY + funnelLip + funnelDepth]
-    # the card's USB-C, under the board at the top edge, over the module's origin (m2X): the plug's way in under the
-    # board. The left half's card is the right one's mirror image there, so the mirrored cases take this one
-    - what: polygon
-      operation: add
-      points:
-        - ref: matrix_col0_row0
-          shift: [m2X + funnelWide, topY + funnelLip + funnelDepth]
-        - ref: matrix_col0_row0
-          shift: [m2X + funnelNarrow, topY + funnelLip]
-        - ref: matrix_col0_row0
-          shift: [m2X - funnelNarrow, topY + funnelLip]
-        - ref: matrix_col0_row0
-          shift: [m2X - funnelWide, topY + funnelLip + funnelDepth]
 
   board:
     - what: polygon
@@ -864,9 +855,18 @@ cases:
       operation: subtract
       expand: 2.5
     - what: outline
-      name: usb_and_switch
+      name: switch_funnel
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint, each half's where its card is (a
+    # mirrored case takes the footprints that match where they are)
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      side: back
+      cut: outline
     - what: pcb
       expand: 1
       name: /modules.e-paper.EPM_H/
@@ -919,9 +919,18 @@ cases:
       operation: subtract
       expand: 1.5
     - what: outline
-      name: usb_and_switch
+      name: switch_funnel
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint, each half's where its card is (a
+    # mirrored case takes the footprints that match where they are)
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      side: back
+      cut: outline
     # the power switch, with the room the lever needs: drawn on Dwgs.User in its footprint, over the whole part
     - what: pcb
       name: /modules.power_switch(-left)?.BAT_SW1/
@@ -945,12 +954,21 @@ cases:
       extrude: 5
       operation: subtract
     - what: outline
-      name: usb_and_switch
+      name: switch_funnel
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint, each half's where its card is (a
+    # mirrored case takes the footprints that match where they are)
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      side: back
+      cut: outline
     # the card's USB-C through the frame at the top edge: the plug's room and the room of the card's tongue under
     # the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
-    # case takes the footprints that match where they are), on into its funnel (usb_and_switch)
+    # case takes the footprints that match where they are), on into its funnel (User.2, above)
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
       extrude: 5
@@ -974,9 +992,18 @@ cases:
       extrude: 3
       operation: subtract
     - what: outline
-      name: usb_and_switch
+      name: switch_funnel
       extrude: 3
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint, each half's where its card is (a
+    # mirrored case takes the footprints that match where they are)
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 3
+      operation: subtract
+      layers: [User.2]
+      side: back
+      cut: outline
     # the reset button's hole, under its plunger: drawn on Dwgs.User in its footprint, on the board's back, so it
     # goes where the module does
     - what: pcb
@@ -990,7 +1017,7 @@ cases:
       name: _tent_pegs
       extrude: 3
       operation: subtract
-    # the card's USB-C (its funnel in usb_and_switch): a pocket 0.6 deep (the plate 2.4 thick under it) under the
+    # the card's USB-C (its funnel on User.2, above): a pocket 0.6 deep (the plate 2.4 thick under it) under the
     # receptacle's shell (Eco1.User in the card's footprint, 0.5 round it), 0.26 mm lower than the plate's top
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/

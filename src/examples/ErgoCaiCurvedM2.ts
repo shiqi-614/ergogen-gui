@@ -19,8 +19,9 @@ const ErgoCaiCurvedM2: ConfigExample = {
 # a long edge, so that the boards are narrow. The card is 50 x 15.2 mm,
 # 0.8 mm, 4 layers: in the middle of one long edge key E's gold fingers on a 22 mm tab, as M.2's (75 positions;
 # ErgoCai's pinout: 41 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out; GND, RESET and SWD
-# where MicroMod has them) in TE's 2199230-4 socket (4.2 mm high), in the middle of the other a USB 2.0 USB-C (16
-# pins, mid-mount: its shell sunk 0.8 mm into a slot in the card) on a tongue as wide as the receptacle's legs, and a
+# where MicroMod has them) in TE's 2199230-4 socket (4.2 mm high), 5.5 mm off the middle of the other a USB 2.0 USB-C
+# (16 pins, mid-mount: its shell sunk 0.8 mm into a slot in the card, most of it inside the card's 15.2 mm) on a short
+# tongue as wide as the receptacle's legs, and a
 # half-round notch in each short end, each held by an M2.5 screw: the card 2.5 mm over the carrier, its top 3.3. On its
 # top: the nRF52840 (aQFN73; its 3.3 V from its own REG0 out of VSYS, no LDO) beside the fingers, its two crystals and
 # its chip antenna at one end (no copper under it, on the carrier neither), the battery charger (BQ24072) at the other.
@@ -76,11 +77,11 @@ units:
   # clear of the thumbs and of the left half's islands), not turned, and moved by ctrlDx, ctrlDy to the inner back
   # corner: the card's socket (where the carrier's parts are laid out from, the card to +y from it) at x 21.1, y 76.55
   # of the case, the board ctrlF in front of it and ctrlB behind it (x -10.78-55.98, y 69.33-87.5), its back -x corner
-  # 0.82 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 90, its USB on a
-  # tongue to y 95.56, 1.41 mm into col1's wall (inside at y 94.15): the USB's slot 13.5 mm wide in that wall (and in
-  # col2's, which overlaps it from x 24), the tongue 13 wide in it, the USB's mouth at the wall's face. Further in, the
-  # card's USB cannot go: its middle is 25 mm from the card's ends, and the carrier's -x end, 6.9 mm past the card's
-  # for the SWD holes, is at the inner wall. The left half's carrier: its socket at the mirrored place, the board the
+  # 0.82 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 90, its USB at x
+  # 26.6 on a tongue to y 92.36, its mouth at y 93.05, 1.1 mm in front of col1's wall (inside at y 94.15): the USB's
+  # slot 13.5 mm wide through that wall and col2's (which overlaps it from x 24), so the plug goes 3.2 mm into the
+  # slot (the flat ErgoCai M.2's goes as far into its funnel). Further in, the card's USB cannot go: the card's middle
+  # is 25 mm from its ends, and the carrier's -x end, 6.9 mm past the card's for the SWD holes, is at the inner wall. The left half's carrier: its socket at the mirrored place, the board the
   # same way round (x -238.1 to -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only
   # the PH sockets' and the SWD holes' pins under it). ctrlEnd more at the end nearer the battery board (the right
   # half's +x end; the left half's -x end) for the lead's PH, and on the right half's a tab ctrlTabW wide, ctrlTab in
@@ -579,8 +580,8 @@ pcbs:
         fold: *ctrl_fold
       # the card's socket (TE's 2199230-4, MicroMod's: 4.2 mm high) and ErgoCai's card in it, turned to lie along +y
       # (the socket's opening to the back wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; its
-      # fingers' tab 22 wide to y 3.45, and in the middle of its back edge a tongue 13 wide to y 19.01, the USB-C on
-      # it, the mouth at y 19.7), 2.5 mm over the board, nothing on the board under it but the socket, the standoff,
+      # fingers' tab 22 wide to y 3.45, and at x 5.5 on its back edge a tongue 13 wide to y 15.81, the USB-C sunk in a
+      # slot from y 9.8, the mouth at y 16.5), 2.5 mm over the board, nothing on the board under it but the socket, the standoff,
       # the nylon spacer and the M2 screws' heads; no copper under its chip antenna, at its -x end (x -26..-18.5, y
       # 6.95 on: its footprint keeps it out); its USB-C's plug room on Dwgs.User (the back wall's slot, see cases)
       m2:
@@ -758,7 +759,7 @@ cases:
       shift: [0, 0, -ctrlLift - 0.1]
       operation: subtract
     # and the same 2 mm further out: from x 24 col2's wall overlaps col1's, the two 4.7 mm deep (the plug's room and
-    # 1 mm round it reach 3 mm past the USB's mouth)
+    # 1 mm round it reach 6.25 mm past the USB's mouth, which is 1.1 mm in front of col1's wall)
     - what: pcb
       name: /^curved_right\\.footprints\\.card$/
       layers: [Dwgs.User]
