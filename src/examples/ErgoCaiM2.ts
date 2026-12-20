@@ -13,6 +13,11 @@ units:
   ky: u
   screwSize: 1.05
   studSize: 1.75
+  # The inner top corner's stud (outlines._shell_mounts matrix_top_left) beside the board's inner edge, which goes
+  # straight up to the top edge (outlines.board): in the 8 mm wall, 1.6 mm of the gap frame between its hexagon and the
+  # board (1.64 at thumb_lower) and 2.9 mm out to the case's face. Its tent seat goes with it (outlines _tent_top_*,
+  # tent_legs, _tent_pegs; assemblies tent-seat-top; unit tentReachTop)
+  topLeftStudX: -1.75kx - 1.6 - studSize
   # the funnels through the case wall in front of the power switch (usb_and_switch) and the card's USB-C (card_usb): half width
   # where they start, half width at the far end, and how far out the far end is. The start is as wide as the
   # switchplate's cut-outs for the two parts (the Dwgs.User rectangles in their footprints, 11.2 mm), so the
@@ -60,10 +65,10 @@ units:
   tentBumperD: 8
   tentBumper: 2.5
   tentBumperDome: (tentBumperD * tentBumperD / 4 + tentBumper * tentBumper) / (2 * tentBumper)
-  # How far each seat's pin is from that line (x 138.04 on the right half): matrix_top_left's at x -28.65;
+  # How far each seat's pin is from that line (x 138.04 on the right half): matrix_top_left's at x -30.1;
   # thumb_lower's at -26.87 less its slot times sin 25 degrees, the seat being turned with the thumbs. From ergogen's
   # points: move them with the screws.
-  tentReachTop: 166.69
+  tentReachTop: 168.14
   tentReachThumb: 164.91
   # A leg's length, from the pin to its foot's middle: how deep the table is under the plate there, tilted by the
   # angle and touching the bumpers' domes, less the pin's depth. Its foot is cut along the table: its -y edge (the
@@ -93,8 +98,8 @@ units:
   # tilted tentLow or about 15 degrees (14.8) on the bumpers by its outer edge (ErgoCai.modules tent-side/side.js,
   # which solves the leg, the second tilt and the thumb foot's place, and whose numbers these repeat). Each foot's
   # pivot is on the case's face, tentSideFace out from the board's edge (outlines.expand), this far along its wall
-  # from the board's corner the wall starts at: the straight wall's top left corner, and the thumbs' corner by
-  # thumbs_col1_row5
+  # from where the wall starts in ErgoCai: the straight wall's point at 1ky + 3 (ErgoCai's top left corner; here the
+  # wall goes on up to topY), and the thumbs' corner by thumbs_col1_row5
   tentSideFace: 8
   tentSideTop: 24.3
   tentSideThumb: 19.29
@@ -141,10 +146,10 @@ units:
   # the rest) over the first row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under
   # the board, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at
   # [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL,
-  # so that its USB-C points up too. m2X: as near the cell as the card goes, the pad of its standoff (6 mm round, 25
-  # from the module's origin, toward the cell on the right half) 0.5 mm inside the board's notch by the inner top
-  # corner (topFrom); the left half's the same, as the cases' way in for its USB-C is the right one's mirror image
-  # (outlines.card_usb; its antenna end toward the cell there). m2Y: the socket's fanout (its lowest via, 8.75 under
+  # so that its USB-C points up too. m2X: the pad of its standoff (6 mm round, 25 from the module's origin, toward the
+  # cell on the right half) 3.25 mm inside the board's inner edge; the left half's the same, as the cases' way in for
+  # its USB-C is the right one's mirror image (outlines.card_usb; its antenna end toward the cell there, its antenna's
+  # keep-out 3.25 mm inside the inner edge). m2Y: the socket's fanout (its lowest via, 8.75 under
   # the module's origin) 0.2 mm clear of the first row's hot-swap pads (6.73 over matrix_col0_row0)
   m2X: -2
   m2Y: 15.68
@@ -152,13 +157,10 @@ units:
   m2XL: -2
   m2YL: 15.68
   m2RL: 90
-  # The board's top edge from the notch in its inner top corner to past the power switch (outlines.board): one
-  # straight line topY over matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past
-  # it, as the E73 board's USB receptacle's was, and the switch at it too. Inside topFrom, the notch, it stays at
-  # 1ky + 3, clear of the corner's stud (outlines._shell_mounts matrix_top_left), the gap frame 1.3 mm between them;
-  # the case goes round the corner in one round corner all the same (outlines.expand).
+  # The board's top edge from its inner top corner to past the power switch (outlines.board): one straight line topY
+  # over matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73
+  # board's USB receptacle's was, and the switch at it too; the corner's stud beside the inner edge (topLeftStudX)
   topY: m2Y + 19.73 - 2.55
-  topFrom: -30.5
   # The power switch in the middle of the top edge, over the fourth column, where the E73 board's USB receptacle was
   # (modules.power_switch; its funnel in usb_and_switch)
   swX: 3kx
@@ -307,18 +309,13 @@ outlines:
       points:
         - ref: matrix_col6_row0
           shift: [0.8kx, 1ky + 3]
-        # the top edge at topY from 3.4kx, past the power switch, to the notch by the inner top corner (units topY,
-        # topFrom)
+        # the top edge at topY from 3.4kx, past the power switch, to the inner top corner (unit topY)
         - ref: matrix_col0_row0
           shift: [3.4kx, 1ky + 3]
         - ref: matrix_col0_row0
           shift: [3.4kx, topY]
-        - ref: matrix_col0_row0
-          shift: [topFrom, topY]
-        - ref: matrix_col0_row0
-          shift: [topFrom, 1ky + 3]
         - ref: matrix_col1_row0
-          shift: [-2.75kx, 1ky + 3]
+          shift: [-2.75kx, topY]
         - ref: matrix_col1_row0
           shift: [-2.75kx, -4.53ky]
         - ref: thumbs_col0_row5
@@ -369,7 +366,7 @@ outlines:
       radius: __radius__
       where:
         ref: [matrix_col0_row0]
-        shift: [-1.85kx, 1.25ky]
+        shift: [topLeftStudX, 1.25ky]
     matrix_bottom_right:
       what: __what__
       radius: __radius__
@@ -402,16 +399,17 @@ outlines:
     $args: [circle, screwSize]
 
   # The case's outline: the board 8 mm out, but only topWall over the top edge at topY. A part's expand applies to the
-  # whole outline so far, so the two are apart: expand_body, the board less its strip above 1ky + 3 from topFrom to
-  # 3.4kx, 8 mm out, added to the whole board topWall out. The inner top corner, where the two would meet in a step
-  # by the board's notch, one round corner as the case's others are (8 mm round the board's 0.9 mm), over the notch
-  # and the corner's stud.
+  # whole outline so far, so the two are apart: expand_body, the board less its strip above 1ky + 3 from the inner
+  # edge to 3.4kx, 8 mm out, added to the whole board topWall out. The inner top corner, where the two would meet in a
+  # step, one round corner as the case's others are (8 mm round the board's 0.9 mm), over the corner's stud: a
+  # rectangle from the inner wall's face 18 mm in and from 10 mm under 1ky + 3 up to the top wall's face, its other
+  # corners' rounding inside the walls, so that the inner wall stays straight
   expand_body:
     - name: board
     - operation: subtract
       what: rectangle
-      where: {ref: matrix_col0_row0, shift: [(topFrom + 3.4kx) / 2, (1ky + 3 + topY) / 2 + 1]}
-      size: [3.4kx - topFrom + 2, topY - 1ky - 1]
+      where: {ref: matrix_col0_row0, shift: [(-1.75kx + 3.4kx) / 2, (1ky + 3 + topY) / 2 + 1]}
+      size: [3.4kx + 1.75kx + 2, topY - 1ky - 1]
       expand: 8
   expand:
     - name: board
@@ -422,8 +420,8 @@ outlines:
       what: rectangle
       where:
         ref: matrix_col0_row0
-        shift: [(-1.75kx - 8 + topFrom + 10) / 2, (1ky + 3 - 8 + topY + topWall) / 2]
-      size: [topFrom + 10 + 1.75kx + 8, topY + topWall - 1ky - 3 + 8]
+        shift: [-1.75kx + 1, (1ky + 3 - 10 + topY + topWall) / 2]
+      size: [18, topY + topWall - 1ky - 3 + 10]
       corner: 8.9
 
   combo:
@@ -474,10 +472,10 @@ outlines:
   # the right half's legs on their seats: matrix_top_left's, and thumb_lower's, turned 25 degrees with the thumbs
   _tent_top_low:
     $extends: outlines._tent_leg
-    $args: [matrix_col0_row0, -1.85kx, 1.25ky, -tentSlotLow, 0, tentTopLow, tentBevelTopLow]
+    $args: [matrix_col0_row0, topLeftStudX, 1.25ky, -tentSlotLow, 0, tentTopLow, tentBevelTopLow]
   _tent_top_high:
     $extends: outlines._tent_leg
-    $args: [matrix_col0_row0, -1.85kx, 1.25ky, -tentSlotHigh, 0, tentTopHigh, tentBevelTopHigh]
+    $args: [matrix_col0_row0, topLeftStudX, 1.25ky, -tentSlotHigh, 0, tentTopHigh, tentBevelTopHigh]
   _tent_thumb_low:
     $extends: outlines._tent_leg
     $args: [thumbs_col1_row5, -0.75kx, -0.77ky, tentSlotLow, -25, tentThumbLow, tentBevelThumbLow]
@@ -490,10 +488,10 @@ outlines:
   tent_legs:
     - what: outline
       name: _tent_top_low
-      origin: [{ref: matrix_col0_row0, shift: [-1.85kx, 1.25ky]}, {shift: [tentPivotX, -tentSlotLow]}]
+      origin: [{ref: matrix_col0_row0, shift: [topLeftStudX, 1.25ky]}, {shift: [tentPivotX, -tentSlotLow]}]
     - what: outline
       name: _tent_top_high
-      origin: [{ref: matrix_col0_row0, shift: [-1.85kx, 1.25ky]}, {shift: [tentPivotX, -tentSlotHigh]}]
+      origin: [{ref: matrix_col0_row0, shift: [topLeftStudX, 1.25ky]}, {shift: [tentPivotX, -tentSlotHigh]}]
       where: {shift: [0, -10]}
     - what: outline
       name: _tent_thumb_low
@@ -508,7 +506,7 @@ outlines:
   _tent_pegs:
     top:
       what: circle
-      where: {ref: matrix_col0_row0, shift: [-1.85kx, 1.25ky]}
+      where: {ref: matrix_col0_row0, shift: [topLeftStudX, 1.25ky]}
       adjust: {shift: [0, -(tentSlotLow + tentSlotHigh) / 2]}
       radius: tentPeg / 2 + 0.1
     thumb:
@@ -519,9 +517,9 @@ outlines:
   # A side foot's two T-slots in the switchplate for its block's screws (units tentSide*): each the screw's slot, from
   # 1 mm outside the case's face in, and the nut's pocket across it, their corners round so that the acrylic does not
   # crack from them. The foot's wall is the board's edge from __from__ shifted [__fx__, __fy__] toward __to__ shifted
-  # [__tx__, __ty__] (two corners of outlines.board); its pivot is __u__ along it, on the case's face, and its screws
-  # tentSideNear and tentSideFar from it, back toward the wall's corner (__s__ -1) or further along (__s__ 1, the block
-  # turned over)
+  # [__tx__, __ty__] (two points of outlines.board's edge); its pivot is __u__ along it, on the case's face, and its
+  # screws tentSideNear and tentSideFar from it, back toward the wall's corner (__s__ -1) or further along (__s__ 1,
+  # the block turned over)
   _tent_side_slots:
     $params: [__from__, __fx__, __fy__, __to__, __tx__, __ty__, __u__, __s__]
     slot_near:
@@ -1279,7 +1277,7 @@ assemblies:
       # case's 8 mm), each 6.3 mm from the outer screw beside it, clear of its head
       - name: tent-seat-top
         model: "github:shiqi-614/ErgoCai.modules/tent/seat.glb"
-        where: {ref: matrix_col0_row0, shift: [-1.85kx, 1.25ky]}
+        where: {ref: matrix_col0_row0, shift: [topLeftStudX, 1.25ky]}
       - name: tent-seat-thumb
         model: "github:shiqi-614/ErgoCai.modules/tent/seat-mirrored.glb"
         where: {ref: thumbs_col1_row5, shift: [-0.75kx, -0.77ky]}
@@ -1308,7 +1306,7 @@ assemblies:
       # the left half's seats: the mirror images of the right half's, which are the other seat turned a half turn
       - name: tent-seat-top
         model: "github:shiqi-614/ErgoCai.modules/tent/seat-mirrored.glb"
-        where: {ref: mirror_matrix_col0_row0, shift: [-1.85kx, 1.25ky]}
+        where: {ref: mirror_matrix_col0_row0, shift: [topLeftStudX, 1.25ky]}
         rotate: 180
       - name: tent-seat-thumb
         model: "github:shiqi-614/ErgoCai.modules/tent/seat.glb"
