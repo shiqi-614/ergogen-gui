@@ -57,9 +57,9 @@ const ErgoCaiCurvedM2: ConfigExample = {
 # to the front, and a place for the lead's PH at each side, its mouth out: a half fits the one towards its carrier, the
 # right half the -x one, the left half the +x one (the board is moved, not mirrored); the two are in parallel, so
 # fitting both does no harm. Its lead, PH to PH, to the carrier's
-# nearer end. The matrix is wired by hand: each key board's row and column pads to the next board's, and every row and
-# column (6 + 7 on a half) on from its last board into a pin of the carrier's rows' or columns' GH (crimped GH contacts
-# in a GHR housing).
+# nearer end. The matrix is wired by hand, one wire for each row and column (6 + 7 on a half): pressed into an IDC
+# contact on each key board it passes, and from a pad on its board nearest the carrier's socket a lead into a pin of
+# the carrier's rows' or columns' GH (crimped GH contacts in a GHR housing).
 # The card comes out with its two screws (the nylon screw's nut stays in its pocket). The floor comes off with the
 # carrier, the card and the battery board on it, on their leads; take the card out and unscrew the carrier from its
 # two standoffs (both under the card) to take the floor away.
@@ -67,7 +67,7 @@ units:
   kx: u
   ky: u
   # MX: a plate's top 5 mm over its board's top; single-key boards 1.6 mm thick, 17 mm square (the switch's 14 mm
-  # courtyard and 1.5 mm round it) with two tabs where copper is near the edge (see outlines: keys), each hanging on
+  # courtyard and 1.5 mm round it) with a tab where copper is near the edge (see outlines: keys), each hanging on
   # its switch (the hotswap socket on the board's back holds the switch's pins; a Plum Twist type board twists onto
   # its pegs), its top against a rim under the plate
   plateT: 3
@@ -293,20 +293,15 @@ outlines:
     - what: rectangle
       where: /^(matrix|thumbs)_/
       size: [14 + 2 * boardGrow, 14 + 2 * boardGrow]
-    # and two tabs, so that all copper is 0.5 mm in from the edge (KiCad's rule; on the plain square the hotswap
-    # socket's pad 1 was 0.16 mm over the left edge and the diode's pads 0.25 mm from the front one): 0.7 mm out on
-    # the left round pad 1 (its left end at x -8.66, y 1.32 to 3.73) and 0.3 mm out at the front under the diode
-    # (its pads' front at y -8.25, x -4.79 to 4.85), each 0.1 mm into the square. Not a bigger square: at 18.5 mm the
-    # back rows' boards (col2, col4, col5 row0) run 0.05 mm into the back wall. In the switch's own frame (resist: the
-    # left half's boards are the same boards, their footprints not mirrored)
+    # and a tab, so that all copper is 0.5 mm in from the edge (KiCad's rule; on the plain square the hotswap socket's
+    # pad 1 was 0.16 mm over the left edge): 0.7 mm out on the left round pad 1 (its left end at x -8.66, y 1.32 to
+    # 3.73), 0.1 mm into the square. Not a bigger square: at 18.5 mm the back rows' boards (col2, col4, col5 row0) run
+    # 0.05 mm into the back wall. In the switch's own frame (resist: the left half's boards are the same boards, their
+    # footprints not mirrored)
     - what: rectangle
       where: /^(matrix|thumbs)_/
       adjust: {shift: [-8.8, 2.55], resist: true}
       size: [0.8, 3.5]
-    - what: rectangle
-      where: /^(matrix|thumbs)_/
-      adjust: {shift: [0.05, -8.6], resist: true}
-      size: [10.7, 0.4]
   # the right half's carrier, as laid out (see units ctrl*): ctrlF in front of the card's socket, ctrlB behind it
   # (resist: the left half's the same way round), ctrlEnd more at its +x end (the battery board's lead's PH), and a
   # tab in front of the socket for the e-ink's and the pogo seat's FFC sockets; the card's back edge 2.5 mm past the
@@ -430,16 +425,55 @@ pcbs:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/SW_MX_HS_CPG151101S11_2u.kicad_mod"
         where: long
-      # on the board's back, below the switch: inside a 17 mm board
+      # on the board's back, below the switch: inside a 17 mm board; SOD-123 only, its pads 0.6 mm from the front
+      # edge (the contacts below take the room a through-hole diode's pads would need)
       diodes:
         what:
           github:
             repo: "shiqi-614/ErgoCaiLib"
-            file: "footprints/ErgoCai.pretty/Diode-Dual.kicad_mod"
+            file: "footprints/ErgoCai.pretty/D_SOD-123.kicad_mod"
         where: [[-module]]
         adjust:
           shift: [0, -7.3]
           rotate: 180
+        side: back
+      # on the board's back too, in the switch's frame (resist: the left half's boards are the same boards): the IDC
+      # contacts (AVX 9176-400, its 22 AWG part) the row's and the column's wires are pressed into, the row's at the
+      # left (seen from the front), its wire along x, the column's at the right, its wire along y; and the pads for a
+      # lead to the carrier, soldered on the line's board nearest the carrier's socket: A for the column, along x, and
+      # B for the row, along y. Their pads are on no net: KicadGen and the preview give nets to the switch and the
+      # diode only
+      idc_row:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/IDC_AVX_9176-400.kicad_mod"
+        where: [[-module]]
+        adjust: {shift: [-6.5, -5.5], resist: true}
+        side: back
+      idc_col:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/IDC_AVX_9176-400.kicad_mod"
+        where: [[-module]]
+        adjust: {shift: [6.5, -5.5], rotate: 90, resist: true}
+        side: back
+      lead_pad_col:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/SolderWirePad_1x01_SMD_3x1.7mm.kicad_mod"
+        where: [[-module]]
+        adjust: {shift: [-6.25, -2.25], resist: true}
+        side: back
+      lead_pad_row:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/SolderWirePad_1x01_SMD_3x1.7mm.kicad_mod"
+        where: [[-module]]
+        adjust: {shift: [-3.5, -2.75], rotate: 90, resist: true}
         side: back
       stab:
         what:
