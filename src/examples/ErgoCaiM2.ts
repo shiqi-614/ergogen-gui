@@ -16,9 +16,11 @@ units:
   # The inner top corner's stud (outlines._shell_mounts matrix_top_left) beside the board's inner edge, which goes
   # straight up to the top edge (outlines.board): in the 8 mm wall, 1.6 mm of the gap frame between its hexagon and the
   # board (1.64 at thumb_lower) and 2.9 mm out to the case's face. Its tent seat goes with it (outlines _tent_top_*,
-  # tent_legs, _tent_pegs; assemblies tent-seat-top; unit tentReachTop)
+  # tent_legs, _tent_pegs; assemblies tent-seat-top; unit tentReachTop). The outer top corner's (matrix_top_right)
+  # the same way beside the outer edge, which goes straight up to the top edge too, from matrix_col6_row0
   topLeftStudX: -1.75kx - 1.6 - studSize
-  # the funnels through the case wall in front of the power switch (usb_and_switch) and the card's USB-C (card_usb): half width
+  topRightStudX: 0.8kx + 1.6 + studSize
+  # the funnels through the case wall in front of the power switch and the card's USB-C (usb_and_switch): half width
   # where they start, half width at the far end, and how far out the far end is. The start is as wide as the
   # switchplate's cut-outs for the two parts (the Dwgs.User rectangles in their footprints, 11.2 mm), so the
   # sides of those openings run straight on into the funnels.
@@ -141,6 +143,11 @@ units:
   # is cellTop wide less 0.45 mm each side, so the plate's edges hold the cell down, and the e-paper's standoffs
   # stand on solid plate
   cellTop: 2 * sqrt(cellD * cellD / 4 - (15 - cellD / 2) * (15 - cellD / 2)) + 0.9
+  # That opening goes on past the cell's -y end over the e-paper's FFC, on its way down from the display to the socket
+  # on the board's back: the cable's room (Dwgs.User of EPM_FPC1 in ErgoCai.modules e-paper/2.13inch-socket) ends 38
+  # mm under the module's origin, the cell's middle, and the plates cut it 0.5 mm round, as the middle and switch
+  # plates do the room itself (outlines.battery_top)
+  fpcReach: 38 + 0.5
   # ErgoCai's M.2 card on the board's back (modules.mcu, ErgoCai.modules mcu/M.2_ErgoCai_card), along the top edge
   # from over the cell's axis across the first column: the socket (LOTES APCI0147-P001A, H2.3, SMD on the back like
   # the rest) over the first row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under
@@ -148,7 +155,7 @@ units:
   # [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL,
   # so that its USB-C points up too. m2X: the pad of its standoff (6 mm round, 25 from the module's origin, toward the
   # cell on the right half) 3.25 mm inside the board's inner edge; the left half's the same, as the cases' way in for
-  # its USB-C is the right one's mirror image (outlines.card_usb; its antenna end toward the cell there, its antenna's
+  # its USB-C is the right one's mirror image (outlines.usb_and_switch; its antenna end toward the cell there, its antenna's
   # keep-out 3.25 mm inside the inner edge). m2Y: the socket's fanout (its lowest via, 8.75 under
   # the module's origin) 0.2 mm clear of the first row's hot-swap pads (6.73 over matrix_col0_row0)
   m2X: -2
@@ -157,20 +164,22 @@ units:
   m2XL: -2
   m2YL: 15.68
   m2RL: 90
-  # The board's top edge from its inner top corner to past the power switch (outlines.board): one straight line topY
-  # over matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73
-  # board's USB receptacle's was, and the switch at it too; the corner's stud beside the inner edge (topLeftStudX)
+  # The board's top edge from its inner edge to its outer one (outlines.board): one straight line topY over
+  # matrix_col0_row0, the card's USB-C's mouth (19.73 from the module's origin) 2.55 mm past it, as the E73 board's USB
+  # receptacle's was, and the switch at it too; the corners' studs beside the inner and outer edges (topLeftStudX,
+  # topRightStudX)
   topY: m2Y + 19.73 - 2.55
   # The power switch in the middle of the top edge, over the fourth column, where the E73 board's USB receptacle was
   # (modules.power_switch; its funnel in usb_and_switch)
   swX: 3kx
-  # the case's wall over that line, as thin as the E73 board's (outlines.expand): the case's top edge goes up with
-  # the board's
-  topWall: 2.9
+  # the case's wall over that line (outlines.expand): funnelLip and 4 mm more, so that the funnels in front of the
+  # switch and the card's USB-C are 4 mm deep at the case's face, as ErgoCai's first case had them (its parts on 2 mm
+  # tabs of the board in its 8 mm wall)
+  topWall: funnelLip + 4
   # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
   # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
-  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (in the opening over the cell's end,
-  # outlines battery_top, cell_end)
+  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (in the switch and middle plates'
+  # opening over the cell's end, outlines.cell_end; the top plate covers them)
   leadRoom: 3.5
   phX: -24
   phY: pocketLen / 2 + leadRoom + 6.79
@@ -272,8 +281,8 @@ points:
 
 outlines:
   # One funnel shape (units funnelNarrow, funnelWide, funnelDepth), starting funnelLip out from the board edge in
-  # front of each part. The two are added, not stacked: their far ends overlap, and stacked they'd merge into one
-  # open line.
+  # front of each part: a recess in the top wall (unit topWall), 4 mm deep at the face, through every case part but
+  # the top plate, as in ErgoCai's first case. The two are added, not stacked: stacked they'd merge into one open line.
   usb_and_switch:
     # the power switch, over the fourth column (swX), at the top edge (topY)
     - what: polygon
@@ -287,10 +296,8 @@ outlines:
           shift: [swX - funnelNarrow, topY + funnelLip]
         - ref: matrix_col0_row0
           shift: [swX - funnelWide, topY + funnelLip + funnelDepth]
-  # the card's USB-C, under the board at the top edge, over the module's origin: the same funnel, in the bottom
-  # plate and the gap frame only (cases right_bottom, right_gap), the plug's way in under the board. The left half's
-  # card is the right one's mirror image there, so the mirrored cases take this one
-  card_usb:
+    # the card's USB-C, under the board at the top edge, over the module's origin (m2X): the plug's way in under the
+    # board. The left half's card is the right one's mirror image there, so the mirrored cases take this one
     - what: polygon
       operation: add
       points:
@@ -307,13 +314,9 @@ outlines:
     - what: polygon
       operation: stack
       points:
+        # the top edge at topY, one straight line from the outer top corner to the inner one (unit topY)
         - ref: matrix_col6_row0
-          shift: [0.8kx, 1ky + 3]
-        # the top edge at topY from 3.4kx, past the power switch, to the inner top corner (unit topY)
-        - ref: matrix_col0_row0
-          shift: [3.4kx, 1ky + 3]
-        - ref: matrix_col0_row0
-          shift: [3.4kx, topY]
+          shift: [0.8kx, topY]
         - ref: matrix_col1_row0
           shift: [-2.75kx, topY]
         - ref: matrix_col1_row0
@@ -337,14 +340,16 @@ outlines:
     - name: board
     - operation: subtract
       name: battery_pocket
-  # the cell's opening in the top plate (cellTop), on up over its +y end to swdTop: one opening for the cell, its
-  # connector, the plug and its leads, and the SWD holes; in the middle layer too
+  # the cell's opening in the top plate (cellTop), from fpcReach under the cell's middle, past its -y end over the
+  # e-paper's FFC, up to its +y end: one rectangle for the cell and the cable. The plate covers the cell's connector,
+  # the plug and the SWD holes
   battery_top:
     - what: rectangle
-      where: {ref: matrix_col0_row0, shift: [-24, (stackY - pocketLen / 2 + swdTop) / 2]}
-      size: [cellTop, swdTop - stackY + pocketLen / 2]
-  # the switchplate's opening over the cell's +y end for the same (units swdX, swdTop): from 1 mm into the cell's
-  # opening up to swdTop, from 2.05 mm in from the SWD holes to battery_top's outer edge
+      where: {ref: matrix_col0_row0, shift: [-24, stackY + (pocketLen / 2 - fpcReach) / 2]}
+      size: [cellTop, pocketLen / 2 + fpcReach]
+  # the switch and middle plates' opening over the cell's +y end for its connector, the plug and its leads, and the
+  # SWD holes' header (units swdX, swdTop): from 1 mm into the cell's opening up to swdTop, from 2.05 mm in from the
+  # SWD holes to the top plate's opening's outer edge
   cell_end:
     - what: rectangle
       where:
@@ -360,7 +365,7 @@ outlines:
       radius: __radius__
       where:
         ref: [matrix_col6_row0]
-        shift: [0.95kx, 1.25ky]
+        shift: [topRightStudX, 1.25ky]
     matrix_top_left:
       what: __what__
       radius: __radius__
@@ -400,16 +405,19 @@ outlines:
 
   # The case's outline: the board 8 mm out, but only topWall over the top edge at topY. A part's expand applies to the
   # whole outline so far, so the two are apart: expand_body, the board less its strip above 1ky + 3 from the inner
-  # edge to 3.4kx, 8 mm out, added to the whole board topWall out. The inner top corner, where the two would meet in a
-  # step, one round corner as the case's others are (8 mm round the board's 0.9 mm), over the corner's stud: a
-  # rectangle from the inner wall's face 18 mm in and from 10 mm under 1ky + 3 up to the top wall's face, its other
-  # corners' rounding inside the walls, so that the inner wall stays straight
+  # edge to the outer one, 8 mm out, added to the whole board topWall out. The two top corners, where the two would
+  # meet in a step, each one round corner as the case's others are (8 mm round the board's 0.9 mm), over the corner's
+  # stud: a rectangle from the side wall's face 18 mm in and from 10 mm under 1ky + 3 up to the top wall's face, its
+  # other corners' rounding inside the walls, so that the side walls stay straight
   expand_body:
     - name: board
     - operation: subtract
-      what: rectangle
-      where: {ref: matrix_col0_row0, shift: [(-1.75kx + 3.4kx) / 2, (1ky + 3 + topY) / 2 + 1]}
-      size: [3.4kx + 1.75kx + 2, topY - 1ky - 1]
+      what: polygon
+      points:
+        - {ref: matrix_col1_row0, shift: [-2.75kx - 1, 1ky + 3]}
+        - {ref: matrix_col1_row0, shift: [-2.75kx - 1, topY + 2]}
+        - {ref: matrix_col6_row0, shift: [0.8kx + 1, topY + 2]}
+        - {ref: matrix_col6_row0, shift: [0.8kx + 1, 1ky + 3]}
       expand: 8
   expand:
     - name: board
@@ -421,6 +429,13 @@ outlines:
       where:
         ref: matrix_col0_row0
         shift: [-1.75kx + 1, (1ky + 3 - 10 + topY + topWall) / 2]
+      size: [18, topY + topWall - 1ky - 3 + 10]
+      corner: 8.9
+    - operation: add
+      what: rectangle
+      where:
+        ref: matrix_col6_row0
+        shift: [0.8kx - 1, (1ky + 3 - 10 + topY + topWall) / 2]
       size: [18, topY + topWall - 1ky - 3 + 10]
       corner: 8.9
 
@@ -638,7 +653,7 @@ pcbs:
     modules:
       # the cell's connector: a JST PH socket (side entry, S2B-PH-K; pin 1 VBAT, pin 2 GND) by the cell's +y end, its
       # entry toward the cell, so that the cell's plug goes in from the battery opening, which goes on over the
-      # connector (outlines battery_top, cell_end)
+      # connector in the switch and middle plates (outlines.cell_end; the top plate covers it)
       battery-ph:
         what:
           github:
@@ -783,8 +798,9 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
       asym: source
-    # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down; on up over its
-    # connector and the SWD holes (MCU_J1, 8.5 mm tall), so that a probe reaches them from above
+    # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down; on past its -y end
+    # over the e-paper's FFC (unit fpcReach). The plate covers the cell's connector and the SWD holes (MCU_J1, 8.5 mm
+    # tall, in the switch and middle plates' opening)
     - what: outline
       name: battery_top
       extrude: 3
@@ -835,10 +851,9 @@ cases:
       operation: subtract
       expand: 0.5
       shift: [5, 0, 0]
-    # the cell's plug and leads in front of its connector, and the SWD holes' header: the top plate's opening over the
-    # cell's end
+    # the cell's connector, the plug and its leads in front of it, and the SWD holes' header, under the top plate
     - what: outline
-      name: battery_top
+      name: cell_end
       extrude: 5
       operation: subtract
     # 1 mm wider than right_top's: the edge of right_top's opening is the ledge the joystick retainer's hooks
@@ -935,17 +950,13 @@ cases:
       operation: subtract
     # the card's USB-C through the frame at the top edge: the plug's room and the room of the card's tongue under
     # the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
-    # case takes the footprints that match where they are) and the funnel
+    # case takes the footprints that match where they are), on into its funnel (usb_and_switch)
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
       side: back
-    - what: outline
-      name: card_usb
-      extrude: 5
-      operation: subtract
     - what: outline
       name: stud_mounting
       extrude: 5
@@ -979,13 +990,8 @@ cases:
       name: _tent_pegs
       extrude: 3
       operation: subtract
-    # the card's USB-C: the plug's funnel through the plate, and a pocket 0.6 deep (the plate 2.4 thick under it)
-    # under the receptacle's shell (Eco1.User in the card's footprint, 0.5 round it), 0.26 mm lower than the plate's
-    # top
-    - what: outline
-      name: card_usb
-      extrude: 3
-      operation: subtract
+    # the card's USB-C (its funnel in usb_and_switch): a pocket 0.6 deep (the plate 2.4 thick under it) under the
+    # receptacle's shell (Eco1.User in the card's footprint, 0.5 round it), 0.26 mm lower than the plate's top
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
       extrude: 0.6
