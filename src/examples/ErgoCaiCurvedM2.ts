@@ -218,20 +218,18 @@ points:
         z: 14.5
         tent: 24
         tilt: 6
-      # the thumb keys on the matrix's columns, as ErgoCai's (row5 their row): 13 lines a half, 6 rows and 7 columns
+      # the thumb keys on their own columns' nets, col0-col3, the matrix's columns nearest to them (row5 their row):
+      # 13 lines a half, 6 rows and 7 columns
       columns:
         col0:
-          key.column_net: col5
           rows:
             row5:
               shift: [0kx, 1kx]
         col1:
-          key.column_net: col6
           rows:
             row5:
               shift: [-1kx, -0kx]
         col2:
-          key.column_net: col4
           rows:
             row5:
               width: 2kx
@@ -239,7 +237,6 @@ points:
               shift: [-1kx, 0.5kx]
               tags: [long]
         col3:
-          key.column_net: col3
           rows:
             row5:
               width: 2kx
