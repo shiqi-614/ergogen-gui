@@ -1,9 +1,9 @@
 import {ConfigExample} from "./index";
 
-// ErgoCai with ErgoCai's M.2 card (the ErgoCai Curved M.2's: the nRF52840, the BQ24072 charger and the USB-C on it)
-// instead of the E73 module, in a low M.2 key E socket on the board's back along the top edge: the board loses the
-// charger and the USB receptacle, the case its USB opening over col3, and gets one in the top wall under the board, a
-// pocket in the bottom plate under the card's USB-C and a post under the card's antenna end
+// ErgoCai with ErgoCai's nRF52840 card (the nRF52840, the BQ24072 charger and the USB-C on it) instead of the E73
+// module, on the board's front along the top edge, its parts up, soldered on by its 2x25 1.27 mm header: the board
+// loses the charger and the USB receptacle, the case its USB opening over col3, and gets one in the top wall in front of
+// the card's USB-C, the switch plate an opening for the card and the middle plate one over its USB-C
 const ErgoCaiM2 : ConfigExample = {
     label: "ErgoCai M.2",
     author: "jinsongc",
@@ -150,16 +150,20 @@ units:
   # mm under the module's origin, the cell's middle, and the plates cut it 0.5 mm round, as the middle and switch
   # plates do the room itself (outlines.battery_top)
   fpcReach: 38 + 0.5
-  # ErgoCai's M.2 card on the board's back (modules.mcu, ErgoCai.modules mcu/M.2_ErgoCai_card), along the top edge
-  # from over the cell's axis across the first column: the socket (LOTES APCI0147-P001A, H2.3, SMD on the back like
-  # the rest) over the first row's hot-swap sockets, the card above it, its parts down, the card's bottom 0.5 mm under
-  # the board, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at
-  # [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL,
-  # so that its USB-C points up too. m2X: the pad of its standoff (6 mm round, 25 from the module's origin, toward the
-  # cell on the right half) 3.25 mm inside the board's inner edge; the left half's the same (its antenna end toward the
-  # cell there, its antenna's keep-out 3.25 mm inside the inner edge). m2Y: the socket's courtyard (6.35 under the
-  # module's origin; its escapes fan in under its housing, between its two rows of pads) 0.05 mm clear of the first
-  # row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0)
+  # ErgoCai's nRF52840 card on the board's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25), along the top
+  # edge from over the cell's axis across the first column: its parts up, its 2x25 1.27 mm male header (XKB
+  # X1321WV-2x25J-C30D23) soldered into the board and into the card, the header's 1 mm plastic between them (the card
+  # 9.0-9.8 over the case's bottom, its USB-C's top at 13.11), the header's holes over the first row's hot-swap
+  # sockets, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at [m2X, m2Y]
+  # from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that
+  # its USB-C points up too. Both where the M.2 card's module was (its card on the back, its parts down), so that the
+  # top edge stays where it was, the USB-C's mouth as far past it; this card is that one turned over, end for end, so
+  # its antenna and its USB-C are at the other ends: the USB-C 11 mm further along the top edge, toward the outer edge
+  # on the right half and toward the inner one on the left, its funnel with it. m2X: the right half's card's antenna
+  # end toward the cell, its keep-out (28 from the module's origin) 3.25 mm inside the board's inner edge; the left
+  # half's antenna end toward the outer edge. m2Y: the M.2 socket's courtyard was 0.05 mm clear of the
+  # first row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0); the header's on the back (0.87 under the
+  # module's origin) is 5.5 mm clear of them
   m2X: -2
   m2Y: 13.2
   m2R: -90
@@ -169,8 +173,9 @@ units:
   # The board's top edge from its inner edge to its outer one (outlines.board): one straight line topY over
   # matrix_col0_row0, the card's USB-C's mouth (16.5 from the module's origin) 2.55 mm past it, as the E73 board's
   # USB receptacle's was, and the switch at it too; so 0.5 mm past the card's back edge (13.45 from the module's
-  # origin): the card stays under the board, inside the frame round it (cases: right_gap); the corners' studs beside
-  # the inner and outer edges (topLeftStudX, topRightStudX)
+  # origin): only the card's tongue under its USB-C and the USB-C reach past the board, over the frame round it, in
+  # the switch plate's opening for the card (cases: right_switchplate); the corners' studs beside the inner and outer
+  # edges (topLeftStudX, topRightStudX)
   topY: m2Y + 16.5 - 2.55
   # The power switch in the middle of the top edge, over the fourth column, where the E73 board's USB receptacle was
   # (modules.power_switch; its funnel in switch_funnel)
@@ -709,25 +714,25 @@ pcbs:
           shift: [-9, -30]
           rotate: -90
         asym: source
-      # ErgoCai's M.2 card in its socket on the back (the module's footprints are on B.Cu already), the card's 0.5 mm
-      # standoff at its end toward the cell; its USB-C up through the top wall (units m2*)
+      # ErgoCai's nRF52840 card soldered on the front by its header (the module's footprints are on F.Cu already, the
+      # card's parts up); its USB-C up through the top wall (units m2*)
       mcu:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/M.2_ErgoCai_card/M.2_ErgoCai_card.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
         where:
           ref: matrix_col0_row0
           shift: [m2X, m2Y]
           rotate: m2R
         asym: source
-      # the left half's: the same module (a mirror image would need a mirrored socket), turned so that its USB-C
-      # points up too; there its antenna end is toward the inner edge and its standoff toward the outer one
+      # the left half's: the same module (a mirror image would need a mirrored card), turned so that its USB-C points
+      # up too; there its antenna end is toward the outer edge
       mcu-left:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/M.2_ErgoCai_card/M.2_ErgoCai_card.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
         where:
           ref: matrix_col0_row0
           shift: [m2XL, m2YL]
@@ -865,8 +870,15 @@ cases:
       extrude: 5
       operation: subtract
       layers: [User.2]
-      side: back
       cut: outline
+    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Eco1.User]
     - what: pcb
       expand: 1
       name: /modules.e-paper.EPM_H/
@@ -929,7 +941,15 @@ cases:
       extrude: 5
       operation: subtract
       layers: [User.2]
-      side: back
+      cut: outline
+    # the card on its header (Dwgs.User in the card's footprint: the card's outline and its USB-C's shell, closed
+    # shapes, 0.5 round them), on into its funnel (User.2, above)
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Dwgs.User]
       cut: outline
     # the power switch, with the room the lever needs: drawn on Dwgs.User in its footprint, over the whole part
     - what: pcb
@@ -964,26 +984,13 @@ cases:
       extrude: 5
       operation: subtract
       layers: [User.2]
-      side: back
       cut: outline
-    # the card's USB-C through the frame at the top edge: the plug's room and the room of the card's tongue under
-    # the USB-C, 13 mm wide (Dwgs.User in the card's footprint, on the back; both halves' cards, as the mirrored
-    # case takes the footprints that match where they are), on into its funnel (User.2, above)
-    - what: pcb
-      name: /modules.mcu(-left)?.MCU_CARD1/
-      extrude: 5
-      operation: subtract
-      layers: [Dwgs.User]
-      side: back
     - what: outline
       name: stud_mounting
       extrude: 5
       operation: subtract
 
-  # The bottom plate under the board, without the post under the card's antenna end: each half's own plate
-  # (right_bottom, left_bottom) adds it, as the left half's card is not the right one's mirror image (pcbs: modules:
-  # mcu-left), so its antenna end is at the other end than a mirror image's
-  _right_bottom_plate:
+  right_bottom:
     - what: outline
       name: expand
       extrude: 3
@@ -1002,7 +1009,6 @@ cases:
       extrude: 3
       operation: subtract
       layers: [User.2]
-      side: back
       cut: outline
     # the reset button's hole, under its plunger: drawn on Dwgs.User in its footprint, on the board's back, so it
     # goes where the module does
@@ -1017,28 +1023,6 @@ cases:
       name: _tent_pegs
       extrude: 3
       operation: subtract
-    # the card's USB-C (its funnel on User.2, above): a pocket 0.6 deep (the plate 2.4 thick under it) under the
-    # receptacle's shell (Eco1.User in the card's footprint, 0.5 round it), 0.26 mm lower than the plate's top
-    - what: pcb
-      name: /modules.mcu(-left)?.MCU_CARD1/
-      extrude: 0.6
-      shift: [0, 0, 2.4]
-      operation: subtract
-      expand: 0.5
-      layers: [Eco1.User]
-      side: back
-  right_bottom:
-    - what: case
-      name: _right_bottom_plate
-    # the post under the card's antenna end (Eco2.User in the card's footprint, 5 mm round): from the plate's top
-    # (3) to the card (5.1: the board's bottom at 6.4, the card 0.5 under it, 0.8 thick); no screw there, the socket's
-    # spring holds the card on it. It makes the plate 5.1 high, so the gap frame goes at 3 in the stacks
-    - what: pcb
-      name: /^ergo_cai_right.modules.mcu.MCU_CARD1$/
-      extrude: 2.1
-      shift: [0, 0, 3]
-      layers: [Eco2.User]
-      side: back
 
   # The same case for the side-read trackball (ErgoCai.modules trackball/PMW3610-side-pogo) on the mount: each layer
   # the joystick's, opened further round the mount's User.1 outline (the side module's board and ball seat)
@@ -1089,20 +1073,9 @@ cases:
     mirror:
       from: right_gap
 
-  _left_bottom_plate:
-    mirror:
-      from: _right_bottom_plate
-
   left_bottom:
-    - what: case
-      name: _left_bottom_plate
-    # the post under the card's antenna end (Eco2.User in the card's footprint, 5 mm round), as right_bottom's
-    - what: pcb
-      name: /^ergo_cai_left.modules.mcu-left.MCU_CARD1$/
-      extrude: 2.1
-      shift: [0, 0, 3]
-      layers: [Eco2.User]
-      side: back
+    mirror:
+      from: right_bottom
 
   # The tenting legs under the bottom plate, folded, for the tent assemblies: each leg (outlines._tent_*) laid flat,
   # turned on its edge and along its slot (rotate, about the leg's middle), and shifted so that its hole is on its
