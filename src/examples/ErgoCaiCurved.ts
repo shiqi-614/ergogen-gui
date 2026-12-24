@@ -115,18 +115,16 @@ units:
   pwrD: 16
   pwrTab: 1.1
   pwrTabW: 12
-  # the e-ink (ErgoCai.modules e-paper/2.13inch-pa, 2.13inch with a JST PA socket for its cable: 30 x 68.8, the socket
-  # on its back at the end its LED is at, its mouth to that end) on a level plate of its own inside col0 (points:
+  # the e-ink (ErgoCai.modules e-paper/2.13inch, with a JST PA socket for its cable: 30 x 68.8, the socket on its
+  # back at the end its LED is at, its mouth to that end) on a level plate of its own inside col0 (points:
   # epaper), epW x epD and epZ over the floor at its top, the module on four epPost M2 standoffs on it, the way round
   # the flat ErgoCai has it (not turned): its LED and its connector's end to the front, towards the user; the module
   # 1.8 mm to the back of the plate's middle: 2 mm of plate round it, and in front of it its cable's slot
   epW: 34
   epD: 76.4
   epZ: 32
-  epPost: 5
-  # the module's PA socket with its plug in reaches 6.2 mm under the module's board, 1.2 more than the standoffs: a
-  # pocket epPocket deep in the plate under them (epaper_pocket)
-  epPocket: 1.5
+  # epPost: the module's PA socket with its plug in reaches 6.2 mm under the module's board, so 0.8 mm over the plate
+  epPost: 7
   # the joystick (ErgoCai.modules joystick/Alpsalpine-pogo in its retainer, the flat ErgoCai's): on a level plate of
   # its own on the right half beside the thumbs (points: stick), stickW x stickD and stickZ over the floor at its top,
   # plateT thick as the flat ErgoCai's top layer, whose opening the retainer snaps into; the pogo seat (a small board:
@@ -348,14 +346,6 @@ outlines:
     - what: rectangle
       where: {ref: epaper, shift: [0, -34.9]}
       size: [11.6, 3.6]
-  # the pocket under the module's PA socket (EP_J1, on its back at its LED's end: the housing 24 wide from 16.85 to
-  # 25.75 from the module's middle, the plug 22 wide and 2.2 past the housing's mouth) and 0.5 round them; the plate's
-  # y is 1.8 less the module's (KiCad's y down), so 16.35 to 28.45 is -14.55 to -26.65 here, 2.45 clear of the front
-  # M2 holes
-  epaper_pocket:
-    - what: rectangle
-      where: {ref: epaper, shift: [0, -20.6]}
-      size: [25, 12.1]
   # the joystick's pogo seat, a fourth island of the right half's pcb, laid out where it goes (under the joystick's
   # plate, so only lifted: pcbs stick_*): the pogo mount (its courtyard 29.2 x 26.2), the PA socket and the two posts'
   # holes beside it
@@ -490,7 +480,8 @@ pcbs:
       # that its plug is 2.58 mm clear of col3_row1's board; at the other end 6 holes in a column for SWD and RESET
       # (3V3, SWDIO, SWDCK, RESET, GND, GND from the back). A foot (ctrlFoot*) in front of the carrier's inner end
       # reaches under the e-ink's plate, in front of the plate's back wall, with the e-ink's PA (S10B, 10 pins, the
-      # screen connector's order, 1-10 as its 10-pin FFC's: GND, 3V3, DIN, CLK, CS, DC, RST, BUSY, LED, GND; the
+      # screen connector's order, 1-10 as the flat ErgoCai's SCR_J1 (screen/screen-socket-pa) has them: GND, 3V3,
+      # DIN, CLK, CS, DC, RST, BUSY, LED, GND; the
       # module's own PA has them 10 to 1, so a flat cable joins pin k to the module's 11 - k), its mouth to the front,
       # its cable straight on under the plate to the module (on the carrier's front edge there is no room for it: the
       # right half's row of PAs takes 49 of the 58 mm the edge has). Three M2 holes on standoffs, each
@@ -813,8 +804,7 @@ cases:
       extrude: ctrlTop + 5.4 + 0.1
       shift: [0, 1, -ctrlLift - 0.1]
       operation: subtract
-    # the e-ink's plate: its four M2 holes (the screws up from under the plate into the standoffs), its cable's slot and
-    # the pocket under the module's PA socket
+    # the e-ink's plate: its four M2 holes (the screws up from under the plate into the standoffs) and its cable's slot
     - what: outline
       name: epaper_holes
       fold: epaper
@@ -826,12 +816,6 @@ cases:
       fold: epaper
       extrude: plateT + 0.2
       shift: [0, 0, -plateT - 0.1]
-      operation: subtract
-    - what: outline
-      name: epaper_pocket
-      fold: epaper
-      extrude: epPocket + 0.1
-      shift: [0, 0, -epPocket]
       operation: subtract
     # the joystick's plate (the right half's only: asym: source): the pogo seat's two posts, from the seat's top (13
     # under the plate's top) up into the plate, each with a hole 6.5 deep for an M2 self-tapping screw up through the
@@ -904,7 +888,7 @@ assemblies:
     pcb:
       name: curved_right
       fold: boardTop
-    # the e-ink module (ErgoCai.modules e-paper/2.13inch-pa, exported from KiCad with its models) on its standoffs, its
+    # the e-ink module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on its standoffs, its
     # board's bottom epPost over its plate, the way round the flat ErgoCai has it (its LED and its connector's end to the
     # front); the joystick module (joystick/Alpsalpine-pogo) and its retainer as the flat ErgoCai has them, 13 mm under
     # the plate's top the pogo seat's top as the flat ErgoCai's keyboard board's is: the module's board 3.8 over it, the
@@ -912,7 +896,7 @@ assemblies:
     # thumbs)
     parts:
       - name: e-paper
-        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch-pa/2.13inch-pa.glb"
+        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: epaper, shift: [0, 1.8]}
         z: epZ + epPost
       - name: joystick
@@ -942,7 +926,7 @@ assemblies:
       fold: boardTop
     parts:
       - name: e-paper
-        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch-pa/2.13inch-pa.glb"
+        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: epaper, shift: [0, 1.8]}
         z: epZ + epPost
       - name: trackball
@@ -963,7 +947,7 @@ assemblies:
       fold: boardTop
     parts:
       - name: e-paper
-        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch-pa/2.13inch-pa.glb"
+        model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: mirror_epaper, shift: [0, 1.8]}
         z: epZ + epPost
 `
