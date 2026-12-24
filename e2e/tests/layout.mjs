@@ -390,11 +390,11 @@ export const tests = [
             // when its button is clicked, and caught here instead of saved
             assert(await page.ev(`new Promise(done => {
                 HTMLAnchorElement.prototype.click = function () {
-                    fetch(this.href).then(r => r.text()).then(text => done(this.download === 'ErgoCai_raw.yaml' && text === ${config}));
+                    fetch(this.href).then(r => r.text()).then(text => done(this.download === 'ErgoCai M.2_raw.yaml' && text === ${config}));
                 };
                 setTimeout(() => done(false), 10000);
-                document.querySelector('button[title="Download ErgoCai_raw.yaml"]').click();
-            })`), 'ErgoCai_raw.yaml in Config & points should be the config in the editor');
+                document.querySelector('button[title="Download ErgoCai M.2_raw.yaml"]').click();
+            })`), "ErgoCai M.2_raw.yaml (the example's label) in Config & points should be the config in the editor");
         },
     },
     {

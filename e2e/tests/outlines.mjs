@@ -92,12 +92,13 @@ export const tests = [
             await pick(page, 'expand');
             const menu = `[...document.querySelectorAll('select')].find(s => s.title === 'the outline this part is made of')`;
             await page.until(`${menu}?.value === 'board'`, 30, 'the outline it is made of');
-            await page.choose(menu, 'cut');
-            await page.until(`jsyaml.load(${config}).outlines.expand[0].name === 'cut'`, 30, 'its outline to be written');
+            await page.choose(menu, 'pcb_board');
+            await page.until(`jsyaml.load(${config}).outlines.expand[0].name === 'pcb_board'`, 30, 'its outline to be written');
             await page.choose(menu, 'board');
             await page.until(`jsyaml.load(${config}).outlines.expand[0].name === 'board'`, 30, 'and back');
-            const box = `[...document.querySelectorAll('input[placeholder="0"]')].find(i => i.value === '8')`;
-            await page.until(`!!${box}`, 30, 'its expand of 8');
+            // ErgoCai M.2 expands it by the unit topWall
+            const box = `[...document.querySelectorAll('input[placeholder="0"]')].find(i => i.value === 'topWall')`;
+            await page.until(`!!${box}`, 30, 'its expand of topWall');
             await page.ev(`${box}.select()`);
             await page.type('6');
             await page.key('Enter', 'Enter', 13);
@@ -117,22 +118,22 @@ export const tests = [
             const boxes = `[...document.querySelectorAll('input.anchor')]`;
             const menus = `[...document.querySelectorAll('select.anchor')]`;
             // a polygon's point: its y (point 0's x and y are the first boxes), an expression kept as typed
-            await pick(page, 'usb_and_switch');
-            await page.until(`${boxes}.length >= 16 && ${menus}.length >= 8`, 30, 'the boxes of its points');
+            await pick(page, 'switch_funnel');
+            await page.until(`${boxes}.length >= 8 && ${menus}.length >= 4`, 30, 'the boxes of its points');
             await typeInto(`${boxes}[1]`, '1ky + 6 + funnelLip + funnelDepth');
-            await page.until(`jsyaml.load(${config}).outlines.usb_and_switch[0].points[0].shift[1] === '1ky + 6 + funnelLip + funnelDepth'`, 30, 'its y to be written');
+            await page.until(`jsyaml.load(${config}).outlines.switch_funnel[0].points[0].shift[1] === '1ky + 6 + funnelLip + funnelDepth'`, 30, 'its y to be written');
             // its ref, from the menu of points
             await page.choose(`${menus}[0]`, 'matrix_col2_row0');
-            await page.until(`jsyaml.load(${config}).outlines.usb_and_switch[0].points[0].ref === 'matrix_col2_row0'`, 30, 'its ref to be written');
+            await page.until(`jsyaml.load(${config}).outlines.switch_funnel[0].points[0].ref === 'matrix_col2_row0'`, 30, 'its ref to be written');
             // a point more, and that one deleted again
-            const count = `jsyaml.load(${config}).outlines.usb_and_switch[0].points.length`;
+            const count = `jsyaml.load(${config}).outlines.switch_funnel[0].points.length`;
             await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent === '+ Point').click()`);
             await page.until(`${count} === 5`, 30, 'a fifth point');
             await page.until(`!!document.querySelector('button[title="Delete point 4"]')`, 30, 'its row');
             await page.ev(`document.querySelector('button[title="Delete point 4"]').click()`);
             await page.until(`${count} === 4`, 30, 'the point to go');
-            // a template's part: the ref of its where, written as the list it was. ErgoCai has no template since its
-            // board lost the mounting holes, so the test adds the one it had
+            // a template's part: the ref of its where, written as the list it was: the test adds a template of its own,
+            // the mounting holes the first ErgoCai board had
             const template = [
                 '  _pcb_mounts:', '    $params: [__what__, __radius__]',
                 '    pcb_pos1:', '      what: __what__', '      radius: __radius__',
@@ -181,9 +182,9 @@ export const tests = [
         async run(page, {url}) {
             await freshApp(page, url);
             await openLayout(page);
-            await pick(page, 'usb_and_switch');
-            const parts = `jsyaml.load(${config}).outlines.usb_and_switch`;
-            const n = (await parsed(page)).outlines.usb_and_switch.length;
+            await pick(page, 'switch_funnel');
+            const parts = `jsyaml.load(${config}).outlines.switch_funnel`;
+            const n = (await parsed(page)).outlines.switch_funnel.length;
             await page.until(`[...document.querySelectorAll('button')].some(b => b.textContent === '+ Rectangle')`, 30, 'the add buttons');
             await page.press('+ Rectangle');
             await page.until(`${parts}.length === ${n + 1} && ${parts}[${n}].what === 'rectangle'`, 30, 'a rectangle at the end');

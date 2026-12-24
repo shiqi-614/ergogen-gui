@@ -20,18 +20,18 @@ export const tests = [
         name: 'examples: what is on show gives way to the layout editor in an example without it, and stays in one with it',
         async run(page, {url}) {
             await freshApp(page, url);
-            // ErgoCai's assembly ergocai_right: RowStaggerSplit has none of that name
+            // ErgoCai M.2's assembly ergocai_right: RowStaggerSplit has none of that name
             await openRow(page, 'Assemblies', 'ergocai_right');
             await page.until(`document.body.textContent.includes('Case (ergocai_right)')`, 120, 'the assembly with its case');
             await pickExample(page, 'RowStaggerSplit');
             await page.until(`!!${outlineMenu} && [...${outlineMenu}.options].some(o => o.value === 'left_board')`, 60, "the layout editor, with RowStaggerSplit's outlines");
-            // RowStaggerSplit's case right_middle: ErgoCai has one too, which takes its place
+            // RowStaggerSplit's case right_middle: ErgoCai M.2 has one too, which takes its place
             const showing = async () => `[...document.querySelectorAll('strong')].some(s => s.textContent.startsWith('right_middle: ${(await parsed(page)).cases.right_middle.length} parts'))`;
             await openRow(page, 'Cases', 'right_middle.stl');
             await page.until(await showing(), 120, "RowStaggerSplit's right_middle");
-            await pickExample(page, 'ErgoCai');
-            await page.until(`${config}.includes('ergo_cai_right')`, 30, 'ErgoCai in the editor');
-            await page.until(await showing(), 120, "ErgoCai's right_middle in its place");
+            await pickExample(page, 'ErgoCai M.2');
+            await page.until(`${config}.includes('ergo_cai_right')`, 30, 'ErgoCai M.2 in the editor');
+            await page.until(await showing(), 120, "ErgoCai M.2's right_middle in its place");
             assert(!(await page.ev(`!!${outlineMenu}`)), 'the case should stay on show, not the layout editor');
         },
     },

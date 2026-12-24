@@ -1,9 +1,10 @@
 import {ConfigExample} from "./index";
 
-// ErgoCai with ErgoCai's nRF52840 card (the nRF52840, the BQ24072 charger and the USB-C on it) instead of the E73
-// module, on the board's front along the top edge, its parts up, soldered on by its 2x25 1.27 mm header: the board
-// loses the charger and the USB receptacle, the case its USB opening over col3, and gets one in the top wall in front of
-// the card's USB-C, the switch plate an opening for the card and the middle plate one over its USB-C
+// ErgoCai with ErgoCai's nRF52840 card (the nRF52840, the BQ24072 charger and the USB-C on it) on the board's front
+// along the top edge, its parts up, soldered on by its 2x25 1.27 mm header, in place of the E73 module the first
+// ErgoCai had (that example is gone: every ErgoCai board takes the card now): the board has no charger and no USB
+// receptacle of its own, and the case an opening in the top wall in front of the card's USB-C, the switch plate an
+// opening for the card and the middle plate one over its USB-C
 const ErgoCaiM2 : ConfigExample = {
     label: "ErgoCai M.2",
     author: "jinsongc",
@@ -129,7 +130,8 @@ units:
   tentSideTabW: 3
   tentSideTabOut: 1.5
   # The battery stack on the board's inner side, its middle at [-24, stackY] from matrix_col0_row0: a wired 18650
-  # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the e-paper on its socket (modules.e-paper).
+  # (pcbs footprints.battery, ErgoCaiLib Battery_18650_Wired) and over it the screen module (the e-paper or an OLED)
+  # on the screen socket (modules.screen).
   # stackDown 0: where the old holder was; the strip above the cell's end holds its connector and the card's end, the
   # rest of the card being over the keys
   stackDown: 0
@@ -142,12 +144,12 @@ units:
   pocketHalf: sqrt(cellD * cellD / 4 - (cellD / 2 - 5) * (cellD / 2 - 5)) + 0.5
   pocketLen: cellL + 0.5
   # The top plate's opening, narrower than the cell: at the plate's underside, 15 mm over the cell's bottom, the cell
-  # is cellTop wide less 0.45 mm each side, so the plate's edges hold the cell down, and the e-paper's standoffs
-  # stand on solid plate
+  # is cellTop wide less 0.45 mm each side, so the plate's edges hold the cell down, and the screen module's
+  # standoffs stand on solid plate
   cellTop: 2 * sqrt(cellD * cellD / 4 - (15 - cellD / 2) * (15 - cellD / 2)) + 0.9
-  # That opening goes on past the cell's -y end over the e-paper's FFC, on its way down from the display to the socket
-  # on the board's back: the cable's room (Dwgs.User of EPM_FPC1 in ErgoCai.modules e-paper/2.13inch-socket) ends 38
-  # mm under the module's origin, the cell's middle, and the plates cut it 0.5 mm round, as the middle and switch
+  # That opening goes on past the cell's -y end over the screen module's FFC, on its way down from the module to the
+  # socket on the board's back: the cable's room (Dwgs.User of SCR_FPC1 in ErgoCai.modules screen/screen-socket) ends
+  # 38 mm under the module's origin, the cell's middle, and the plates cut it 0.5 mm round, as the middle and switch
   # plates do the room itself (outlines.battery_top)
   fpcReach: 38 + 0.5
   # ErgoCai's nRF52840 card on the board's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25), along the top
@@ -337,8 +339,8 @@ outlines:
     - operation: subtract
       name: battery_pocket
   # the cell's opening in the top plate (cellTop), from fpcReach under the cell's middle, past its -y end over the
-  # e-paper's FFC, up to its +y end: one rectangle for the cell and the cable. The plate covers the cell's connector,
-  # the plug and the SWD holes
+  # screen module's FFC, up to its +y end: one rectangle for the cell and the cable. The plate covers the cell's
+  # connector, the plug and the SWD holes
   battery_top:
     - what: rectangle
       where: {ref: matrix_col0_row0, shift: [-24, stackY + (pocketLen / 2 - fpcReach) / 2]}
@@ -669,11 +671,16 @@ pcbs:
           ref: [matrix_col0_row0]
           shift: [swdX, swdY]
           rotate: 0
-      e-paper:
+      # the screen socket over the cell, its FFC connector SCR_FPC1 by the cell's -y end, its entry toward the cell. It
+      # takes the e-paper module (ErgoCai.modules e-paper/2.13inch) or an OLED one (oled/2.23inch, or oled/0.96inch)
+      # by the same FFC, each on four M2 x 4 standoffs on the top plate where the socket's marks for it are (SCR_H5-8
+      # the e-paper's, SCR_H1-4 the OLEDs'; no holes in the board); the firmware finds which module is there by the
+      # e-paper's BUSY line (zmk-ergo-cai screen_detect). The module (assemblies, at_module) turns with the socket
+      screen:
         what: 
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "e-paper/2.13inch-socket/2.13inch-socket.kicad_pcb"
+            file: "screen/screen-socket/screen-socket.kicad_pcb"
         where:
           ref: [matrix_col0_row0]
           shift: [-24, stackY]
@@ -795,8 +802,8 @@ cases:
       layers: [Dwgs.User]
       asym: source
     # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down; on past its -y end
-    # over the e-paper's FFC (unit fpcReach). The plate covers the cell's connector and the SWD holes (MCU_J1, 8.5 mm
-    # tall, in the switch and middle plates' opening)
+    # over the screen module's FFC (unit fpcReach). The plate covers the cell's connector and the SWD holes (MCU_J1,
+    # 8.5 mm tall, in the switch and middle plates' opening)
     - what: outline
       name: battery_top
       extrude: 3
@@ -814,11 +821,14 @@ cases:
       extrude: 3
       operation: subtract
       layers: [Dwgs.User]
+    # the screen module's four M2 standoffs, screwed to the plate from under: their screws' holes, where the screen
+    # socket's SCR_H marks are (ErgoCaiLib MountingMark_M2, 2.2 mm on Dwgs.User), the e-paper's (SCR_H5-8) and the
+    # OLEDs' (SCR_H1-4) both: two holes 2 mm apart along the cell at each corner, one for each kind of module
     - what: pcb
-      name: /modules.e-paper.EPM_H/
+      name: /modules.screen.SCR_H/
       extrude: 3
       operation: subtract
-      layers: ["*.Cu"]
+      layers: [Dwgs.User]
 
   right_middle:
     - what: outline
@@ -879,15 +889,16 @@ cases:
       operation: subtract
       expand: 0.5
       layers: [Eco1.User]
+    # room for the heads of the screws that hold the screen module's standoffs to the top plate
     - what: pcb
       expand: 1
-      name: /modules.e-paper.EPM_H/
+      name: /modules.screen.SCR_H/
       extrude: 5
       operation: subtract
-      layers: ["*.Cu"]
-    # the e-paper FFC's way down to the slot in the board, in front of its socket on the back
+      layers: [Dwgs.User]
+    # the screen module's FFC's way down to the slot in the board, in front of its socket on the back
     - what: pcb
-      name: /modules.e-paper.EPM_FPC1/
+      name: /modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -958,7 +969,7 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /modules.e-paper.EPM_FPC1/
+      name: /modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -1158,20 +1169,25 @@ cases:
 # and one with the trackball on the keyboard board itself, a board of its own (ergo_cai_right_trackball):
 #   ergocai_right_trackball_board the trackball read from above, its sensor on the keyboard board, its seat in the
 #                                 joystick's case
+# Either half's screen socket takes the e-paper module or an OLED one, on the same FFC (the firmware finds which:
+# zmk-ergo-cai screen_detect). The others have the e-paper, these two the 2.23 inch OLED:
+#   ergocai_right_oled            the right half with the joystick, as ergocai_right
+#   ergocai_left_oled             the left half
 assemblies:
   ergocai_right:
     stack: [right_bottom, {name: right_gap, z: 3}, right_switchplate, right_middle, right_top]
     pcb:
       name: ergo_cai_right
       top: right_gap
-    # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on the e-paper
-    # socket's four holes, over the 18650 cell: its board's bottom at 25 mm, on 4 mm standoffs that stand on the top
-    # plate (its top at 21), the M2 screws coming up through the middle layer. Its lowest part, the FFC connector
-    # 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top at 21.8)
+    # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) over the 18650 cell,
+    # on four M2 x 4 standoffs where the screen socket's SCR_H5-8 marks are: its board's bottom at 25 mm, the
+    # standoffs on the top plate (its top at 21), screwed to it from under through the middle layer. Its lowest part,
+    # the FFC connector 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top
+    # at 21.8)
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       # the joystick module (ErgoCai.modules joystick/Alpsalpine-pogo, exported from KiCad with its models) on the
       # joystick mount: its board's bottom 3.8 mm over the pcb's top
@@ -1199,7 +1215,7 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       # the trackball module (ErgoCai.modules trackball/PMW3610-pogo) with its ball cup and 20 mm ball, turned half a
       # turn as the joystick is, its board on the cup's base 3.8 mm over the pcb
@@ -1216,7 +1232,7 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       # the side-read trackball module (ErgoCai.modules trackball/PMW3610-side-pogo, its cartridge and sensor board in
       # its model) as it is on the mount, not turned: its board's bottom at 11.8, on the base's 3.8 mm spacers
@@ -1233,22 +1249,54 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
+  ergocai_right_oled:
+    stack: [right_bottom, {name: right_gap, z: 3}, right_switchplate, right_middle, right_top]
+    pcb:
+      name: ergo_cai_right
+      top: right_gap
+    # the OLED module (ErgoCai.modules oled/2.23inch, exported from KiCad with its models; oled/0.96inch's model is
+    # the small one) on four M2 x 4 standoffs where the screen socket's SCR_H1-4 marks are, its board's bottom at 25
+    # mm, as the e-paper's is
+    parts:
+      - &oled
+        name: oled
+        model: "github:shiqi-614/ErgoCai.modules/oled/2.23inch/2.23inch.glb"
+        at_module: screen
+        z: 25
+      - name: joystick
+        model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
+        at_module: joystick
+        rotate: 180
+        z: 11.8
+      - name: retainer
+        model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/retainer/retainer.glb"
+        at_module: joystick
+        rotate: 180
+        z: 13.4
   ergocai_left:
     stack: [left_bottom, {name: left_gap, z: 3}, left_switchplate, left_middle, left_top]
     pcb:
       name: ergo_cai_left
       top: left_gap
-    # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on the e-paper
-    # socket's four holes, over the 18650 cell: its board's bottom at 25 mm, on 4 mm standoffs that stand on the top
-    # plate (its top at 21), the M2 screws coming up through the middle layer. Its lowest part, the FFC connector
-    # 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top at 21.8)
+    # the e-paper module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) over the 18650 cell,
+    # on four M2 x 4 standoffs where the screen socket's SCR_H5-8 marks are: its board's bottom at 25 mm, the
+    # standoffs on the top plate (its top at 21), screwed to it from under through the middle layer. Its lowest part,
+    # the FFC connector 2.1 mm under the board, is then 1.1 mm over a cellD cell lying on the bottom plate (its top
+    # at 21.8)
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
+  ergocai_left_oled:
+    stack: [left_bottom, {name: left_gap, z: 3}, left_switchplate, left_middle, left_top]
+    pcb:
+      name: ergo_cai_left
+      top: left_gap
+    parts:
+      - *oled
   # Each half with the tenting legs folded (cases *_tent_folded): the seats under the inner screws, the bumpers by
   # the outer edge. The case of legs hangs under the bottom plate, its bottom that far under the plate's underside
   # (z 0).
@@ -1266,7 +1314,7 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       - name: joystick
         model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
@@ -1307,7 +1355,7 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       # the left half's seats: the mirror images of the right half's, which are the other seat turned a half turn
       - name: tent-seat-top
@@ -1342,7 +1390,7 @@ assemblies:
       - &tent_side_right_epaper
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       - &tent_side_right_joystick
         name: joystick
@@ -1455,7 +1503,7 @@ assemblies:
       - &tent_side_left_epaper
         name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 25
       # the feet's blocks and legs, where their pivots are on the case's face (the right half's mirror images)
       - &tent_side_left_block_top

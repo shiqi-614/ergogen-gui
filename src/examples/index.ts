@@ -7,7 +7,6 @@ import Reviung41 from "./reviung41";
 import Tiny20 from "./tiny20";
 import Alpha from "./alpha";
 import Plank from "./plank";
-import ErgoCai from "./ErgoCai";
 import ErgoCaiCurvedM2 from "./ErgoCaiCurvedM2";
 import ErgoCaiM2 from "./ErgoCaiM2";
 import Flatfootfox from "./Flatfootfox";
@@ -41,7 +40,6 @@ const completeExamples = [
     Reviung41,
     Tiny20,
     Flatfootfox,
-    ErgoCai,
     ErgoCaiM2,
     RowStaggerSplit,
 ];

@@ -1,5 +1,6 @@
 // New and deleted pcbs and assemblies, from the project list's "+" and their own views
 import {assert, config, freshApp, parsed, pressNew, deleteFromList} from '../app.mjs';
+import {wait} from '../cdp.mjs';
 
 const dialogBox = placeholder => `document.querySelector('[role="dialog"] input[placeholder="${placeholder}"]')`;
 const check = (page, label) => page.ev(`[...document.querySelectorAll('[role="dialog"] .checks label')].find(l => l.textContent.trim().replace(/\\d+$/, '').trim() === ${JSON.stringify(label)}).querySelector('input').click()`);
@@ -52,15 +53,16 @@ export const tests = [
             await page.ev(`${dialogBox('assembly name')}.focus()`);
             await page.type('test_right');
             await page.choose(`document.querySelector('[role="dialog"] select[title="the pcb it holds"]')`, 'ergo_cai_right');
-            await check(page, 'right_bottom');
+            // cases whose left halves mirror them: ErgoCai M.2's left_bottom is a case of its own (its card's module is mcu-left)
+            await check(page, 'right_middle');
             await check(page, 'right_top');
-            await page.choose(`document.querySelector('[role="dialog"] select[title^="the case whose top"]')`, 'right_bottom');
+            await page.choose(`document.querySelector('[role="dialog"] select[title^="the case whose top"]')`, 'right_middle');
             await page.ev(`document.querySelector('[role="dialog"] input[title^="The same with"]').click()`);
-            // a module board on the e-paper socket, 30 mm up
+            // a module board on the screen socket, 30 mm up
             await page.press('+ Part');
             await page.ev(`document.querySelector('[role="dialog"] .part input[placeholder="name"]').focus()`);
             await page.type('panel');
-            await page.choose(`document.querySelector('[role="dialog"] .part select')`, 'e-paper');
+            await page.choose(`document.querySelector('[role="dialog"] .part select')`, 'screen');
             await page.ev(`document.querySelector('[role="dialog"] .part input.short').select()`);
             await page.type('30');
             await page.ev(`document.querySelector('[role="dialog"] .part input.model').focus()`);
@@ -68,10 +70,10 @@ export const tests = [
             await page.press('Add');
             await page.until(`!!jsyaml.load(${config}).assemblies.test_right`, 30, 'the new assembly');
             const {assemblies} = await parsed(page);
-            const parts = [{name: 'panel', model: 'github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb', at_module: 'e-paper', z: 30}];
-            assert(JSON.stringify(assemblies.test_right) === JSON.stringify({stack: ['right_bottom', 'right_top'], pcb: {name: 'ergo_cai_right', top: 'right_bottom'}, parts}),
+            const parts = [{name: 'panel', model: 'github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb', at_module: 'screen', z: 30}];
+            assert(JSON.stringify(assemblies.test_right) === JSON.stringify({stack: ['right_middle', 'right_top'], pcb: {name: 'ergo_cai_right', top: 'right_middle'}, parts}),
                 `test_right: ${JSON.stringify(assemblies.test_right)}`);
-            assert(JSON.stringify(assemblies.test_left) === JSON.stringify({stack: ['left_bottom', 'left_top'], pcb: {name: 'ergo_cai_left', top: 'left_bottom'}, parts}),
+            assert(JSON.stringify(assemblies.test_left) === JSON.stringify({stack: ['left_middle', 'left_top'], pcb: {name: 'ergo_cai_left', top: 'left_middle'}, parts}),
                 `test_left: ${JSON.stringify(assemblies.test_left)}`);
             await page.until(`!!document.querySelector('canvas')`, 180, 'its 3D view');
             await deleteFromList(page, 'Assemblies', 'test_right');
@@ -151,12 +153,18 @@ export const tests = [
             // the board placed by another case's top, and back
             const placed = `jsyaml.load(${config}).assemblies.ergocai_right.pcb.top`;
             const placeMenu = `[...document.querySelectorAll('select')].find(s => (s.title || '').startsWith('the case part whose top'))`;
-            await page.until(`!!${placeMenu}`, 180, 'the placement menu');
-            await page.choose(placeMenu, first);
-            await page.until(`${placed} === ${JSON.stringify(first)}`, 30, `the board level with ${first}`);
-            await page.until(`!!${placeMenu}`, 180, 'the placement menu again');
-            await page.choose(placeMenu, board);
-            await page.until(`${placed} === ${JSON.stringify(board)}`, 30, `the board back level with ${board}`);
+            // the menu can be one the 3D view is about to replace after the moves (ErgoCai M.2's stack takes a while to
+            // remake), its pick then lost: picked again until the config has it
+            const placeBy = async (name, what) => {
+                await page.until(`!!${placeMenu}`, 180, 'the placement menu');
+                for (let i = 0; i < 6 && !(await page.ev(`${placed} === ${JSON.stringify(name)}`)); i++) {
+                    if (await page.ev(`!!${placeMenu}`)) await page.choose(placeMenu, name);
+                    await wait(5000);
+                }
+                await page.until(`${placed} === ${JSON.stringify(name)}`, 1, what);
+            };
+            await placeBy(first, `the board level with ${first}`);
+            await placeBy(board, `the board back level with ${board}`);
         },
     },
 ];

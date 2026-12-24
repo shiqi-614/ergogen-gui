@@ -12,10 +12,12 @@ const RowStaggerSplit : ConfigExample = {
 # edge flush), the row's stagger plus that where it ends the row. The right half is not the left one mirrored (that
 # would stagger its rows the other way), so it is a zone of its own, on a pcb of its own. The right half has a B of
 # its own too, left of N, for whoever presses B with the right hand. Each half has a strip on its inner side with the
-# e-paper (ErgoCai.modules e-paper/2.13inch-socket) halfway down, stacked as on ErgoCai: the MCU on the board's back,
-# the 18650 (or a pouch cell on its JST connector) on its front, the e-paper module over the cell on four standoffs on
-# the top plate, their M2 screws coming up through the middle layer. The charger and the power switch are at the top
-# edge's inner end, by them. The case is ErgoCai's five layers.
+# screen socket (ErgoCai.modules screen/screen-socket: the e-paper module or an OLED one, by the same FFC) halfway
+# down, over the 18650 (or a pouch cell on its JST connector) on the board's front, the module on four standoffs on the
+# top plate, their M2 screws coming up through the middle layer. The controller is ErgoCai's nRF52840 card, as on
+# ErgoCai M.2 (the nRF52840, the charger and the USB-C on it), on the board's front along the top edge, its parts up,
+# soldered on by its 2x25 1.27 mm header, its USB-C up through the top wall; the power switch, between the charger's
+# output and the nRF52840's VDDH, at the top edge's inner end. The case is ErgoCai's five layers.
 units:
   kx: U                    # 19.05 mm, an ordinary keyboard's key pitch
   ky: U
@@ -31,18 +33,36 @@ units:
   # past the start of the right half's Space, the two strips, and 1kx (1.5kx since the right half's strip begins
   # beside Y, 0.5kx in from Space) between the boards
   splitGap: 2.25kx + strip + rightStrip
-  top: 1ky                 # how far above the number row's keys the strip with the USB port and the switch reaches
+  # ErgoCai's nRF52840 card on each half's front, along the top edge over the number row (modules.mcu,
+  # ErgoCai.modules mcu/ErgoCai_card_2x25, as on ErgoCai M.2), its parts up, soldered on by its 2x25 1.27 mm header,
+  # its USB-C up through the top wall where the USB port was: the module turned a quarter turn (rotate -90, as
+  # ErgoCai M.2's right half), its origin m2Usb from the USB-C's middle (toward the card's antenna end) and m2Y over
+  # the number row, as on ErgoCai M.2: the header's courtyard on the back (0.87 under the module's origin) 5.5 mm
+  # clear of the number row's hot-swap sockets' courtyards (6.8 over their keys' centres)
+  m2Usb: -5.5
+  m2Y: 13.2
+  # how far above the number row's keys the board's top edge is: the card's USB-C's mouth (16.5 from the module's
+  # origin) 2.55 mm past it, as on ErgoCai M.2; only the card's tongue under its USB-C and the USB-C reach past the
+  # board, over the frame round it, in the switch plate's opening for the card
+  top: m2Y + 16.5 - 2.55
+  # The card's SWD holes (modules.swd, ErgoCai.modules mcu/SWD_1x4_P2.54mm: MCU_J1, 1x4 2.54 mm; GND, 3.3V, SWD, SWC
+  # from the top) upright in the top strip beside the card's end away from its antenna, from the card module's
+  # origin: 6 mm past that end (25 from the origin), 6.75 over the origin. The switch and middle plates open 2 mm
+  # round them for a header (8.5 mm tall); the top plate covers it
+  swdX: 31
+  swdY: 6.75
   lip: 2.5                 # the board's edge this far past a key that has no key beyond it, clear of its diode's pads
-  # the inner strip's stack (the e-paper, the 18650 under it, the MCU) centred between the board's top and bottom
+  # the inner strip's stack (the screen module, the 18650 under it) centred between the board's top and bottom
   # edges: its centre this far above the bottom row (the top edge is 3ky + top above it, the bottom 1.5ky + lip below)
   paper: (1.5ky + top - lip) / 2
   # the case's screws (top and bottom plates) and the studs between (gap, switchplate, middle), as on ErgoCai
   screwSize: 1.05
   studSize: 1.75
-  # the funnel through the case wall in front of each half's USB port and power switch, as on ErgoCai: its half width
-  # where it starts (that of the room the plug and the lever need, the 11.2 mm Dwgs.User boxes of USB_J1 and BAT_SW1,
-  # which the switch plate cuts), its half width at the far end, how far out that is, and how far out from the board's
-  # edge it starts: the gap layer is a frame round the board, which that strip holds together
+  # the funnel through the case wall in front of each half's power switch, as on ErgoCai: its half width where it
+  # starts (that of the room the lever needs, the 11.2 mm Dwgs.User box of BAT_SW1, which the switch plate cuts), its
+  # half width at the far end, how far out that is, and how far out from the board's edge it starts: the gap layer is
+  # a frame round the board, which that strip holds together. The card's USB-C has one of the same shape, User.2 in
+  # the card's footprint
   funnelNarrow: 5.6
   funnelWide: 25
   funnelDepth: 10
@@ -151,8 +171,8 @@ points:
         num:
 
 outlines:
-  # each half's board, a rectangle: the keys, the strip above the number row (USB port, power switch, charger) and the
-  # strip on the inner side (e-paper, 18650, MCU); on the outer side the board ends lip past the keys
+  # each half's board, a rectangle: the keys, the strip above the number row (the card, the power switch) and the
+  # strip on the inner side (the screen, the 18650); on the outer side the board ends lip past the keys
   left_board:
     - what: polygon
       operation: stack
@@ -180,20 +200,10 @@ outlines:
           shift: [0.625kx + lip, -0.5ky - lip]
         - ref: right_c0_top
           shift: [-0.5kx - rightStrip, -3.5ky - lip]
-  # the funnels in front of the two USB ports and the two power switches, starting funnelLip out from the boards' top
-  # edge; each half's case cuts all four, the other half's are outside it. They are added: a half's two overlap at
-  # their far ends.
+  # the funnels in front of the two power switches, starting funnelLip out from the boards' top edge; each half's case
+  # cuts both, the other half's is outside it. The cards' USB-Cs have theirs in the card's footprint (User.2), which
+  # each half's case cuts where its card is.
   funnels:
-    - what: polygon
-      points:
-        - ref: left_c3_num
-          shift: [funnelWide, top + funnelLip + funnelDepth]
-        - ref: left_c3_num
-          shift: [funnelNarrow, top + funnelLip]
-        - ref: left_c3_num
-          shift: [-funnelNarrow, top + funnelLip]
-        - ref: left_c3_num
-          shift: [-funnelWide, top + funnelLip + funnelDepth]
     - what: polygon
       points:
         - ref: left_c5_bottom
@@ -204,16 +214,6 @@ outlines:
           shift: [0.5kx + strip / 2 - funnelNarrow, 3ky + top + funnelLip]
         - ref: left_c5_bottom
           shift: [0.5kx + strip / 2 - funnelWide, 3ky + top + funnelLip + funnelDepth]
-    - what: polygon
-      points:
-        - ref: right_c4_num
-          shift: [funnelWide, top + funnelLip + funnelDepth]
-        - ref: right_c4_num
-          shift: [funnelNarrow, top + funnelLip]
-        - ref: right_c4_num
-          shift: [-funnelNarrow, top + funnelLip]
-        - ref: right_c4_num
-          shift: [-funnelWide, top + funnelLip + funnelDepth]
     - what: polygon
       points:
         - ref: right_c0_top
@@ -227,7 +227,8 @@ outlines:
 
   # The case of each half, ErgoCai's five layers (cases, assemblies): the board grown by 8 mm, the gap a frame round
   # the board. Where its parts are screwed together: on that frame, 3 mm out from the board's corners and from the
-  # middle of its top edge (between the USB port and the power switch, 23.8 mm from the port) and of its bottom edge.
+  # middle of its top edge (between the card's USB-C and the power switch, 23.8 mm from the USB-C) and of its bottom
+  # edge.
   _left_mounts:
     $params: [__what__, __radius__]
     top_outer:
@@ -416,19 +417,28 @@ pcbs:
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [left_c0_bottom, left_c4_mods]
     modules:
-      # The stack in the inner strip, as on ErgoCai: the MCU on the back, 6 mm above the cell's and the e-paper's point,
-      # turned so that its antenna points toward the inner edge and as far out as it goes: the antenna keep-out, 11 mm
-      # from the module's centre, to the edge (the antenna kept clear of copper and of the other parts, as the
-      # module's manual asks); the 18650 on the front, centred under the e-paper.
+      # ErgoCai's nRF52840 card soldered on the front by its header (the module's footprints are on F.Cu already, the
+      # card's parts up), along the top edge over the number row, its USB-C where the USB port was, its antenna end
+      # toward the outer edge (units m2*)
       mcu:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/E73-2G4M08S1C/E73-2G4M08S1C.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
         where:
-          ref: left_c5_bottom
-          shift: [0.5kx + strip - 9.4, paper + 6]
+          ref: left_c3_num
+          shift: [m2Usb, m2Y]
           rotate: -90
+      # the card's SWD holes, beside its end away from the antenna (units swd*)
+      swd:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "mcu/SWD_1x4_P2.54mm/SWD_1x4_P2.54mm.kicad_pcb"
+        where:
+          ref: left_c3_num
+          shift: [m2Usb + swdX, m2Y + swdY]
+      # The stack in the inner strip, as on ErgoCai: the 18650 on the front, centred under the screen module
       battery:
         what:
           github:
@@ -448,29 +458,8 @@ pcbs:
         where:
           ref: left_c5_bottom
           shift: [0.5kx + strip / 2, paper + 42.5]
-      # on the back, above 6 and toward the strip, its VBAT side toward the cell's VBAT end, its OUT side toward the
-      # power switch
-      charger:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "battery/BQ24072_charger/BQ24072_charger.kicad_pcb"
-        where:
-          ref: left_c6_num
-          shift: [17.9, top - 9.25]
-          rotate: 0
-        side: back
-      # its mouth 2.55 mm past the board's top edge, 1.5 mm further out than on ErgoCai: the module's origin 1.2 mm
-      # inside the edge, its shield pads still 0.9 mm in
-      usb:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "usb/default_usb/default_usb.kicad_pcb"
-        where:
-          ref: left_c3_num
-          shift: [0, top - 1.2]
-      # straight above the battery, on its axis, at the top edge
+      # straight above the battery, on its axis, at the top edge: it switches the card's charger output (OUT) to the
+      # nRF52840's VDDH
       power_switch:
         what:
           github:
@@ -479,8 +468,8 @@ pcbs:
         where:
           ref: left_c5_bottom
           shift: [0.5kx + strip / 2, 3ky + top - 2.55]
-      # where ErgoCai has it from the MCU, 12 mm toward the keys and 46.5 mm down, beside the e-paper's FFC socket;
-      # its plunger over the hole in the bottom plate
+      # beside the screen socket's FFC connector, 12 mm toward the keys from the stack's axis and 40.5 mm under its
+      # middle; its plunger over the hole in the bottom plate
       reset:
         what:
           github:
@@ -488,16 +477,19 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where:
           ref: left_c5_bottom
-          shift: [0.5kx + strip / 2 - 12, paper + 6 - 46.5]
+          shift: [0.5kx + strip / 2 - 12, paper - 40.5]
           rotate: 180
-      # the e-paper's socket (ErgoCai.modules e-paper/2.13inch-socket: the panel module's 30.1 x 68.9 mm on four
-      # holes, its FFC down through a slot in the board to a socket on the back, 44.5 mm below the panel's centre),
-      # in the middle of the inner strip, halfway between the board's top and bottom edges
-      e-paper:
+      # the screen socket (ErgoCai.modules screen/screen-socket) over the 18650, in the middle of the inner strip,
+      # halfway between the board's top and bottom edges: the e-paper module (e-paper/2.13inch, 30 x 68.8) or an OLED
+      # one (oled/2.23inch or oled/0.96inch, 28 x 72) on four standoffs on the top plate where the socket's marks for
+      # it are (SCR_H5-8 the e-paper's, SCR_H1-4 the OLEDs'), its FFC down through a slot in the board to the
+      # connector on the back, 42.5 mm under the module's middle; the firmware finds which module is there by the
+      # e-paper's BUSY line (zmk-ergo-cai screen_detect)
+      screen:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "e-paper/2.13inch-socket/2.13inch-socket.kicad_pcb"
+            file: "screen/screen-socket/screen-socket.kicad_pcb"
         where:
           ref: left_c5_bottom
           shift: [0.5kx + strip / 2, paper]
@@ -541,17 +533,25 @@ pcbs:
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [right_c7_num, right_c6_home, right_c5_bottom, right_c0_mods]
     modules:
-      # the left half's parts the other way round: the stack in the inner strip beside Y, the charger and the power
-      # switch by 7
+      # the left half's parts the other way round: the stack in the inner strip beside Y, the power switch at its top;
+      # the card turned as the left half's, its USB-C where the USB port was, its antenna end toward the inner strip
       mcu:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/E73-2G4M08S1C/E73-2G4M08S1C.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
         where:
-          ref: right_c0_top
-          shift: [-0.5kx - rightStrip + 9.5, paper - 2ky + 6]
-          rotate: 90
+          ref: right_c4_num
+          shift: [m2Usb, m2Y]
+          rotate: -90
+      swd:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "mcu/SWD_1x4_P2.54mm/SWD_1x4_P2.54mm.kicad_pcb"
+        where:
+          ref: right_c4_num
+          shift: [m2Usb + swdX, m2Y + swdY]
       battery:
         what:
           github:
@@ -571,24 +571,6 @@ pcbs:
         where:
           ref: right_c0_top
           shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + 42.5]
-      charger:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "battery/BQ24072_charger/BQ24072_charger.kicad_pcb"
-        where:
-          ref: right_c1_num
-          shift: [-21, top - 11.45]
-          rotate: -0
-        side: back
-      usb:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "usb/default_usb/default_usb.kicad_pcb"
-        where:
-          ref: right_c4_num
-          shift: [0, top - 1.2]
       power_switch:
         what:
           github:
@@ -606,12 +588,12 @@ pcbs:
         where:
           ref: right_c0_top
           # 12 mm toward the keys, as on the left half
-          shift: [-0.5kx - rightStrip + strip / 2 + 12, paper - 2ky + 6 - 46.5]
-      e-paper:
+          shift: [-0.5kx - rightStrip + strip / 2 + 12, paper - 2ky - 40.5]
+      screen:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "e-paper/2.13inch-socket/2.13inch-socket.kicad_pcb"
+            file: "screen/screen-socket/screen-socket.kicad_pcb"
         where:
           ref: right_c0_top
           shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky]
@@ -644,12 +626,14 @@ cases:
       extrude: 3
       operation: subtract
       expand: 0.5
-    # the M2 screws of the e-paper's four standoffs, which stand on this plate
+    # the M2 screws of the screen module's four standoffs, which stand on this plate: the holes where the screen
+    # socket's SCR_H marks are (ErgoCaiLib MountingMark_M2, 2.2 mm on Dwgs.User), the e-paper's (SCR_H5-8) and the
+    # OLEDs' (SCR_H1-4) both, two holes 2 mm apart along the cell at each corner
     - what: pcb
-      name: /row_stagger_left.modules.e-paper.EPM_H/
+      name: /row_stagger_left.modules.screen.SCR_H/
       extrude: 3
       operation: subtract
-      layers: ["*.Cu"]
+      layers: [Dwgs.User]
   left_middle:
     - what: outline
       name: left_combo
@@ -665,7 +649,7 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_left.modules.(charger|battery)/
+      name: /row_stagger_left.modules.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -673,20 +657,42 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
-    # The way of the M2 screws up into the e-paper's standoffs on the top plate: this layer only lets them through, it
-    # holds nothing. Grown by 1.1, each hole cuts into the battery's opening (0.05 mm apart at 1, a wall no printer
-    # makes). ErgoCai widens its middle's battery opening by 5 mm toward the keys instead: there the keys' openings
-    # start 4.5 mm past the battery's, so the holes on that side cut that strip into pieces, and it is taken out.
-    # Here the strip between the holes and the keys is 12 mm or more, so it stays.
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
     - what: pcb
-      name: /row_stagger_left.modules.e-paper.EPM_H/
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
       extrude: 5
       operation: subtract
-      expand: 1.1
-      layers: ["*.Cu"]
-    # the e-paper FFC's way down to the slot in the board, in front of its socket on the back
+      layers: [User.2]
+      cut: outline
+    # the card's SWD holes: room for a header in them (8.5 mm tall), 2 mm round
     - what: pcb
-      name: /row_stagger_left.modules.e-paper.EPM_FPC1/
+      name: /row_stagger_left.modules.swd/
+      extrude: 5
+      operation: subtract
+      expand: 2
+    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    - what: pcb
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Eco1.User]
+    # The way of the M2 screws up into the screen module's standoffs on the top plate: this layer only lets them
+    # through, it holds nothing. Grown by 1.5, each pair of holes cuts into the battery's opening all along, its waist
+    # too (grown by 1, a wall 0.05 mm thick is left, a wall no printer makes; by 1.1 a sliver 0.19 mm thick and 1 mm
+    # long at the waist, loose from the plate). ErgoCai widens its middle's battery opening by 5 mm toward the keys
+    # instead: there the keys' openings start 4.5 mm past the battery's, so the holes on that side cut that strip into
+    # pieces, and it is taken out. Here the holes leave the keycaps' opening 1.5 mm of wall or more, so it stays.
+    - what: pcb
+      name: /row_stagger_left.modules.screen.SCR_H/
+      extrude: 5
+      operation: subtract
+      expand: 1.5
+      layers: [Dwgs.User]
+    # the screen module's FFC's way down to the slot in the board, in front of its connector on the back
+    - what: pcb
+      name: /row_stagger_left.modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -713,7 +719,7 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_left.modules.(charger|battery|jst-ph-battery-backup)/
+      name: /row_stagger_left.modules.(battery|jst-ph-battery-backup)/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -721,15 +727,36 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
-    # the power switch and the USB receptacle, with the room the lever and the plug need: drawn on Dwgs.User in their
-    # footprints, over the whole part
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
     - what: pcb
-      name: /row_stagger_left.modules.(usb.USB_J1|power_switch.BAT_SW1)/
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      cut: outline
+    # the card's SWD holes: room for a header in them (8.5 mm tall), 2 mm round
+    - what: pcb
+      name: /row_stagger_left.modules.swd/
+      extrude: 5
+      operation: subtract
+      expand: 2
+    # the card on its header (Dwgs.User in the card's footprint: the card's outline and its USB-C's shell, closed
+    # shapes, 0.5 round them), on into its funnel (User.2, above)
+    - what: pcb
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Dwgs.User]
+      cut: outline
+    # the power switch, with the room the lever needs: drawn on Dwgs.User in its footprint, over the whole part
+    - what: pcb
+      name: /row_stagger_left.modules.power_switch.BAT_SW1/
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_left.modules.e-paper.EPM_FPC1/
+      name: /row_stagger_left.modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -747,6 +774,13 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
+    - what: pcb
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      cut: outline
     - what: outline
       name: left_studs
       extrude: 5
@@ -770,6 +804,13 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
       side: back
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
+    - what: pcb
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 3
+      operation: subtract
+      layers: [User.2]
+      cut: outline
   right_top:
     - what: outline
       name: right_case
@@ -794,10 +835,10 @@ cases:
       operation: subtract
       expand: 0.5
     - what: pcb
-      name: /row_stagger_right.modules.e-paper.EPM_H/
+      name: /row_stagger_right.modules.screen.SCR_H/
       extrude: 3
       operation: subtract
-      layers: ["*.Cu"]
+      layers: [Dwgs.User]
   right_middle:
     - what: outline
       name: right_combo
@@ -813,7 +854,7 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_right.modules.(charger|battery)/
+      name: /row_stagger_right.modules.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -821,15 +862,36 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
-    # the M2 screws' way up into the standoffs, as on the left half
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
     - what: pcb
-      name: /row_stagger_right.modules.e-paper.EPM_H/
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
       extrude: 5
       operation: subtract
-      expand: 1.1
-      layers: ["*.Cu"]
+      layers: [User.2]
+      cut: outline
+    # the card's SWD holes: room for a header in them (8.5 mm tall), 2 mm round
     - what: pcb
-      name: /row_stagger_right.modules.e-paper.EPM_FPC1/
+      name: /row_stagger_right.modules.swd/
+      extrude: 5
+      operation: subtract
+      expand: 2
+    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    - what: pcb
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Eco1.User]
+    # the M2 screws' way up into the standoffs, as on the left half
+    - what: pcb
+      name: /row_stagger_right.modules.screen.SCR_H/
+      extrude: 5
+      operation: subtract
+      expand: 1.5
+      layers: [Dwgs.User]
+    - what: pcb
+      name: /row_stagger_right.modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -855,7 +917,7 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_right.modules.(charger|battery|jst-ph-battery-backup)/
+      name: /row_stagger_right.modules.(battery|jst-ph-battery-backup)/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -863,13 +925,35 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
     - what: pcb
-      name: /row_stagger_right.modules.(usb.USB_J1|power_switch.BAT_SW1)/
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      cut: outline
+    # the card's SWD holes: room for a header in them (8.5 mm tall), 2 mm round
+    - what: pcb
+      name: /row_stagger_right.modules.swd/
+      extrude: 5
+      operation: subtract
+      expand: 2
+    # the card on its header (Dwgs.User in the card's footprint: the card's outline and its USB-C's shell, closed
+    # shapes, 0.5 round them), on into its funnel (User.2, above)
+    - what: pcb
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      expand: 0.5
+      layers: [Dwgs.User]
+      cut: outline
+    - what: pcb
+      name: /row_stagger_right.modules.power_switch.BAT_SW1/
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_right.modules.e-paper.EPM_FPC1/
+      name: /row_stagger_right.modules.screen.SCR_FPC1/
       extrude: 5
       operation: subtract
       expand: 0.5
@@ -887,6 +971,13 @@ cases:
       name: funnels
       extrude: 5
       operation: subtract
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
+    - what: pcb
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 5
+      operation: subtract
+      layers: [User.2]
+      cut: outline
     - what: outline
       name: right_studs
       extrude: 5
@@ -909,6 +1000,13 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
       side: back
+    # the funnel in front of the card's USB-C: User.2 in the card's footprint
+    - what: pcb
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 3
+      operation: subtract
+      layers: [User.2]
+      cut: outline
 
 # How each half's case parts stack up round its board, from the bottom up: each part sits on the one below it, and
 # the board's top is level with the top of the gap, the frame it lies in.
@@ -919,11 +1017,11 @@ assemblies:
       name: row_stagger_left
       top: left_gap
     parts:
-      # the e-paper module (ErgoCai.modules e-paper/2.13inch) over the 18650 cell, on the socket's four holes: its
-      # board's bottom at 30 mm, on 9 mm standoffs on the top plate (its top at 21), as on ErgoCai
+      # the e-paper module (ErgoCai.modules e-paper/2.13inch) over the 18650 cell, on four standoffs where the screen
+      # socket's SCR_H5-8 marks are: its board's bottom at 30 mm, on 9 mm standoffs on the top plate (its top at 21)
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 30
   row_stagger_right:
     stack: [right_bottom, right_gap, right_switchplate, right_middle, right_top]
@@ -933,8 +1031,28 @@ assemblies:
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
-        at_module: e-paper
+        at_module: screen
         z: 30
+  # each half with the 2.23 inch OLED module (ErgoCai.modules oled/2.23inch; oled/0.96inch's model is the small one)
+  # in the e-paper's place, on the standoffs where the screen socket's SCR_H1-4 marks are, its board's bottom at 30 mm
+  row_stagger_left_oled:
+    stack: [left_bottom, left_gap, left_switchplate, left_middle, left_top]
+    pcb:
+      name: row_stagger_left
+      top: left_gap
+    parts:
+      - &oled
+        name: oled
+        model: "github:shiqi-614/ErgoCai.modules/oled/2.23inch/2.23inch.glb"
+        at_module: screen
+        z: 30
+  row_stagger_right_oled:
+    stack: [right_bottom, right_gap, right_switchplate, right_middle, right_top]
+    pcb:
+      name: row_stagger_right
+      top: right_gap
+    parts:
+      - *oled
 `
 };
 

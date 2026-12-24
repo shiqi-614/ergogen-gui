@@ -108,9 +108,9 @@ export const tests = [
         async run(page, {url}) {
             await freshApp(page, url);
             await editParts(page, 'Modules');
-            const before = await boardFootprint(page, 'USB_J1');
-            const shift = (await right(page)).modules.usb.where.shift;
-            const box = await page.titled('modules.usb:');
+            const before = await boardFootprint(page, 'RESRT_SW1');
+            const shift = (await right(page)).modules.reset.where.shift;
+            const box = await page.titled('modules.reset:');
             const scale = await pxPerMm(page);
             // every frame until the new board is on show: a board shown, no loading cover over it, and the corner note
             // that it is being updated
@@ -121,15 +121,15 @@ export const tests = [
                 window.__looking = requestAnimationFrame(look);
             }; look(); })()`);
             await page.drag(box, [box[0] + 40, box[1]]);
-            await waitForBoard(page, 'USB_J1', before);
+            await waitForBoard(page, 'RESRT_SW1', before);
             assert(await page.ev(`(() => { cancelAnimationFrame(window.__looking); return window.__blank })()`) === 0,
                 'the board should stay on show while the next one is made, with no loading cover');
             assert(await page.ev(`window.__updating`) > 0, 'a note should say the board is being updated');
             await page.until(`!document.body.textContent.includes('Updating the board…')`, 30, 'the note to go once the board is updated');
-            const after = await boardFootprint(page, 'USB_J1');
-            const moved = (await right(page)).modules.usb.where.shift;
-            near(after[0] - before[0], 40 / scale, 0.1, 'USB_J1 should move as far as the box was dragged');
-            near(after[1], before[1], 1e-6, 'USB_J1 should stay at the same height');
+            const after = await boardFootprint(page, 'RESRT_SW1');
+            const moved = (await right(page)).modules.reset.where.shift;
+            near(after[0] - before[0], 40 / scale, 0.1, 'RESRT_SW1 should move as far as the box was dragged');
+            near(after[1], before[1], 1e-6, 'RESRT_SW1 should stay at the same height');
             near(Number(moved[0]) - Number(shift[0]), after[0] - before[0], 0.01, 'the shift should change by the move');
         },
     },
@@ -143,8 +143,9 @@ export const tests = [
             await page.ev(`document.querySelector('input[placeholder="module name"]').focus()`);
             await page.type('e2e_mod');
             await page.press('Place');
-            const usb = await page.titled('modules.usb:');
-            await page.click([usb[0] - 40, usb[1] + 40]);
+            // on the board, below and left of the power switch (over the fourth column, by the top edge)
+            const spot = await page.titled('modules.power_switch:');
+            await page.click([spot[0] - 40, spot[1] + 40]);
             await page.until(`!!jsyaml.load(${config}).pcbs.ergo_cai_right.modules.e2e_mod`, 30, 'the new module');
             const added = (await right(page)).modules.e2e_mod.where;
             assert(typeof added.ref === 'string' && added.shift.length === 2, `it should be placed from a key: ${JSON.stringify(added)}`);
@@ -241,25 +242,25 @@ export const tests = [
         async run(page, {url}) {
             await freshApp(page, url);
             await editParts(page, 'Modules');
-            const before = await boardFootprint(page, 'USB_J1');
-            const where = (await right(page)).modules.usb.where;
-            await page.click(await page.titled('modules.usb:'));
-            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'usb to be picked');
+            const before = await boardFootprint(page, 'RESRT_SW1');
+            const where = (await right(page)).modules.reset.where;
+            await page.click(await page.titled('modules.reset:'));
+            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'reset to be picked');
             for (let i = 0; i < 3; i++) await arrow(page, 'ArrowRight');
             await arrow(page, 'ArrowUp', true);
-            await page.until(`(() => { const w = jsyaml.load(${config}).pcbs.ergo_cai_right.modules.usb.where; return Math.abs(Number(w.shift[1]) - ${Number(where.shift[1]) + 1}) < 1e-6 })()`,
-                30, 'usb to be moved');
-            const moved = (await right(page)).modules.usb.where;
+            await page.until(`(() => { const w = jsyaml.load(${config}).pcbs.ergo_cai_right.modules.reset.where; return Math.abs(Number(w.shift[1]) - ${Number(where.shift[1]) + 1}) < 1e-6 })()`,
+                30, 'reset to be moved');
+            const moved = (await right(page)).modules.reset.where;
             near(Number(moved.shift[0]), Number(where.shift[0]) + 0.3, 1e-6, 'three steps right are 0.3 mm');
-            await waitForBoard(page, 'USB_J1', before);
-            const after = await boardFootprint(page, 'USB_J1');
-            near(after[0] - before[0], 0.3, 1e-6, 'USB_J1 should move 0.3 mm right');
+            await waitForBoard(page, 'RESRT_SW1', before);
+            const after = await boardFootprint(page, 'RESRT_SW1');
+            near(after[0] - before[0], 0.3, 1e-6, 'RESRT_SW1 should move 0.3 mm right');
             near(after[1] - before[1], -1, 1e-6, 'and 1 mm up');
-            // then turned, about the module's point, which USB_J1 is not on: only its turn is checked
-            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 120, 'usb still picked');
+            // then turned (it is at 180), about the module's point, which RESRT_SW1 is not on: only its turn is checked
+            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 120, 'reset still picked');
             await page.key(']', 'BracketRight', 221);
-            await page.until(`jsyaml.load(${config}).pcbs.ergo_cai_right.modules.usb.where.rotate === -5`, 30, 'usb to be turned');
-            await page.until(`(() => { const f = ${viewer}?.board?.footprints.find(f => f.reference === 'USB_J1'); return f && Math.abs(f.at.rotation - (${before[2]} - 5)) < 1e-6 })()`, 120, 'USB_J1 to turn');
+            await page.until(`jsyaml.load(${config}).pcbs.ergo_cai_right.modules.reset.where.rotate === 175`, 30, 'reset to be turned');
+            await page.until(`(() => { const f = ${viewer}?.board?.footprints.find(f => f.reference === 'RESRT_SW1'); return f && Math.abs(f.at.rotation - (${before[2]} - 5)) < 1e-6 })()`, 120, 'RESRT_SW1 to turn');
         },
     },
     {
@@ -292,26 +293,26 @@ export const tests = [
                 await page.wheel(at, -120, CTRL);
                 await page.until(`${viewer}.viewport.camera.zoom > ${before.zoom * 1.05}`, 5, `Ctrl + wheel ${what} to zoom in`);
             };
-            const usb = await page.titled('modules.usb:');
-            await zoomsAt(usb, 'over the usb box');
+            const reset = await page.titled('modules.reset:');
+            await zoomsAt(reset, 'over the reset box');
             let before = await camera(page);
-            await page.wheel(await page.titled('modules.usb:'), 120);
-            await page.until(`Math.abs(${viewer}.viewport.camera.center.y - ${before.y}) > 1`, 5, 'the wheel over the usb box to scroll the board');
+            await page.wheel(await page.titled('modules.reset:'), 120);
+            await page.until(`Math.abs(${viewer}.viewport.camera.center.y - ${before.y}) > 1`, 5, 'the wheel over the reset box to scroll the board');
             before = await camera(page);
-            const at = await page.titled('modules.usb:');
+            const at = await page.titled('modules.reset:');
             await page.drag(at, [at[0] + 80, at[1]], {button: 'right'});
-            await page.until(`Math.abs(${viewer}.viewport.camera.center.x - ${before.x}) > 1`, 5, 'a right-button drag over the usb box to pan the board');
+            await page.until(`Math.abs(${viewer}.viewport.camera.center.x - ${before.x}) > 1`, 5, 'a right-button drag over the reset box to pan the board');
             assert(!(await page.ev(`!!document.querySelector('svg polygon.module.chosen')`)), 'the right button should pick nothing');
             // after an edit the board is made again, in a new KiCanvas: it zooms at once, with no click on it first
-            await page.click(await page.titled('modules.usb:'));
-            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'usb to be picked');
-            const fp = await boardFootprint(page, 'USB_J1');
+            await page.click(await page.titled('modules.reset:'));
+            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'reset to be picked');
+            const fp = await boardFootprint(page, 'RESRT_SW1');
             await arrow(page, 'ArrowRight');
-            await waitForBoard(page, 'USB_J1', fp);
+            await waitForBoard(page, 'RESRT_SW1', fp);
             const bare = await bareSpot(page);
             assert(bare, 'there should be a point of the board with nothing over it');
             await zoomsAt(bare, 'on the board, beside the boxes,');
-            await zoomsAt(await page.titled('modules.usb:'), 'over the usb box');
+            await zoomsAt(await page.titled('modules.reset:'), 'over the reset box');
             await page.press('Footprints');
             await page.until(`document.querySelectorAll('svg polygon.footprint').length > 30`, 10, 'the footprints\' boxes');
             await zoomsAt(await reachableTitled(page, 'footprints.keys1'), 'over a key');
@@ -321,8 +322,8 @@ export const tests = [
         name: 'pcb: a module inside a bigger module\'s box is picked where it is, and a click again picks the one under it',
         async run(page, {url}) {
             await freshApp(page, url);
-            // RowStaggerSplit's inner strip: the MCU, on the back, inside the boxes of the 18650 and of the e-paper, which
-            // comes last in the config
+            // RowStaggerSplit's inner strip: the 18650, on the front, inside the box of the screen socket, which comes
+            // last in the config
             await page.click(await page.center(`document.querySelector('.example-menu__control')`, 'the example menu'));
             await page.click(await page.center(`[...document.querySelectorAll('.example-menu__option')].find(o => o.textContent === 'RowStaggerSplit')`, 'RowStaggerSplit'));
             await page.until(`${config}.includes('row_stagger_left')`, 30, 'RowStaggerSplit in the editor');
@@ -331,19 +332,19 @@ export const tests = [
             await openPcb(page, 'row_stagger_left');
             await page.press('Edit parts');
             await page.press('Modules');
-            const mcu = await page.titled('modules.mcu:');
+            const cell = await page.titled('modules.battery:');
             const picked = `document.querySelector('svg polygon.module.chosen')?.querySelector('title').textContent.split(':')[0]`;
-            // the smallest first, then each one under it, and round again
-            for (const next of ['mcu', 'battery', 'e-paper', 'mcu']) {
-                await page.click(mcu);
-                await page.until(`${picked} === ${JSON.stringify(`modules.${next}`)}`, 10, `a click on the MCU's middle to pick ${next}, not ${await page.ev(picked)}`);
+            // the smallest first, then the one under it, and round again
+            for (const next of ['battery', 'screen', 'battery']) {
+                await page.click(cell);
+                await page.until(`${picked} === ${JSON.stringify(`modules.${next}`)}`, 10, `a click on the cell's middle to pick ${next}, not ${await page.ev(picked)}`);
             }
-            // picked, it is dragged from where it is, and the e-paper over it stays
+            // picked, it is dragged from where it is, and the screen socket over it stays
             const modules = async () => (await parsed(page)).pcbs.row_stagger_left.modules;
             const before = await modules();
-            await page.drag(mcu, [mcu[0], mcu[1] + 40]);
-            await page.until(`JSON.stringify(jsyaml.load(${config}).pcbs.row_stagger_left.modules.mcu.where.shift) !== ${JSON.stringify(JSON.stringify(before.mcu.where.shift))}`, 30, 'the MCU to be moved');
-            assert(JSON.stringify((await modules())['e-paper'].where) === JSON.stringify(before['e-paper'].where), 'the e-paper should stay where it is');
+            await page.drag(cell, [cell[0], cell[1] + 40]);
+            await page.until(`JSON.stringify(jsyaml.load(${config}).pcbs.row_stagger_left.modules.battery.where.shift) !== ${JSON.stringify(JSON.stringify(before.battery.where.shift))}`, 30, 'the cell to be moved');
+            assert(JSON.stringify((await modules()).screen.where) === JSON.stringify(before.screen.where), 'the screen socket should stay where it is');
         },
     },
     {
@@ -351,16 +352,16 @@ export const tests = [
         async run(page, {url}) {
             await freshApp(page, url);
             await editParts(page, 'Modules');
-            await page.click(await page.titled('modules.usb:'));
-            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'usb to be picked');
+            await page.click(await page.titled('modules.reset:'));
+            await page.until(`!!document.querySelector('svg polygon.module.chosen')`, 10, 'reset to be picked');
             const scale = await pxPerMm(page);
-            // the usb box's left edge on screen, from where the board's origin is (a new board settles its view by a pixel
+            // the reset box's left edge on screen, from where the board's origin is (a new board settles its view by a pixel
             // or so as it comes), null while the box is not drawn
             const left = `(() => { const box = document.querySelector('svg polygon.module.chosen'); const v = ${viewer};
                 return box ? box.getBoundingClientRect().left - v.viewport.camera.world_to_screen({x: 0, y: 0}).x - v.canvas.getBoundingClientRect().left : null })()`;
-            // every frame from the edit on, the box is where the edit put it, until the board made again has USB_J1 there too
+            // every frame from the edit on, the box is where the edit put it, until the board made again has RESRT_SW1 there too
             const moves = async (edit, dx, what) => {
-                const fp = await boardFootprint(page, 'USB_J1');
+                const fp = await boardFootprint(page, 'RESRT_SW1');
                 const to = await page.ev(left) + dx * scale;
                 await page.ev(`(() => { window.__frames = []; const look = () => {
                     window.__frames.push([performance.now(), ${left}]);
@@ -368,17 +369,17 @@ export const tests = [
                 }; look(); })()`);
                 await edit();
                 const done = await page.ev(`performance.now()`);
-                await waitForBoard(page, 'USB_J1', fp);
+                await waitForBoard(page, 'RESRT_SW1', fp);
                 await page.until(`!document.body.textContent.includes('Updating the board…')`, 60, 'the board to be updated');
                 const frames = (await page.ev(`(() => { cancelAnimationFrame(window.__watching); return window.__frames })()`)).filter(([t]) => t >= done);
                 const off = frames.filter(([, x]) => x === null || Math.abs(x - to) > 1.5);
-                assert(frames.length > 5 && !off.length, `${what}: from the edit on the usb box should be at ${to.toFixed(1)}; ${off.length} of ${frames.length} frames had it at ${JSON.stringify([...new Set(off.map(([, x]) => x === null ? null : +x.toFixed(1)))].slice(0, 5))}`);
-                near((await boardFootprint(page, 'USB_J1'))[0] - fp[0], dx, 0.06, `${what}: USB_J1 should be where the box went`);
-                // and once the view has settled, the box is where the board has USB_J1
-                await page.until(`Math.abs(${left} - ${to}) < 0.6`, 5, `${what}: the box to be where the board has USB_J1`);
+                assert(frames.length > 5 && !off.length, `${what}: from the edit on the reset box should be at ${to.toFixed(1)}; ${off.length} of ${frames.length} frames had it at ${JSON.stringify([...new Set(off.map(([, x]) => x === null ? null : +x.toFixed(1)))].slice(0, 5))}`);
+                near((await boardFootprint(page, 'RESRT_SW1'))[0] - fp[0], dx, 0.06, `${what}: RESRT_SW1 should be where the box went`);
+                // and once the view has settled, the box is where the board has RESRT_SW1
+                await page.until(`Math.abs(${left} - ${to}) < 0.6`, 5, `${what}: the box to be where the board has RESRT_SW1`);
             };
             await moves(async () => { for (let i = 0; i < 3; i++) await arrow(page, 'ArrowRight', true); }, 3, 'three steps of 1 mm');
-            const box = await page.titled('modules.usb:');
+            const box = await page.titled('modules.reset:');
             await moves(() => page.drag(box, [box[0] - 40, box[1]]), -40 / scale, 'a drag');
             const input = `[...document.querySelectorAll('label.field')].find(l => l.textContent.startsWith('Shift X'))?.querySelector('input')`;
             await page.until(`!!${input}`, 10, 'the x box');
