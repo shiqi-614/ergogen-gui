@@ -5,8 +5,8 @@ import {ConfigExample} from "./index";
 // ErgoCai had (that example is gone: every ErgoCai board takes the card now): the board has no charger and no USB
 // receptacle of its own, and the case an opening in the top wall in front of the card's USB-C, the switch plate an
 // opening for the card and the middle plate one over its USB-C
-const ErgoCaiM2 : ConfigExample = {
-    label: "ErgoCai M.2",
+const ErgoCai : ConfigExample = {
+    label: "ErgoCai",
     author: "jinsongc",
     value: `
 units:
@@ -1595,4 +1595,4 @@ assemblies:
 `
 };
 
-export default ErgoCaiM2;
+export default ErgoCai;

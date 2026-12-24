@@ -96,7 +96,7 @@ export const tests = [
             await page.until(`jsyaml.load(${config}).outlines.expand[0].name === 'pcb_board'`, 30, 'its outline to be written');
             await page.choose(menu, 'board');
             await page.until(`jsyaml.load(${config}).outlines.expand[0].name === 'board'`, 30, 'and back');
-            // ErgoCai M.2 expands it by the unit topWall
+            // ErgoCai expands it by the unit topWall
             const box = `[...document.querySelectorAll('input[placeholder="0"]')].find(i => i.value === 'topWall')`;
             await page.until(`!!${box}`, 30, 'its expand of topWall');
             await page.ev(`${box}.select()`);

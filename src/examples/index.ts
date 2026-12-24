@@ -7,8 +7,8 @@ import Reviung41 from "./reviung41";
 import Tiny20 from "./tiny20";
 import Alpha from "./alpha";
 import Plank from "./plank";
-import ErgoCaiCurvedM2 from "./ErgoCaiCurvedM2";
-import ErgoCaiM2 from "./ErgoCaiM2";
+import ErgoCaiCurved from "./ErgoCaiCurved";
+import ErgoCai from "./ErgoCai";
 import Flatfootfox from "./Flatfootfox";
 import RowStaggerSplit from "./RowStaggerSplit";
 
@@ -40,13 +40,13 @@ const completeExamples = [
     Reviung41,
     Tiny20,
     Flatfootfox,
-    ErgoCaiM2,
+    ErgoCai,
     RowStaggerSplit,
 ];
 
 // keyboards whose keys are bent into 3D (points.zones.*.curve), their cases a shell round them
 const curvedExamples = [
-    ErgoCaiCurvedM2,
+    ErgoCaiCurved,
 ];
 
 const miscExamples = [

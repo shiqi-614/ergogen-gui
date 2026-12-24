@@ -35,16 +35,16 @@ export const tests = [
                 options: [...g.querySelectorAll('.example-menu__option')].map(o => o.textContent),
             }))`);
             const curved = groups.find(g => g.heading === 'Curved (3D)');
-            assert(JSON.stringify(curved?.options) === '["ErgoCai Curved M.2"]', `the Curved (3D) group: ${JSON.stringify(groups)}`);
-            assert(groups.filter(g => g.options.includes('ErgoCai Curved M.2')).length === 1, 'ErgoCai Curved M.2 in no other group');
+            assert(JSON.stringify(curved?.options) === '["ErgoCai Curved"]', `the Curved (3D) group: ${JSON.stringify(groups)}`);
+            assert(groups.filter(g => g.options.includes('ErgoCai Curved')).length === 1, 'ErgoCai Curved in no other group');
         },
     },
     {
-        name: "curve: in ErgoCai Curved M.2 both halves' carriers lie along the back wall: ErgoCai's card on its 2x25 1.27 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; a JST PA for the battery lead at one end, set back, six SWD holes at the other, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PA for the lead at each front corner, its mouth to the front, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
+        name: "curve: in ErgoCai Curved both halves' carriers lie along the back wall: ErgoCai's card on its 2x25 1.27 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; a JST PA for the battery lead at one end, set back, six SWD holes at the other, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PA for the lead at each front corner, its mouth to the front, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
         async run(page, {url}) {
             await freshApp(page, url);
-            await pickExample(page, 'ErgoCai Curved M.2');
-            await page.until(`${config}.includes('ErgoCai_card_2x25')`, 30, 'ErgoCai Curved M.2 in the editor');
+            await pickExample(page, 'ErgoCai Curved');
+            await page.until(`${config}.includes('ErgoCai_card_2x25')`, 30, 'ErgoCai Curved in the editor');
             const halves = await page.ev(`(async () => {
                 const c = jsyaml.load(${config});
                 const input = Object.fromEntries(['points', 'units', 'variables', 'outlines', 'pcbs'].map(k => [k, c[k]]));
@@ -139,11 +139,11 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved M.2 the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin JST PA, its mouth to the plate's back, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front, the cable's slot in front of it), the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
+        name: "curve: in ErgoCai Curved the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin JST PA, its mouth to the plate's back, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front, the cable's slot in front of it), the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
         async run(page, {url}) {
             await freshApp(page, url);
-            await pickExample(page, 'ErgoCai Curved M.2');
-            await page.until(`${config}.includes('curved_right')`, 30, 'ErgoCai Curved M.2 in the editor');
+            await pickExample(page, 'ErgoCai Curved');
+            await page.until(`${config}.includes('curved_right')`, 30, 'ErgoCai Curved in the editor');
             const u = (await parsed(page)).units;
             const got = await page.ev(`(async () => {
                 const c = jsyaml.load(${config});
@@ -214,8 +214,8 @@ export const tests = [
         name: "curve: on a curved zone the Hand panel fits each finger's column's curve.column and curve.lift to the knuckles' height, and writes them in",
         async run(page, {url}) {
             await freshApp(page, url);
-            await pickExample(page, 'ErgoCai Curved M.2');
-            await page.until(`${config}.includes('curved_right')`, 30, 'ErgoCai Curved M.2 in the editor');
+            await pickExample(page, 'ErgoCai Curved');
+            await page.until(`${config}.includes('curved_right')`, 30, 'ErgoCai Curved in the editor');
             await openLayout(page);
             await page.press('Hand');
             await page.press('Recommend');

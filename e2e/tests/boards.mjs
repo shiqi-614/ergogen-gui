@@ -53,7 +53,7 @@ export const tests = [
             await page.ev(`${dialogBox('assembly name')}.focus()`);
             await page.type('test_right');
             await page.choose(`document.querySelector('[role="dialog"] select[title="the pcb it holds"]')`, 'ergo_cai_right');
-            // cases whose left halves mirror them: ErgoCai M.2's left_bottom is a case of its own (its card's module is mcu-left)
+            // cases whose left halves mirror them: ErgoCai's left_bottom is a case of its own (its card's module is mcu-left)
             await check(page, 'right_middle');
             await check(page, 'right_top');
             await page.choose(`document.querySelector('[role="dialog"] select[title^="the case whose top"]')`, 'right_middle');
@@ -153,7 +153,7 @@ export const tests = [
             // the board placed by another case's top, and back
             const placed = `jsyaml.load(${config}).assemblies.ergocai_right.pcb.top`;
             const placeMenu = `[...document.querySelectorAll('select')].find(s => (s.title || '').startsWith('the case part whose top'))`;
-            // the menu can be one the 3D view is about to replace after the moves (ErgoCai M.2's stack takes a while to
+            // the menu can be one the 3D view is about to replace after the moves (ErgoCai's stack takes a while to
             // remake), its pick then lost: picked again until the config has it
             const placeBy = async (name, what) => {
                 await page.until(`!!${placeMenu}`, 180, 'the placement menu');

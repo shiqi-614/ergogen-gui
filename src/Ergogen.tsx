@@ -19,7 +19,7 @@ import {ConfigOption, exampleOptions } from "./examples";
 import {colors, radius, shadow} from "./ui/theme";
 import Select, {StylesConfig} from "react-select";
 import yaml from "js-yaml";
-import ErgoCaiM2 from "./examples/ErgoCaiM2";
+import ErgoCai from "./examples/ErgoCai";
 
 // fills the screen below the header: 100vh minus the header (4rem) and the split padding (2rem)
 const EditorContainer = styled.div`
@@ -202,7 +202,7 @@ const DownloadsPane = styled.div`
 
 const Ergogen = () => {
     const [previewKey, setPreviewKey] = useState("demo.svg");
-    const [selectedOption, setSelectedOption] = useState<ConfigOption|null>(ErgoCaiM2);
+    const [selectedOption, setSelectedOption] = useState<ConfigOption|null>(ErgoCai);
     const configContext = useConfigContext();
     const t = useT();
     const [isProcessing, setIsProcessing] = useState(false);
