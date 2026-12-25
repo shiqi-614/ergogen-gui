@@ -12,10 +12,11 @@ const RowStaggerSplit : ConfigExample = {
 # edge flush), the row's stagger plus that where it ends the row. The right half is not the left one mirrored (that
 # would stagger its rows the other way), so it is a zone of its own, on a pcb of its own. The right half has a B of
 # its own too, left of N, for whoever presses B with the right hand. Each half has a strip on its inner side with the
-# screen socket (ErgoCai.modules screen/screen-socket: the e-paper module or an OLED one, by the same FFC) in its
-# lower part, over the 18650 (or a pouch cell on its JST connector) on the board's front, the module on four standoffs
-# on the top plate, their M2 screws coming up through the middle layer. The controller is ErgoCai's nRF52840 card, as
-# on ErgoCai M.2 (the nRF52840, the charger and the USB-C on it), on the board's front above that stack, along the top
+# screen module (the e-paper module or an OLED one) in its lower part, over the 18650 (or a pouch cell on its JST
+# connector) on the board's front, the module on four standoffs on the top plate, their M2 screws coming up through
+# the middle layer, its cable down to a JST PA socket on the board's front under that stack, as on ErgoCai. The
+# controller is ErgoCai's nRF52840 card, as on ErgoCai (the nRF52840, the charger and the USB-C on it), on the
+# board's front above that stack, along the top
 # edge, its parts up, soldered on by its 2x25 1.27 mm header, its USB-C up through the top wall; the power switch,
 # between the charger's output and the nRF52840's VDDH, at the top edge above the number row (over 3 on the left
 # half, over 0 on the right). The case is ErgoCai's five layers.
@@ -32,9 +33,9 @@ units:
   # (from the board's middle down) could not be pressed; the e-paper stays strip / 2 from the inner edge, so 1.4 mm
   # clear of Space's keycap and 6.2 mm of B's
   rightStrip: strip + 8.5
-  # ErgoCai's nRF52840 card on each half's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25, as on ErgoCai
-  # M.2), its parts up, soldered on by its 2x25 1.27 mm header: across the inner strip's top, above the stack, its
-  # USB-C up through the top wall; the module turned a quarter turn (rotate -90, as ErgoCai M.2's right half), so its
+  # ErgoCai's nRF52840 card on each half's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25, as on
+  # ErgoCai), its parts up, soldered on by its 2x25 1.27 mm header: across the inner strip's top, above the stack, its
+  # USB-C up through the top wall; the module turned a quarter turn (rotate -90, as ErgoCai's right half), so its
   # antenna end is toward the left. The card is 50 mm long and the strip 39.71 (42.5) wide, so it reaches past the
   # strip: on the left half over the 6 key, on the right half over the Y column. Its origin is m2Y over the number
   # row's keys' centres: as low as the left half's card goes, its opening in the switch plate (its outline grown by
@@ -56,7 +57,7 @@ units:
   # beside Y, 0.5kx in from Space) between the boards
   splitGap: 2.25kx + leftStrip + rightStrip
   # how far above the number row's keys the board's top edge is: the card's USB-C's mouth (16.5 from the module's
-  # origin) 2.55 mm past it, as on ErgoCai M.2; only the card's tongue under its USB-C and the USB-C reach past the
+  # origin) 2.55 mm past it, as on ErgoCai; only the card's tongue under its USB-C and the USB-C reach past the
   # board, over the frame round it, in the switch plate's opening for the card
   top: m2Y + 16.5 - 2.55
   # The card's SWD holes (modules.swd, ErgoCai.modules mcu/SWD_1x4_P2.54mm: MCU_J1, 1x4 2.54 mm; GND, 3.3V, SWD, SWC
@@ -74,6 +75,28 @@ units:
   # bottom row
   stackGap: 46.06
   paper: 3ky + m2Y - stackGap
+  # The screen module's cable's socket (modules.screen_socket, ErgoCai.modules screen/screen-socket-pa: SCR_J1, a JST
+  # B10B-PASK, top entry, through hole, the module's origin at its middle) on the board's front under the stack, on
+  # its axis, its row of pins across it scrY under the stack's middle, where the FFC's connector was on the back
+  # until 2026-12-25: the plates' opening for it (its courtyard, 0.5 mm round it) is 2.5 mm of plate clear of the
+  # battery's, 3.2 mm of the holes for the screws of the OLED standoffs by the stack's -y end in the top plate (SCR_H2,
+  # SCR_H4) and 1.7 mm of their way up in the middle plate, 11 mm or more of the keys' cut-outs; its pads 4 mm from
+  # the bottom edge. The cable goes up from it through the top plate and on under the module to its socket,
+  # between its standoffs: 10 wires, flat, without a twist (the socket's pin k to the module's pin 11 - k), as on
+  # ErgoCai
+  scrY: 42.5
+  # The screen module on four M2 x scrPost standoffs on the top plate (its top at 21): its board's bottom at scrZ
+  # (assemblies, at_module: screen). Its lowest part, its JST PA socket with the cable's plug in (the e-paper's EP_J1,
+  # at its end over the 18650's -y end), is then 1.0 mm over a cell 18.8 mm across in the holder (1.8 mm over the
+  # 3D view's 18 mm one); on 9 mm standoffs it ran 2.2 mm into the cell
+  scrPost: 13
+  scrZ: 21 + scrPost
+  # The reset button (modules.reset, ErgoCai.modules reset/reset: RESRT_SW1, on the back) under the card past its
+  # header's pin-1 end (RESET is the header's pin 5), away from the card's antenna end: its middle resetX along the
+  # card and resetY over the card module's origin, 4.25 mm past pin 1 and 8.4 mm over it, as on ErgoCai: its pads 3 mm
+  # clear of the header's and 2.35 mm of the top edge; its plunger over the hole in the bottom plate
+  resetX: 19.5
+  resetY: 8.3
   # the case's screws (top and bottom plates) and the studs between (gap, switchplate, middle), as on ErgoCai
   screwSize: 1.05
   studSize: 1.75
@@ -488,31 +511,38 @@ pcbs:
         where:
           ref: left_c3_num
           shift: [0, top - 2.55]
-      # beside the screen socket's FFC connector, 12 mm toward the keys from the stack's axis and 40.5 mm under its
-      # middle; its plunger over the hole in the bottom plate
+      # under the card past its header's pin-1 end, by the board's inner edge (units resetX, resetY)
       reset:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "reset/reset/reset.kicad_pcb"
         where:
-          ref: left_c5_bottom
-          shift: [0.5kx + leftStrip - strip / 2 - 12, paper - 40.5]
+          ref: left_c6_num
+          shift: [m2X + resetX, m2Y + resetY]
           rotate: 180
-      # the screen socket (ErgoCai.modules screen/screen-socket) over the 18650, in the middle of the inner strip,
-      # under the card: the e-paper module (e-paper/2.13inch, 30 x 68.8) or an OLED
-      # one (oled/2.23inch or oled/0.96inch, 28 x 72) on four standoffs on the top plate where the socket's marks for
-      # it are (SCR_H5-8 the e-paper's, SCR_H1-4 the OLEDs'), its FFC down through a slot in the board to the
-      # connector on the back, 42.5 mm under the module's middle; the firmware finds which module is there by the
-      # e-paper's BUSY line (zmk-ergo-cai screen_detect)
+      # the screen module's marks (ErgoCai.modules screen/screen-mount) over the 18650, in the middle of the inner
+      # strip, under the card: the e-paper module (e-paper/2.13inch, 30 x 68.8) or an OLED one (oled/2.23inch or
+      # oled/0.96inch, 28 x 72) on four standoffs on the top plate where the marks for it are (SCR_H5-8 the
+      # e-paper's, SCR_H1-4 the OLEDs'), its cable down to the socket under the stack (screen_socket); the firmware
+      # finds which module is there by the e-paper's BUSY line (zmk-ergo-cai screen_detect)
       screen:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "screen/screen-socket/screen-socket.kicad_pcb"
+            file: "screen/screen-mount/screen-mount.kicad_pcb"
         where:
           ref: left_c5_bottom
           shift: [0.5kx + leftStrip - strip / 2, paper]
+      # the screen module's cable's socket on the front under the stack, on its axis (unit scrY)
+      screen_socket:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "screen/screen-socket-pa/screen-socket-pa.kicad_pcb"
+        where:
+          ref: left_c5_bottom
+          shift: [0.5kx + leftStrip - strip / 2, paper - scrY]
   row_stagger_right:
     outlines:
       main:
@@ -611,16 +641,24 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where:
           ref: right_c0_top
-          # 12 mm toward the keys, as on the left half
-          shift: [-0.5kx - rightStrip + strip / 2 + 12, paper - 2ky - 40.5]
+          # under the card past its header's pin-1 end, as on the left half: here toward the Y column
+          shift: [-0.5kx - rightStrip + m2XR + resetX, ky + m2Y + resetY]
       screen:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "screen/screen-socket/screen-socket.kicad_pcb"
+            file: "screen/screen-mount/screen-mount.kicad_pcb"
         where:
           ref: right_c0_top
           shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky]
+      screen_socket:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "screen/screen-socket-pa/screen-socket-pa.kicad_pcb"
+        where:
+          ref: right_c0_top
+          shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky - scrY]
 
 # Each half's case, ErgoCai's from the bottom up: bottom 3 mm, gap 5 (the frame the board lies in, its top level with
 # the board's), switchplate 5, middle 5, top 3. The studs go through gap, switchplate and middle, the screws through
@@ -647,6 +685,13 @@ cases:
       layers: [Dwgs.User]
     - what: pcb
       name: /row_stagger_left.modules.battery/
+      extrude: 3
+      operation: subtract
+      expand: 0.5
+    # the screen module's cable's socket's courtyard, 0.5 mm round it: for the plug to go in and its wires up to the
+    # module, as in the switch and middle plates
+    - what: pcb
+      name: /row_stagger_left.modules.screen_socket.SCR_J1/
       extrude: 3
       operation: subtract
       expand: 0.5
@@ -716,14 +761,12 @@ cases:
       operation: subtract
       expand: 1.5
       layers: [Dwgs.User]
-    # the screen module's FFC's way down to the slot in the board, in front of its connector on the back
+    # the screen module's cable's socket with the plug in (its courtyard, 0.5 mm round it)
     - what: pcb
-      name: /row_stagger_left.modules.screen.SCR_FPC1/
+      name: /row_stagger_left.modules.screen_socket.SCR_J1/
       extrude: 5
       operation: subtract
       expand: 0.5
-      layers: [Dwgs.User]
-      side: back
   left_switchplate:
     - what: outline
       name: left_combo
@@ -783,13 +826,12 @@ cases:
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
+    # the screen module's cable's socket (its courtyard, 0.5 mm round it)
     - what: pcb
-      name: /row_stagger_left.modules.screen.SCR_FPC1/
+      name: /row_stagger_left.modules.screen_socket.SCR_J1/
       extrude: 5
       operation: subtract
       expand: 0.5
-      layers: [Dwgs.User]
-      side: back
   left_gap:
     - what: outline
       name: left_case
@@ -862,6 +904,13 @@ cases:
       extrude: 3
       operation: subtract
       expand: 0.5
+    # the screen module's cable's socket's courtyard, 0.5 mm round it: for the plug to go in and its wires up to the
+    # module, as in the switch and middle plates
+    - what: pcb
+      name: /row_stagger_right.modules.screen_socket.SCR_J1/
+      extrude: 3
+      operation: subtract
+      expand: 0.5
     - what: pcb
       name: /row_stagger_right.modules.screen.SCR_H/
       extrude: 3
@@ -920,13 +969,12 @@ cases:
       operation: subtract
       expand: 1.5
       layers: [Dwgs.User]
+    # the screen module's cable's socket with the plug in (its courtyard, 0.5 mm round it)
     - what: pcb
-      name: /row_stagger_right.modules.screen.SCR_FPC1/
+      name: /row_stagger_right.modules.screen_socket.SCR_J1/
       extrude: 5
       operation: subtract
       expand: 0.5
-      layers: [Dwgs.User]
-      side: back
   right_switchplate:
     - what: outline
       name: right_combo
@@ -984,13 +1032,12 @@ cases:
       extrude: 5
       operation: subtract
       layers: [Dwgs.User]
+    # the screen module's cable's socket (its courtyard, 0.5 mm round it)
     - what: pcb
-      name: /row_stagger_right.modules.screen.SCR_FPC1/
+      name: /row_stagger_right.modules.screen_socket.SCR_J1/
       extrude: 5
       operation: subtract
       expand: 0.5
-      layers: [Dwgs.User]
-      side: back
   right_gap:
     - what: outline
       name: right_case
@@ -1050,11 +1097,11 @@ assemblies:
       top: left_gap
     parts:
       # the e-paper module (ErgoCai.modules e-paper/2.13inch) over the 18650 cell, on four standoffs where the screen
-      # socket's SCR_H5-8 marks are: its board's bottom at 30 mm, on 9 mm standoffs on the top plate (its top at 21)
+      # module's SCR_H5-8 marks are: its board's bottom at scrZ, on scrPost standoffs on the top plate (its top at 21)
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: screen
-        z: 30
+        z: scrZ
   row_stagger_right:
     stack: [right_bottom, right_gap, right_switchplate, right_middle, right_top]
     pcb:
@@ -1064,9 +1111,9 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         at_module: screen
-        z: 30
+        z: scrZ
   # each half with the 2.23 inch OLED module (ErgoCai.modules oled/2.23inch; oled/0.96inch's model is the small one)
-  # in the e-paper's place, on the standoffs where the screen socket's SCR_H1-4 marks are, its board's bottom at 30 mm
+  # in the e-paper's place, on the standoffs where the screen module's SCR_H1-4 marks are, its board's bottom at scrZ
   row_stagger_left_oled:
     stack: [left_bottom, left_gap, left_switchplate, left_middle, left_top]
     pcb:
@@ -1077,7 +1124,7 @@ assemblies:
         name: oled
         model: "github:shiqi-614/ErgoCai.modules/oled/2.23inch/2.23inch.glb"
         at_module: screen
-        z: 30
+        z: scrZ
   row_stagger_right_oled:
     stack: [right_bottom, right_gap, right_switchplate, right_middle, right_top]
     pcb:
