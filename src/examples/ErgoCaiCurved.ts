@@ -15,8 +15,8 @@ const ErgoCaiCurved: ConfigExample = {
 # The controller is ErgoCai's own card (ErgoCai.modules mcu/ErgoCai_card_2x25, the flat ErgoCai's): 50 x 15.2 mm,
 # 0.8 mm, 4 layers, its parts on top: the nRF52840 (its 3.3 V from its own REG0 out of VSYS, no LDO), its two
 # crystals and its chip antenna at one end (no copper under it, on the carrier neither), the battery charger
-# (BQ24072), and 5.5 mm off the middle of one long edge a USB 2.0 USB-C (TYPE-C-31-M-12), its shell 3 mm past the
-# edge; on a 33.5 mm tab in the middle of the other long edge its 2x25 1.27 mm male header (XKB X1321WV-2x25J-C30D23:
+# (BQ24072), and in the middle of one long edge a USB 2.0 USB-C (TYPE-C-31-M-12), its shell 3 mm past the edge; on
+# a 33.5 mm tab in the middle of the other long edge its 2x25 1.27 mm male header (XKB X1321WV-2x25J-C30D23:
 # 41 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out), soldered into the carrier and into the
 # card, the header's 1 mm plastic between them: the card 1-1.8 mm over the carrier, its USB-C's top 5.11. Nothing
 # holds it but the header's solder.
@@ -67,12 +67,12 @@ units:
   # clear of the thumbs and of the left half's islands), not turned, and moved by ctrlDx, ctrlDy to the inner back
   # corner: the card's header (where the carrier's parts are laid out from, the card to +y from it) at x 21.1, y 76.55
   # of the case, the board ctrlF in front of it and ctrlB behind it (x -10.78-60.88, y 64.5-87.5), its back -x corner
-  # 0.82 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 90, its USB-C at x
-  # 26.6, its shell 3.05 mm past the card's edge, its mouth at y 93.05, 1.1 mm in front of col1's wall (inside at y
-  # 94.15): the USB's slot 13.5 mm wide through that wall and col2's (which overlaps it from x 24), so the plug goes
-  # 3.2 mm into the slot (the flat ErgoCai's goes as far into its funnel). Further in, the card's USB cannot go:
-  # the card's middle is 25 mm from its ends, and the carrier's -x end, 6.9 mm past the card's for the SWD holes, is at
-  # the inner wall. The left half's carrier: its header at the mirrored place, the board the same way round (x -243 to
+  # 0.82 mm off the inner wall. The card (x -3.9-46.1) along col0-col2's walls, its back edge at y 90, its USB-C in
+  # the middle of that edge at x 21.1, its shell 3.05 mm past the card's edge, its mouth at y 93.05, 1.1 mm in front
+  # of col1's wall (inside at y 94.15): the USB's slot 13.5 mm wide (x 14.35-27.85) through that wall and col2's
+  # (which overlaps it from x 24), so the plug goes 3.2 mm into the slot (the flat ErgoCai's goes as far into its
+  # funnel). Further in the card cannot go: the carrier's -x end, 6.9 mm past the card's for the SWD holes, is at the
+  # inner wall. The left half's carrier: its header at the mirrored place, the board the same way round (x -243 to
   # -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only the PA sockets' pins, 1.8 mm,
   # the header's, 1.4, and the SWD holes' under it). ctrlEnd more at the end nearer the battery board (the right
   # half's +x end; the left half's -x end) for the lead's PA, set back (see pcbs); ctrlF in front of the header for the
@@ -652,7 +652,7 @@ pcbs:
       # no pads), the header's 1 mm plastic between them: the card 1-1.8 mm over the board, its USB-C's top at usbTop.
       # The module has both turned half a turn; turned -90 here, they lie along x (the card's USB-C edge to +y, the back
       # wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; the header's tab 33.5 wide to y 3.45, the
-      # USB-C at x 1.03-9.97, its shell from y 9.2, the mouth at y 16.5), nothing on the board under it but the header;
+      # USB-C at x -4.47-4.47, its shell from y 9.2, the mouth at y 16.5), nothing on the board under it but the header;
       # no copper under its chip antenna, at its -x end (x -28..-16.5, y 4.95 on: its footprint keeps it out); its USB-C's
       # shell on Eco1.User (the back wall's slot, see cases). The same module in both halves, moved, not mirrored
       card:
