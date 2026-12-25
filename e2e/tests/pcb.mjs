@@ -322,8 +322,8 @@ export const tests = [
         name: 'pcb: a module inside a bigger module\'s box is picked where it is, and a click again picks the one under it',
         async run(page, {url}) {
             await freshApp(page, url);
-            // RowStaggerSplit's inner strip: the 18650, on the front, inside the box of the screen socket, which comes
-            // last in the config
+            // RowStaggerSplit's left half: the reset button, on the back, inside the box of the card (modules.mcu),
+            // which comes first in the config
             await page.click(await page.center(`document.querySelector('.example-menu__control')`, 'the example menu'));
             await page.click(await page.center(`[...document.querySelectorAll('.example-menu__option')].find(o => o.textContent === 'RowStaggerSplit')`, 'RowStaggerSplit'));
             await page.until(`${config}.includes('row_stagger_left')`, 30, 'RowStaggerSplit in the editor');
@@ -332,19 +332,19 @@ export const tests = [
             await openPcb(page, 'row_stagger_left');
             await page.press('Edit parts');
             await page.press('Modules');
-            const cell = await page.titled('modules.battery:');
+            const button = await page.titled('modules.reset:');
             const picked = `document.querySelector('svg polygon.module.chosen')?.querySelector('title').textContent.split(':')[0]`;
             // the smallest first, then the one under it, and round again
-            for (const next of ['battery', 'screen', 'battery']) {
-                await page.click(cell);
-                await page.until(`${picked} === ${JSON.stringify(`modules.${next}`)}`, 10, `a click on the cell's middle to pick ${next}, not ${await page.ev(picked)}`);
+            for (const next of ['reset', 'mcu', 'reset']) {
+                await page.click(button);
+                await page.until(`${picked} === ${JSON.stringify(`modules.${next}`)}`, 10, `a click on the button's middle to pick ${next}, not ${await page.ev(picked)}`);
             }
-            // picked, it is dragged from where it is, and the screen socket over it stays
+            // picked, it is dragged from where it is, and the card over it stays
             const modules = async () => (await parsed(page)).pcbs.row_stagger_left.modules;
             const before = await modules();
-            await page.drag(cell, [cell[0], cell[1] + 40]);
-            await page.until(`JSON.stringify(jsyaml.load(${config}).pcbs.row_stagger_left.modules.battery.where.shift) !== ${JSON.stringify(JSON.stringify(before.battery.where.shift))}`, 30, 'the cell to be moved');
-            assert(JSON.stringify((await modules()).screen.where) === JSON.stringify(before.screen.where), 'the screen socket should stay where it is');
+            await page.drag(button, [button[0], button[1] + 40]);
+            await page.until(`JSON.stringify(jsyaml.load(${config}).pcbs.row_stagger_left.modules.reset.where.shift) !== ${JSON.stringify(JSON.stringify(before.reset.where.shift))}`, 30, 'the button to be moved');
+            assert(JSON.stringify((await modules()).mcu.where) === JSON.stringify(before.mcu.where), 'the card should stay where it is');
         },
     },
     {

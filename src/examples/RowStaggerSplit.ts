@@ -12,9 +12,10 @@ const RowStaggerSplit : ConfigExample = {
 # edge flush), the row's stagger plus that where it ends the row. The right half is not the left one mirrored (that
 # would stagger its rows the other way), so it is a zone of its own, on a pcb of its own. The right half has a B of
 # its own too, left of N, for whoever presses B with the right hand. Each half has a strip on its inner side with the
-# screen module (the e-paper module or an OLED one) in its lower part, over the 18650 (or a pouch cell on its JST
-# connector) on the board's front, the module on four standoffs on the top plate, their M2 screws coming up through
-# the middle layer, its cable down to a JST PA socket on the board's front under that stack, as on ErgoCai. The
+# screen module (the e-paper module or an OLED one) in its lower part, over a wired 18650 lying on the bottom plate in
+# a cut-out of the board, its leads to a JST PH socket on the board's front (a pouch cell's plug fits it too), the
+# module on four standoffs on the top plate, their M2 screws coming up through the middle layer, its cable down to a
+# JST PA socket on the board's front under that stack, as on ErgoCai. The
 # controller is ErgoCai's nRF52840 card, as on ErgoCai (the nRF52840, the charger and the USB-C on it), on the
 # board's front above that stack, along the top
 # edge, its parts up, soldered on by its 2x25 1.27 mm header, its USB-C up through the top wall; the power switch,
@@ -69,27 +70,53 @@ units:
   swdIn: 1.6
   swdY: -8
   lip: 2.5                 # the board's edge this far past a key that has no key beyond it, clear of its diode's pads
-  # the inner strip's stack (the screen module, the 18650 under it, the pouch cell's connector at the 18650's top end)
-  # right under the card: its middle stackGap under the card's origin, so the connector's courtyard (44.38 over the
-  # middle) is 0.25 under the card's header's (1.43 under the card's origin); paper is that middle's height over the
-  # bottom row
+  # the inner strip's stack (the screen module, the 18650 under it, the cell's connector past its top end) right under
+  # the card: its middle (the screen module's) stackGap under the card's origin, so the connector's courtyard (phY +
+  # 1.88 over the middle) is 0.25 under the card's header's (1.43 under the card's origin); paper is that middle's
+  # height over the bottom row
   stackGap: 46.06
   paper: 3ky + m2Y - stackGap
+  # The cell lies on the bottom plate in a cut-out of the board, open to the inner edge, as on ErgoCai (outlines
+  # left_battery_pocket, right_battery_pocket; ErgoCai's numbers): a wired 18650 (pcbs footprints.battery, ErgoCaiLib
+  # Battery_18650_Wired) at most cellD across and cellL long. At the board's top, 5 mm over the bottom plate (the
+  # gap), the cell is pocketHalf wide each side of its axis, 0.5 mm clear (h over its bottom, a cell d across is
+  # sqrt(h * (d - h)) wide each side of its axis); 0.25 mm clear at its ends. The values here are written short
+  # enough to show whole in the Units list in a 1280 px wide window
+  cellD: 18.8
+  cellL: 69.5
+  pocketHalf: sqrt(5 * (cellD - 5)) + 0.5
+  pocketLen: cellL + 0.5
+  # The top plate's opening, narrower than the cell: at the plate's underside, 15 mm over the cell's bottom, the cell
+  # is 2 * sqrt(15 * (cellD - 15)) wide, cellTop less 0.45 mm each side, so the plate's edges hold the cell down, and
+  # the screen module's standoffs stand on solid plate
+  cellTop: sqrt(60 * (cellD - 15)) + 0.9
+  # The cell's connector (modules.battery-ph, a side-entry JST PH socket, S2B-PH-K, its entry toward the cell) on the
+  # cell's axis past its +y end, its pins phY over the stack's middle, as near the card's header as it goes; leadRoom
+  # between the cut-out's +y end (cellEnd over the stack's middle) and the socket's courtyard (6.79 mm in front of
+  # its pins), as on ErgoCai, for the plug, which stands about 2 mm out of the socket, and the leads' bend (in the
+  # switch and middle plates' opening over the cell's end, outlines left_cell_end and right_cell_end; the top plate
+  # covers them). So the cell's middle is cellY over the stack's, 2.79 mm under it: the screen module and its
+  # standoffs stay where they were with the holder, over the cell
+  phY: 42.5
+  leadRoom: 3.5
+  cellEnd: phY - 6.79 - leadRoom
+  cellY: cellEnd - pocketLen / 2
   # The screen module's cable's socket (modules.screen_socket, ErgoCai.modules screen/screen-socket-pa: SCR_J1, a JST
   # B10B-PASK, top entry, through hole, the module's origin at its middle) on the board's front under the stack, on
-  # its axis, its row of pins across it scrY under the stack's middle, where the FFC's connector was on the back
-  # until 2026-12-25: the plates' opening for it (its courtyard, 0.5 mm round it) is 2.5 mm of plate clear of the
-  # battery's, 3.2 mm of the holes for the screws of the OLED standoffs by the stack's -y end in the top plate (SCR_H2,
-  # SCR_H4) and 1.7 mm of their way up in the middle plate, 11 mm or more of the keys' cut-outs; its pads 4 mm from
-  # the bottom edge. The cable goes up from it through the top plate and on under the module to its socket,
-  # between its standoffs: 10 wires, flat, without a twist (the socket's pin k to the module's pin 11 - k), as on
-  # ErgoCai
-  scrY: 42.5
+  # its axis, its row of pins across it scrY under the stack's middle: the switch and middle plates' opening for it
+  # (its courtyard, 0.5 mm round it) is 1.76 mm of plate clear of the cell's (1.5 mm further down than it was beside
+  # the holder, as the cell lies 2.79 mm lower: cellY), 3.2 mm of the holes for the heads of the screws of the OLED
+  # standoffs by the stack's -y end in the middle plate (SCR_H2, SCR_H4), 10.2 mm or more of the keys' cut-outs, and
+  # inside the board's bottom edge; its pads 2.35 mm from that edge. In the top plate the cell's opening goes on to
+  # its pins (outlines left_battery_top). The cable goes up from it through the top plate and on under the module to
+  # its socket, between its standoffs: 10 wires, flat, without a twist (the socket's pin k to the module's pin 11 -
+  # k), as on ErgoCai
+  scrY: 44
   # The screen module on four M2 x scrPost standoffs on the top plate (its top at 21): its board's bottom at scrZ
   # (assemblies, at_module: screen). Its lowest part, its JST PA socket with the cable's plug in (the e-paper's EP_J1,
-  # at its end over the 18650's -y end), is then 1.0 mm over a cell 18.8 mm across in the holder (1.8 mm over the
-  # 3D view's 18 mm one); on 9 mm standoffs it ran 2.2 mm into the cell
-  scrPost: 13
+  # at its end over the 18650's -y end), is then 1.0 mm over a cellD cell lying on the bottom plate (its top at
+  # 21.8), as on ErgoCai; in the holder on the board the cell's top was at 27, and the standoffs 13 mm
+  scrPost: 8
   scrZ: 21 + scrPost
   # The reset button (modules.reset, ErgoCai.modules reset/reset: RESRT_SW1, on the back) under the card past its
   # header's pin-1 end (RESET is the header's pin 5), away from the card's antenna end: its middle resetX along the
@@ -242,6 +269,53 @@ outlines:
           shift: [0.625kx + lip, -0.5ky - lip]
         - ref: right_c0_top
           shift: [-0.5kx - rightStrip, -3.5ky - lip]
+  # Each half's board itself: the board less the cell's cut-out, from pocketHalf past the cell's axis on the keys' side
+  # out past the inner edge, pocketLen long round the cell's middle (units cellY). The case parts go round the whole
+  # board, so the cell lies in the gap's frame on the bottom plate
+  left_battery_pocket:
+    - what: rectangle
+      where: {ref: left_c5_bottom, shift: [0.5kx + leftStrip - strip / 2 - pocketHalf + 15, paper + cellY]}
+      size: [30, pocketLen]
+  left_pcb_board:
+    - name: left_board
+    - operation: subtract
+      name: left_battery_pocket
+  right_battery_pocket:
+    - what: rectangle
+      where: {ref: right_c0_top, shift: [-0.5kx - rightStrip + strip / 2 + pocketHalf - 15, paper - 2ky + cellY]}
+      size: [30, pocketLen]
+  right_pcb_board:
+    - name: right_board
+    - operation: subtract
+      name: right_battery_pocket
+  # the cell's opening in the top plate (cellTop), from the screen module's cable's socket's pins (scrY under the
+  # stack's middle), past the cell's -y end, up to its +y end: one rectangle for the cell and the cable. The plate
+  # covers the cell's connector, the plug and the SWD holes
+  left_battery_top:
+    - what: rectangle
+      where: {ref: left_c5_bottom, shift: [0.5kx + leftStrip - strip / 2, paper + (cellY + pocketLen / 2 - scrY) / 2]}
+      size: [cellTop, cellY + pocketLen / 2 + scrY]
+  right_battery_top:
+    - what: rectangle
+      where:
+        ref: right_c0_top
+        shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + (cellY + pocketLen / 2 - scrY) / 2]
+      size: [cellTop, cellY + pocketLen / 2 + scrY]
+  # the switch and middle plates' opening over the cell's +y end for its connector, the plug and its leads: from 1 mm
+  # into the cell's opening up to 0.5 mm past the connector's courtyard (1.88 mm behind its pins), 8 mm wide (the
+  # courtyard's 6.96 and 0.5 round it)
+  left_cell_end:
+    - what: rectangle
+      where:
+        ref: left_c5_bottom
+        shift: [0.5kx + leftStrip - strip / 2, paper + (cellY + pocketLen / 2 - 1 + phY + 2.38) / 2]
+      size: [8, phY + 2.38 - cellY - pocketLen / 2 + 1]
+  right_cell_end:
+    - what: rectangle
+      where:
+        ref: right_c0_top
+        shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + (cellY + pocketLen / 2 - 1 + phY + 2.38) / 2]
+      size: [8, phY + 2.38 - cellY - pocketLen / 2 + 1]
   # the funnels in front of the two power switches (over the number row's 3 and 0), starting funnelLip out from the
   # boards' top edge; each half's case cuts both, the other half's is outside it. The cards' USB-Cs have theirs in the
   # card's footprint (User.2), which each half's case cuts where its card is.
@@ -421,7 +495,7 @@ pcbs:
   row_stagger_left:
     outlines:
       main:
-        outline: left_board
+        outline: left_pcb_board
     footprints:
       keys1:
         what:
@@ -457,6 +531,17 @@ pcbs:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [left_c0_bottom, left_c4_mods]
+      # the wired 18650, lying in the board's cut-out (outlines.left_battery_pocket) on the bottom plate, as on ErgoCai:
+      # no pads, its outline on F.CrtYd, for the case's openings and the 3D view; its leads at its +y end, to
+      # modules.battery-ph (units cellY)
+      battery:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/Battery_18650_Wired.kicad_mod"
+        where: [left_c5_bottom]
+        adjust:
+          shift: [0.5kx + leftStrip - strip / 2, paper + cellY]
     modules:
       # ErgoCai's nRF52840 card soldered on the front by its header (the module's footprints are on F.Cu already, the
       # card's parts up), across the inner strip's top, above the stack, its USB-C up through the top wall 8.5 mm
@@ -480,27 +565,19 @@ pcbs:
         where:
           ref: left_c5_bottom
           shift: [0.5kx + leftStrip - swdIn, 3ky + m2Y + swdY]
-      # The stack in the inner strip, as on ErgoCai: the 18650 on the front, centred under the screen module, right
-      # under the card, strip / 2 from the board's inner edge (units stackGap, paper)
-      battery:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "battery/18650_Nickel/18650_Nickel.kicad_pcb"
-        where:
-          ref: left_c5_bottom
-          shift: [0.5kx + leftStrip - strip / 2, paper]
-      # A pouch LiPo's connector, for a cell in the battery opening instead of the 18650 (fit one or the other), as on
-      # ErgoCai: on the holder's axis, its entry facing the holder's end and its courtyard 0.5 mm past the holder's, so
-      # the cell's plug goes in from the opening, which the connector's cut-out in the switchplate joins.
-      jst-ph-battery-backup:
+      # The stack in the inner strip, as on ErgoCai, right under the card, strip / 2 from the board's inner edge (units
+      # stackGap, paper): the cell (footprints.battery) and its connector, a JST PH socket (side entry, S2B-PH-K; pin
+      # 1 VBAT, pin 2 GND) on the cell's axis past its +y end, its entry toward the cell, so that the cell's plug goes
+      # in from the battery opening, which goes on over the connector in the switch and middle plates (outlines
+      # left_cell_end; the top plate covers it); a pouch cell's plug fits it too (units phY)
+      battery-ph:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/JST_PH_P2.00mm/JST_PH_P2.00mm.kicad_pcb"
         where:
           ref: left_c5_bottom
-          shift: [0.5kx + leftStrip - strip / 2, paper + 42.5]
+          shift: [0.5kx + leftStrip - strip / 2, paper + phY]
       # at the top edge over the number row's 3, where the card's USB-C was: it switches the card's charger output
       # (OUT) to the nRF52840's VDDH
       power_switch:
@@ -546,7 +623,7 @@ pcbs:
   row_stagger_right:
     outlines:
       main:
-        outline: right_board
+        outline: right_pcb_board
     footprints:
       keys1:
         what:
@@ -582,6 +659,14 @@ pcbs:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: [right_c7_num, right_c6_home, right_c5_bottom, right_c0_mods]
+      battery:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCaiLib"
+            file: "footprints/ErgoCai.pretty/Battery_18650_Wired.kicad_mod"
+        where: [right_c0_top]
+        adjust:
+          shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + cellY]
     modules:
       # the left half's parts the other way round: the stack in the inner strip beside Y, the card above it, the power
       # switch at the top edge over the number row's 0; the card turned as the left half's, its antenna end 0.5 mm
@@ -606,25 +691,15 @@ pcbs:
         where:
           ref: right_c0_top
           shift: [-0.5kx - rightStrip + swdIn, ky + m2Y + swdY]
-      battery:
-        what:
-          github:
-            repo: "shiqi-614/ErgoCai.modules"
-            file: "battery/18650_Nickel/18650_Nickel.kicad_pcb"
-        where:
-          ref: right_c0_top
-          shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky]
-      # A pouch LiPo's connector, for a cell in the battery opening instead of the 18650 (fit one or the other), as on
-      # ErgoCai: on the holder's axis, its entry facing the holder's end and its courtyard 0.5 mm past the holder's, so
-      # the cell's plug goes in from the opening, which the connector's cut-out in the switchplate joins.
-      jst-ph-battery-backup:
+      # the cell's connector, as on the left half
+      battery-ph:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
             file: "battery/JST_PH_P2.00mm/JST_PH_P2.00mm.kicad_pcb"
         where:
           ref: right_c0_top
-          shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + 42.5]
+          shift: [-0.5kx - rightStrip + strip / 2, paper - 2ky + phY]
       power_switch:
         what:
           github:
@@ -683,11 +758,12 @@ cases:
       operation: subtract
       expand: 0.5
       layers: [Dwgs.User]
-    - what: pcb
-      name: /row_stagger_left.modules.battery/
+    # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down; on past its -y end to
+    # the screen module's cable's socket's pins. The plate covers the cell's connector and the SWD holes
+    - what: outline
+      name: left_battery_top
       extrude: 3
       operation: subtract
-      expand: 0.5
     # the screen module's cable's socket's courtyard, 0.5 mm round it: for the plug to go in and its wires up to the
     # module, as in the switch and middle plates
     - what: pcb
@@ -718,10 +794,15 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_left.modules.battery/
+      name: /row_stagger_left.footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
+    # the cell's connector, the plug and its leads in front of it, under the top plate
+    - what: outline
+      name: left_cell_end
+      extrude: 5
+      operation: subtract
     - what: outline
       name: funnels
       extrude: 5
@@ -750,11 +831,12 @@ cases:
       expand: 0.5
       layers: [Eco1.User]
     # The way of the M2 screws up into the screen module's standoffs on the top plate: this layer only lets them
-    # through, it holds nothing. Grown by 1.5, each pair of holes cuts into the battery's opening all along, its waist
-    # too (grown by 1, a wall 0.05 mm thick is left, a wall no printer makes; by 1.1 a sliver 0.19 mm thick and 1 mm
-    # long at the waist, loose from the plate). ErgoCai widens its middle's battery opening by 5 mm toward the keys
-    # instead: there the keys' openings start 4.5 mm past the battery's, so the holes on that side cut that strip into
-    # pieces, and it is taken out. Here the holes leave the keycaps' opening 1.5 mm of wall or more, so it stays.
+    # through, it holds nothing. Grown by 1.5, each pair of holes cuts 0.85 mm into the cell's opening, so no wall is
+    # left between them and it (the holder's opening had a waist, where grown by 1 they left a wall 0.05 mm thick, a
+    # wall no printer makes, and by 1.1 a loose sliver). ErgoCai widens its middle's battery opening by 5 mm toward
+    # the keys instead: there the keys' openings start 4.5 mm past the battery's, so the holes on that side cut that
+    # strip into pieces, and it is taken out. Here the holes leave the keycaps' opening 1.5 mm of wall or more, so it
+    # stays.
     - what: pcb
       name: /row_stagger_left.modules.screen.SCR_H/
       extrude: 5
@@ -788,10 +870,15 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_left.modules.(battery|jst-ph-battery-backup)/
+      name: /row_stagger_left.footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
+    # the cell's connector, the plug and its leads in front of it
+    - what: outline
+      name: left_cell_end
+      extrude: 5
+      operation: subtract
     - what: outline
       name: funnels
       extrude: 5
@@ -899,11 +986,12 @@ cases:
       operation: subtract
       expand: 0.5
       layers: [Dwgs.User]
-    - what: pcb
-      name: /row_stagger_right.modules.battery/
+    # the cell's opening, narrower than the cell (units cellTop): the plate's edges hold it down; on past its -y end to
+    # the screen module's cable's socket's pins. The plate covers the cell's connector and the SWD holes
+    - what: outline
+      name: right_battery_top
       extrude: 3
       operation: subtract
-      expand: 0.5
     # the screen module's cable's socket's courtyard, 0.5 mm round it: for the plug to go in and its wires up to the
     # module, as in the switch and middle plates
     - what: pcb
@@ -931,10 +1019,15 @@ cases:
       expand: 0.5
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_right.modules.battery/
+      name: /row_stagger_right.footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
+    # the cell's connector, the plug and its leads in front of it, under the top plate
+    - what: outline
+      name: right_cell_end
+      extrude: 5
+      operation: subtract
     - what: outline
       name: funnels
       extrude: 5
@@ -995,10 +1088,15 @@ cases:
       operation: subtract
       layers: [Dwgs.User]
     - what: pcb
-      name: /row_stagger_right.modules.(battery|jst-ph-battery-backup)/
+      name: /row_stagger_right.footprints.battery/
       extrude: 5
       operation: subtract
       expand: 0.5
+    # the cell's connector, the plug and its leads in front of it
+    - what: outline
+      name: right_cell_end
+      extrude: 5
+      operation: subtract
     - what: outline
       name: funnels
       extrude: 5
