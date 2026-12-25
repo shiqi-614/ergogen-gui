@@ -156,16 +156,18 @@ units:
   scrZ: 21 + scrPost
   # The screen module's cable's socket (modules.screen_socket, ErgoCai.modules screen/screen-socket-pa: SCR_J1, a JST
   # B10B-PASK, top entry, through hole, the module's origin at its middle), on the front beyond the cell's -y end, its
-  # row of pins across the cell's axis. It is 22 mm long, longer than the board is wide there from the inner edge to
-  # the reset button's pads (on the back, by the cell's end): so its pins are on a line scrY under the cell's middle,
-  # past the reset button's pads (0.23 mm from the nearest, a GND pad by the socket's GND pin), its housing 1.07 mm
-  # from the thumb key's keycap, and its middle scrX toward the keys from the cell's axis, its pads 0.65 mm inside the
-  # inner edge and its housing 0.75 mm past it, over the case's wall. The left half's is as far toward its keys: the
-  # module's place mirrors with the half (its parts don't, and need not: the socket is the same either way round).
-  # The cable goes up from it through the top plate and on under the module to its socket, between its standoffs; 10
-  # wires, flat, without a twist (the socket's pin k to the module's pin 11 - k)
+  # row of pins across the cell's axis on a line scrY under the cell's middle: so the plates' opening for it (its
+  # courtyard, 0.5 mm round it) is 1.85 mm of plate clear of the thumb keys' opening in the top and middle plates, 2.35
+  # mm of a thumb key's cut-out in the switch plate, and 1.8 mm of the holes for the heads of the OLED standoffs' screws
+  # by the cell's -y end in the middle plate (SCR_H2, SCR_H4), which nearer the cell would narrow (0.8 mm 1 mm nearer).
+  # 3 mm further from the cell, beside the reset button that was there until 2026-12-25, the opening ran into the thumb
+  # keys' in all three plates. Its middle scrX toward the keys from the cell's axis, its pads 0.65 mm inside the inner
+  # edge and its housing 0.75 mm past it, over the case's wall. The left half's is as far toward its keys: the module's
+  # place mirrors with the half (its parts don't, and need not: the socket is the same either way round). The cable goes
+  # up from it through the top plate and on under the module to its socket, between its standoffs; 10 wires, flat,
+  # without a twist (the socket's pin k to the module's pin 11 - k)
   scrX: 1
-  scrY: 45.1
+  scrY: 42.1
   # That opening goes on past the cell's -y end to the screen module's cable's socket, as far as its pins
   # (outlines.battery_top), where the plates' opening for the socket and the cable's way up from it is
   # (cases: /modules.screen_socket.SCR_J1/)
@@ -774,6 +776,12 @@ pcbs:
           shift: [m2XL, m2YL]
           rotate: m2RL
         asym: clone
+      # The reset button (ErgoCai.modules reset/reset: RESRT_SW1, on the back) under the card past its header's pin-1
+      # end (RESET is the header's pin 5), away from the card's antenna end: its middle 19.5 along the card and 8.3
+      # over the card module's origin ([m2X, m2Y]), 4.25 mm past pin 1 and 8.4 mm over it: its pads 3 mm clear of the
+      # header's and 2.35 mm of the top edge; its plunger over the hole in the bottom plate (cases). It was on the
+      # board's neck by the cell's -y end until 2026-12-25, beside the screen module's cable's socket, in the way to the
+      # thumb keys
       reset:
         what: 
           github: 
@@ -781,10 +789,16 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where: 
           ref: [matrix_col0_row0]
-          shift: [-12, -72]
+          shift: [17.5, 21.5]
           rotate: 180
         asym: source
-  
+      # The left half's by its card's header's pin-1 end too, but under the header, not past it: on that half the card
+      # is turned end for end (m2RL), its pin-1 end by the battery's socket and the SWD pads; the button's RESET pad on
+      # that side right under pin 5, 3.9 mm from it, its GND pads further from the header: its middle 15.7 along the
+      # card and 5.8 under the card module's origin ([m2XL, m2YL]). With the screen's socket where it is, the router
+      # leaves OUT and VDDH (the header's pins 3 and 6, to the switch by the outer edge) apart wherever the button is:
+      # here, past the header's end as on the right half, 6.4 mm further along under it, or on the neck by the cell as
+      # before (ergo-kbplacer known_boards.yaml, ergo_cai_card_left, 2026-12-25)
       reset-left:
         what: 
           github: 
@@ -792,8 +806,8 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where: 
           ref: [matrix_col0_row0]
-          shift: [-12, -72]
-          rotate: 0
+          shift: [-17.7, 7.4]
+          rotate: 90
         asym: clone
   ergo_cai_left:
     mirror:
