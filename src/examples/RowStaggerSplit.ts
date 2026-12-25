@@ -436,7 +436,7 @@ pcbs:
         where: [left_c0_bottom, left_c4_mods]
     modules:
       # ErgoCai's nRF52840 card soldered on the front by its header (the module's footprints are on F.Cu already, the
-      # card's parts up), across the inner strip's top, above the stack, its USB-C up through the top wall 3 mm
+      # card's parts up), across the inner strip's top, above the stack, its USB-C up through the top wall 8.5 mm
       # left of the 18650's axis, its antenna end over the 6 key, its other end 0.5 mm inside the board's inner edge
       # (units m2*, leftStrip)
       mcu:
@@ -555,7 +555,8 @@ pcbs:
     modules:
       # the left half's parts the other way round: the stack in the inner strip beside Y, the card above it, the power
       # switch at the top edge over the number row's 0; the card turned as the left half's, its antenna end 0.5 mm
-      # inside the board's inner edge, its other end over the Y column, its USB-C 14 mm right of the 18650's axis
+      # inside the board's inner edge, its other end over the Y column, its USB-C 8.5 mm right of the 18650's axis
+      # (where the left half's is in the mirror: the USB-C is in the middle of the card's back edge)
       mcu:
         what:
           github:

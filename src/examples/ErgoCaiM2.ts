@@ -22,8 +22,8 @@ units:
   topLeftStudX: -1.75kx - 1.6 - studSize
   topRightStudX: 0.8kx + 1.6 + studSize
   # the funnels through the case wall in front of the power switch (switch_funnel) and the card's USB-C (User.2 in the
-  # card's footprint, drawn with these numbers: each half's case opens the one in front of its own card, as the USB-C
-  # is not in the card's middle and the left half's card is not the right one's mirror image): half width
+  # card's footprint, drawn with these numbers: each half's case opens the one in front of its own card; the USB-C is
+  # in the middle of the card's back edge, so the two halves' are each other's mirror image): half width
   # where they start, half width at the far end, and how far out the far end is. The start is as wide as the
   # switchplate's cut-outs for the two parts (the Dwgs.User rectangles in their footprints, 11.2 mm), so the
   # sides of those openings run straight on into the funnels.
@@ -160,8 +160,9 @@ units:
   # from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that
   # its USB-C points up too. Both where the M.2 card's module was (its card on the back, its parts down), so that the
   # top edge stays where it was, the USB-C's mouth as far past it; this card is that one turned over, end for end, so
-  # its antenna and its USB-C are at the other ends: the USB-C 11 mm further along the top edge, toward the outer edge
-  # on the right half and toward the inner one on the left, its funnel with it. m2X: the right half's card's antenna
+  # its antenna is at the other end; its USB-C is in the middle of its back edge (the M.2 card's is 5.5 mm toward one
+  # end), so 5.5 mm further along the top edge than the M.2 card's, toward the outer edge on the right half and toward
+  # the inner one on the left, its funnel with it: each half's mirrors the other's. m2X: the right half's card's antenna
   # end toward the cell, its keep-out (28 from the module's origin) 3.25 mm inside the board's inner edge; the left
   # half's antenna end toward the outer edge. m2Y: the M.2 socket's courtyard was 0.05 mm clear of the
   # first row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0); the header's on the back (0.87 under the
