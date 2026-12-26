@@ -31,9 +31,10 @@ const ErgoCaiCurved: ConfigExample = {
 # front of the inner end, under the e-ink's plate, the e-ink's PA socket (10 pins, the screen connector's order).
 # Nothing on a carrier's back but the through holes' pins.
 # The e-ink (both halves) and the joystick or the trackball (the right half) are each on a level plate of their own
-# (points: epaper, stick), part of the shell as the keys' plates are: the e-ink on four M2 standoffs over its plate,
-# the way round the flat ErgoCai has it (its LED and its connector's end to the front, towards the user), its cable
-# down by a slot in the plate in front of it and back under the plate to the carrier's foot; the joystick in its
+# (points: epaper, stick), part of the shell as the keys' plates are: the e-ink under its plate, screwed up against
+# it, the way round the flat ErgoCai has it (its LED and its connector's end to the front, towards the user), only
+# its panel and its LED showing, through the plate's window and its LED's hole, its cable plugged in before the
+# module goes in and back under the plate to the carrier's foot; the joystick in its
 # retainer snapped into its plate's opening, as into the flat ErgoCai's top layer, or in its place the trackball's
 # pogo module, its ball cup in the same opening (assemblies: curved_right_trackball), on the same pogo seat (a fourth
 # island of the right half's pcb) 13 mm under the plate's top on two posts down from the plate, its PA's plug 59 mm
@@ -116,15 +117,15 @@ units:
   pwrTab: 1.1
   pwrTabW: 12
   # the e-ink (ErgoCai.modules e-paper/2.13inch, with a JST PA socket for its cable: 30 x 68.8, the socket on its
-  # back at the end its LED is at, its mouth to that end) on a level plate of its own inside col0 (points:
-  # epaper), epW x epD and epZ over the floor at its top, the module on four epPost M2 standoffs on it, the way round
-  # the flat ErgoCai has it (not turned): its LED and its connector's end to the front, towards the user; the module
-  # 1.8 mm to the back of the plate's middle: 2 mm of plate round it, and in front of it its cable's slot
+  # back at the end its LED is at, its mouth to that end) under a level plate of its own inside col0 (points:
+  # epaper), epW x epD and epZ over the floor at its top, the way round the flat ErgoCai has it (not turned): its LED
+  # and its connector's end to the front, towards the user; the module 1.8 mm to the back of the plate's middle (2 mm
+  # of plate round it, 5.6 in front of it), its board's front against the plate's underside, held by four M2 x 4
+  # self-tapping screws up through its holes into the plate, its panel's glass and its LED in pockets in the
+  # underside, the panel's viewing area and the LED showing through the plate (outlines: epaper_*)
   epW: 34
   epD: 76.4
   epZ: 32
-  # epPost: the module's PA socket with its plug in reaches 6.2 mm under the module's board, so 0.8 mm over the plate
-  epPost: 7
   # the joystick (ErgoCai.modules joystick/Alpsalpine-pogo in its retainer, the flat ErgoCai's): on a level plate of
   # its own on the right half beside the thumbs (points: stick), stickW x stickD and stickZ over the floor at its top,
   # plateT thick as the flat ErgoCai's top layer, whose opening the retainer snaps into; the pogo seat (a small board:
@@ -326,26 +327,46 @@ outlines:
       where: *carrier
       adjust: {shift: [-ctrlFootX, -ctrlF - ctrlFootD / 2 + 0.5], resist: true}
       size: [ctrlFootW, ctrlFootD + 1]
-  # the e-ink's four M2 holes through its plate (the module's at +-11.65, +-32 from its middle, the module 1.8 mm to
-  # the back of the plate's middle) and the slot its cable goes down by, just past the module's front end (where the flat
-  # ErgoCai's board has it: 35.4 to 38 from the module's middle, 10.6 wide, and 0.5 round it)
-  epaper_holes:
+  # the e-ink's plate (cases: right_shell), from the module's board (the module 1.8 mm to the back of the plate's
+  # middle, its LED's end to the front: a point at y on the board, KiCad's y, the LED's end +, is 1.8 - y from the
+  # plate's middle): through the plate the window, the panel's viewing area (GDEY0213B74: 24.5 x 49.35, its middle at
+  # y 2.625, 2.3 mm off the glass's LED end: 0.4 mm of black border shows round the active area), and the LED's hole,
+  # 3 mm round (WS2812B-Mini-V6, at y 32, its lens 2.85 round); from below, the pocket for the panel's glass (29.2 x
+  # 59.2) and 0.3 round it, with a tongue for the FPC from the glass's end to the board's notch (to y -31.4, x +-8.13:
+  # its 14.4, off-centre, either way round, as the mirrored half has it), the LED's pocket (its pads to x +-2.39 and
+  # 0.3 round them, to y 34.05, run into the panel's), and the four holes, 1.6 round, for M2 self-tapping screws up
+  # through the module's holes (at +-11.65, +-32)
+  epaper_window:
+    - what: rectangle
+      where: {ref: epaper, shift: [0, -0.825]}
+      size: [24.5, 49.35]
+    - what: circle
+      where: {ref: epaper, shift: [0, -30.2]}
+      radius: 1.5
+  epaper_pocket:
+    - what: rectangle
+      where: {ref: epaper, shift: [0, 1.8]}
+      size: [29.8, 59.8]
+    - what: rectangle
+      where: {ref: epaper, shift: [0, 32]}
+      size: [16.26, 2.4]
+  epaper_led_pocket:
+    - what: rectangle
+      where: {ref: epaper, shift: [0, -30.125]}
+      size: [5.4, 4.25]
+  epaper_screws:
     - what: circle
       where: {ref: epaper, shift: [11.65, 33.8]}
-      radius: 1.1
+      radius: 0.8
     - what: circle
       where: {ref: epaper, shift: [-11.65, 33.8]}
-      radius: 1.1
+      radius: 0.8
     - what: circle
       where: {ref: epaper, shift: [11.65, -30.2]}
-      radius: 1.1
+      radius: 0.8
     - what: circle
       where: {ref: epaper, shift: [-11.65, -30.2]}
-      radius: 1.1
-  epaper_slot:
-    - what: rectangle
-      where: {ref: epaper, shift: [0, -34.9]}
-      size: [11.6, 3.6]
+      radius: 0.8
   # the joystick's pogo seat, a fourth island of the right half's pcb, laid out where it goes (under the joystick's
   # plate, so only lifted: pcbs stick_*): the pogo mount (its courtyard 29.2 x 26.2), the PA socket and the two posts'
   # holes beside it
@@ -804,17 +825,32 @@ cases:
       extrude: ctrlTop + 5.4 + 0.1
       shift: [0, 1, -ctrlLift - 0.1]
       operation: subtract
-    # the e-ink's plate: its four M2 holes (the screws up from under the plate into the standoffs) and its cable's slot
+    # the e-ink's plate (outlines: epaper_*): the window and the LED's hole through it; from below the panel's pocket
+    # 1.6 deep (the glass 1.0 and 0.1, on tape up to 0.2, and 0.3 over it: the window's edge 1.4 thick), the LED's
+    # 2.3 (the LED 1.9 high, 0.4 over it: 0.7 of plate round its hole), the screws' holes 2.6 (an M2 x 4 bites 2.4
+    # through the module's 1.6 mm board; 0.4 of plate over them, so that none shows on top)
     - what: outline
-      name: epaper_holes
+      name: epaper_window
       fold: epaper
       extrude: plateT + 0.2
       shift: [0, 0, -plateT - 0.1]
       operation: subtract
     - what: outline
-      name: epaper_slot
+      name: epaper_pocket
       fold: epaper
-      extrude: plateT + 0.2
+      extrude: 1.6 + 0.1
+      shift: [0, 0, -plateT - 0.1]
+      operation: subtract
+    - what: outline
+      name: epaper_led_pocket
+      fold: epaper
+      extrude: 2.3 + 0.1
+      shift: [0, 0, -plateT - 0.1]
+      operation: subtract
+    - what: outline
+      name: epaper_screws
+      fold: epaper
+      extrude: 2.6 + 0.1
       shift: [0, 0, -plateT - 0.1]
       operation: subtract
     # the joystick's plate (the right half's only: asym: source): the pogo seat's two posts, from the seat's top (13
@@ -888,8 +924,8 @@ assemblies:
     pcb:
       name: curved_right
       fold: boardTop
-    # the e-ink module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) on its standoffs, its
-    # board's bottom epPost over its plate, the way round the flat ErgoCai has it (its LED and its connector's end to the
+    # the e-ink module (ErgoCai.modules e-paper/2.13inch, exported from KiCad with its models) under its plate, its
+    # board (1.6 thick) up against it, the way round the flat ErgoCai has it (its LED and its connector's end to the
     # front); the joystick module (joystick/Alpsalpine-pogo) and its retainer as the flat ErgoCai has them, 13 mm under
     # the plate's top the pogo seat's top as the flat ErgoCai's keyboard board's is: the module's board 3.8 over it, the
     # retainer at the board's top; both turned half a turn on the mount (the pins to its pads at x -11, towards the
@@ -898,7 +934,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: epaper, shift: [0, 1.8]}
-        z: epZ + epPost
+        z: epZ - plateT - 1.6
       - name: joystick
         model: "github:shiqi-614/ErgoCai.modules/joystick/Alpsalpine-pogo/Alpsalpine-pogo.glb"
         where: {ref: stick}
@@ -928,7 +964,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: epaper, shift: [0, 1.8]}
-        z: epZ + epPost
+        z: epZ - plateT - 1.6
       - name: trackball
         model: "github:shiqi-614/ErgoCai.modules/trackball/PMW3610-pogo/PMW3610-pogo.glb"
         where: {ref: stick}
@@ -949,7 +985,7 @@ assemblies:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
         where: {ref: mirror_epaper, shift: [0, 1.8]}
-        z: epZ + epPost
+        z: epZ - plateT - 1.6
 `
 };
 

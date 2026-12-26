@@ -139,7 +139,7 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin JST PA, its mouth to the plate's back, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front, the cable's slot in front of it), the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
+        name: "curve: in ErgoCai Curved the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin JST PA, its mouth to the plate's back, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front), under its plate, the plate's window over its panel and the LED's hole in front of it, no cable slot, the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved');
@@ -157,7 +157,8 @@ export const tests = [
                         used: [...b.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1])};
                 };
                 return {points: Object.fromEntries(['epaper', 'mirror_epaper', 'stick', 'mirror_stick'].map(n => [n, pt(r.points[n])])),
-                    right: pcb('curved_right'), left: pcb('curved_left'), slot: c.outlines.epaper_slot.map(o => o.where.shift)};
+                    right: pcb('curved_right'), left: pcb('curved_left'), slot: !!c.outlines.epaper_slot,
+                    window: c.outlines.epaper_window?.map(o => o.where.shift)};
             })()`);
             const level = (p, z, what) => {
                 assert(p?.fold, `${what}: a point with a fold, ${JSON.stringify(p)}`);
@@ -191,8 +192,9 @@ export const tests = [
             near(right.p1.x, px, 1e-6, `curved_right: the pogo pads' x, ${JSON.stringify(right.p1)}`);
             near(right.p1.y, py, 1e-6, `curved_right: the pogo pads' y, ${JSON.stringify(right.p1)}`);
             for (const part of ['h1', 'p1', 'stick_pa', 'stick_mounts1', 'stick_mounts2']) assert(!left[part], `curved_left: no ${part}`);
-            // the e-ink's cable slot in front of the plate's middle (the module's end with its LED and its cable)
-            assert(got.slot.length === 1 && got.slot[0][1] < 0, `the e-ink's cable slot in front of the module, ${JSON.stringify(got.slot)}`);
+            // the e-ink under its plate: the plate's window over the panel and, in front of it (the module's end with its LED
+            // and its cable), the LED's hole; no cable slot
+            assert(!got.slot && got.window?.length === 2 && got.window[1][1] < got.window[0][1], `the e-ink's window and LED hole, no slot, ${JSON.stringify([got.slot, got.window])}`);
             // the 3D view: the e-ink on both halves, not turned; the joystick and its retainer on the right, turned half a
             // turn on the mount, or the trackball in their place
             await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('▸ Assemblies'))?.click()`);
