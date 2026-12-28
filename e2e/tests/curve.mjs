@@ -139,7 +139,7 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the right half's pogo seat under the joystick's plate (the joystick mount's pads, a 6-pin JST PA, its mouth to the plate's back, two M2 holes) lifted to 13 mm under the plate's top, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front), under its plate, the plate's window over its panel and the LED's hole in front of it, no cable slot, the joystick and its retainer on the right, and on curved_right_trackball the trackball in their place",
+        name: "curve: in ErgoCai Curved the e-ink is on a level plate of its own on both halves and the joystick on the right half's only: the plates' points, the joystick's plate 3 mm past its opening all round, its walls straight down from its edge (key.shell: out 0), the case's walls joined where they come closer than a wall's thickness (the shell's close half its wall), the opening in the plate's middle and the right half's pogo seat under the joystick's plate, 0.5 mm round the joystick mount's courtyard, lifted to 13 under the plate's top, as the flat ErgoCai's keyboard board (the mount's pads in the opening's middle, a 6-pin JST PA on its back under the mount, its pins in the retainer's base's window, its mouth to the plate's back, no holes of its own), on four posts on the floor under the mount's holes, the two under the seat's screws with a hole for a heat-set insert, and the 3D view's parts: the e-ink on both halves, the way round the flat ErgoCai has it (not turned: its LED and its cable's end to the front), under its plate, the plate's window over its panel and the LED's hole in front of it, no cable slot, the joystick and its retainer on the right, and on curved_right_trackball the trackball module, its cup on it, in their place (the flat ErgoCai's, both)",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved');
@@ -149,16 +149,23 @@ export const tests = [
                 const c = jsyaml.load(${config});
                 const input = Object.fromEntries(['points', 'units', 'variables', 'outlines', 'pcbs'].map(k => [k, c[k]]));
                 const r = await window.ergogen.process({...input, is_preview: true}, true, () => {}, {tolerant: true});
-                const pt = p => p && {x: p.x, y: p.y, r: p.r, w: p.meta.width, h: p.meta.height, fold: p.meta.fold && [...p.meta.fold]};
+                const pt = p => p && {x: p.x, y: p.y, r: p.r, w: p.meta.width, h: p.meta.height, fold: p.meta.fold && [...p.meta.fold], shell: p.meta.shell};
                 const pcb = name => {
                     const b = r.pcbs[name], fp = n => b.footprints[n] && pt(b.footprints[n].point);
                     const mod = n => pt(b.modules?.stick_mount?.footprints?.[n]?.point);
-                    return {stick_pa: fp('stick_pa'), stick_mounts1: fp('stick_mounts1'), stick_mounts2: fp('stick_mounts2'), h1: mod('JOYSTICK_H1'), p1: mod('JOYSTICK_P1'),
-                        used: [...b.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1])};
+                    const mounts = Object.keys(b.footprints).filter(n => n.startsWith('stick_mounts'));
+                    return {stick_pa: fp('stick_pa'), side: b.footprints.stick_pa?.config?.side, mounts, ...Object.fromEntries(mounts.map(n => [n, fp(n)])),
+                        h1: mod('JOYSTICK_H1'), p1: mod('JOYSTICK_P1'), used: [...b.preview.kicad_pcb.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1])};
                 };
                 return {points: Object.fromEntries(['epaper', 'mirror_epaper', 'stick', 'mirror_stick'].map(n => [n, pt(r.points[n])])),
                     right: pcb('curved_right'), left: pcb('curved_left'), slot: !!c.outlines.epaper_slot,
-                    window: c.outlines.epaper_window?.map(o => o.where.shift)};
+                    opening: c.outlines.stick_opening?.map(o => o.where), seat: c.outlines.stick_board,
+                    posts: ['stick_posts', 'stick_inserts'].map(n => c.outlines[n]?.map(o => [o.where.shift, o.radius])),
+                    floor: c.cases.right_floor.filter(p => /^stick_/.test(p.name)).map(p => [p.name, p.fold, p.extrude, p.shift, p.operation]),
+                    cartridge: ['curved_right', 'curved_right_trackball'].flatMap(a => c.assemblies[a].parts.filter(p => p.name !== 'e-paper').map(p => [a + ' ' + p.name, p.where])),
+                    window: c.outlines.epaper_window?.map(o => o.where.shift),
+                    shell: (({wall, close}) => ({wall, close}))(c.cases.right_shell.find(p => p.what === 'shell')),
+                    models: Object.fromEntries(['curved_right', 'curved_right_trackball'].map(a => [a, c.assemblies[a].parts.map(p => [p.name, p.model.split('/').pop(), p.z])]))};
             })()`);
             const level = (p, z, what) => {
                 assert(p?.fold, `${what}: a point with a fold, ${JSON.stringify(p)}`);
@@ -173,25 +180,70 @@ export const tests = [
             level(points.stick, u.stickZ, 'stick');
             assert(points.stick.w === u.stickW && points.stick.h === u.stickD, `stick: stickW x stickD, ${JSON.stringify(points.stick)}`);
             assert(!points.mirror_stick, 'no joystick plate on the left half');
-            // the pogo seat: laid out under the joystick's plate, turned with it, and only lifted, to 13 mm under the plate's top;
-            // the PA turned half a turn more, its mouth to the plate's back (the carrier's side)
+            // the joystick's plate no bigger than it has to be: 3 mm past its opening (32.2 x 29.2) all round, the opening
+            // in its middle (behind it the web still closes: the plate near enough to the keys there); its walls straight
+            // down from its edge, not out first as the keys'
+            near(u.stickW - 32.2, 2 * 3, 1e-9, `the joystick's plate 3 mm past the opening at the sides, stickW ${u.stickW}`);
+            near(u.stickD - 29.2, 2 * 3, 1e-9, `the joystick's plate 3 mm past the opening at the front and the back, stickD ${u.stickD}`);
+            assert(JSON.stringify(points.stick.shell) === JSON.stringify({out: 0}), `the joystick's plate's walls straight down, ${JSON.stringify(points.stick.shell)}`);
+            // beside them the case's walls joined where they come closer than a wall's thickness, seen from above (the wall
+            // of the web to col4 comes down in front of the plate's +x wall): the shell's close half its wall
+            assert(got.shell.close * 2 === got.shell.wall, `the right shell's close half its wall, ${JSON.stringify(got.shell)}`);
+            const middle = JSON.stringify([{ref: 'stick'}]);
+            assert(JSON.stringify(got.opening) === middle, `the opening in the plate's middle, ${JSON.stringify(got.opening)}`);
+            for (const [what, where] of got.cartridge) assert(JSON.stringify([where]) === middle, `${what} in the opening's middle, ${JSON.stringify(where)}`);
+            // the pogo seat: the joystick mount's courtyard (29.2 x 26.2) and 0.5 round it, in the opening's middle, 4 mm in
+            // from the plate's walls (straight down from its edge) at the front and the sides
+            const num = v => typeof v === 'number' ? v : Function(`return (${v})`)();
+            const [seat] = got.seat, [sw, sd] = seat.size.map(num);
+            assert(got.seat.length === 1 && seat.what === 'rectangle' && JSON.stringify(seat.where) === JSON.stringify({ref: 'stick'}), `the pogo seat a rectangle in the opening's middle, ${JSON.stringify(got.seat)}`);
+            near(sw, 29.2 + 1, 1e-9, `the pogo seat 0.5 mm past the mount's courtyard at the sides, ${JSON.stringify(seat)}`);
+            near(sd, 26.2 + 1, 1e-9, `the pogo seat 0.5 mm past the mount's courtyard at the front and the back, ${JSON.stringify(seat)}`);
+            near(u.stickW / 2 - sw / 2, 4, 1e-9, `the pogo seat 4 mm in from the plate's sides, ${JSON.stringify(seat)}`);
+            near(u.stickD / 2 - sd / 2, 4, 1e-9, `the pogo seat 4 mm in from the plate's front, ${JSON.stringify(seat)}`);
+            // laid out under the joystick's plate, turned with it, and only lifted, to 13 under the plate's top (stickZ 21.6:
+            // as high as the PA under the seat needs): the joystick mount in the opening's middle, the PA on the back, not
+            // turned (its mouth to the plate's back, the carrier's side), pin 1 at x -5, the pins along y -7, inside the
+            // window of the retainer's base (retainer.js's WINDOW, x -6..6, y -8.28..-5.72 in the module's frame, turned half
+            // a turn on the mount: the same, the window symmetric in x); no holes of its own
             const {right, left} = got, s = points.stick, th = s.r * Math.PI / 180;
             const at = ([dx, dy]) => [s.x + dx * Math.cos(th) - dy * Math.sin(th), s.y + dx * Math.sin(th) + dy * Math.cos(th)];
+            assert(u.stickZ === 21.6 && u.stickUp === undefined, `stickZ 21.6, no stickUp, ${[u.stickZ, u.stickUp]}`);
             const lift = u.stickZ - 13 - u.boardTop;
-            for (const [part, shift, turn] of [['h1', [0, 0], 0], ['stick_pa', [7.5, 17.2], 180], ['stick_mounts1', [-8, 19.5], 0], ['stick_mounts2', [8, -19.5], 0]]) {
+            assert(right.side === 'back', `curved_right: stick_pa on the seat's back, ${right.side}`);
+            assert(JSON.stringify(right.mounts) === '[]', `curved_right: no M2 holes of the seat's own, ${JSON.stringify(right.mounts)}`);
+            for (const x of [-5, 5]) assert(x - 0.6 > -6 && x + 0.6 < 6 && -7 - 0.6 > -8.28 && -7 + 0.6 < -5.72, `the PA's pin at (${x}, -7) inside the base's window`);
+            for (const [part, shift, turn] of [['h1', [0, 0], 0], ['stick_pa', [-5, -7], 0]]) {
                 const p = right[part], [x, y] = at(shift);
                 assert(p, `curved_right: the pogo seat's ${part}`);
                 near(p.x, x, 1e-6, `curved_right: ${part}'s x, ${JSON.stringify(p)}`);
                 near(p.y, y, 1e-6, `curved_right: ${part}'s y, ${JSON.stringify(p)}`);
-                near(p.r - s.r, turn, 1e-6, `curved_right: ${part} turned ${turn} with the plate, ${JSON.stringify(p)}`);
+                near((((p.r - s.r - turn) % 360) + 540) % 360 - 180, 0, 1e-6, `curved_right: ${part} turned ${turn} with the plate, ${JSON.stringify(p)}`);
                 level(p, lift, `curved_right's ${part}`);
             }
+            // the floor's posts under the joystick mount's four holes (the module's corner holes, the joystick mount's
+            // Pogo_ModuleMount_1x6_P2.54mm's), as thick as the retainer's spacers, from the floor's top up to the seat's back;
+            // under (-stickHoleX, stickHoleY) and (stickHoleX, -stickHoleY), where the seat's screws go down (retainer.js's
+            // SEATED, (12.35, 10.85) and (-12.35, -10.85) in the module's frame, turned half a turn), the heat-set inserts'
+            // holes (3.2 round), 4 deep from their tops; under the other two, the base's spigots, none
+            assert(u.stickHoleX === 12.35 && u.stickHoleY === 10.85 && u.stickPost === 5.2, `the posts under the mount's holes, 5.2 round, ${[u.stickHoleX, u.stickHoleY, u.stickPost]}`);
+            const corners = [['stickHoleX', 'stickHoleY'], ['-stickHoleX', 'stickHoleY'], ['stickHoleX', '-stickHoleY'], ['-stickHoleX', '-stickHoleY']];
+            const screws = [['-stickHoleX', 'stickHoleY'], ['stickHoleX', '-stickHoleY']];
+            assert(JSON.stringify(got.posts) === JSON.stringify([corners.map(c => [c, 'stickPost / 2']), screws.map(c => [c, 1.6])]), `the posts at the mount's holes and the inserts' holes under the seat's screws, ${JSON.stringify(got.posts)}`);
+            assert(JSON.stringify(got.floor) === JSON.stringify([['stick_posts', 'stick', 'stickZ - 13 - 1.6 + 0.1', [0, 0, '-stickZ - 0.1'], null], ['stick_inserts', 'stick', '4 + 0.1', [0, 0, '-13 - 1.6 - 4'], 'subtract']]),
+                `the right floor's posts up to the seat's back, the inserts' holes from their tops, ${JSON.stringify(got.floor)}`);
             // the joystick mount's pogo pads on its own place in the mount, x -11, turned half a turn
             const [px, py] = at([-11, 0]);
             assert(right.p1, 'curved_right: the joystick mount\'s pogo pads');
             near(right.p1.x, px, 1e-6, `curved_right: the pogo pads' x, ${JSON.stringify(right.p1)}`);
             near(right.p1.y, py, 1e-6, `curved_right: the pogo pads' y, ${JSON.stringify(right.p1)}`);
-            for (const part of ['h1', 'p1', 'stick_pa', 'stick_mounts1', 'stick_mounts2']) assert(!left[part], `curved_left: no ${part}`);
+            for (const part of ['h1', 'p1', 'stick_pa']) assert(!left[part], `curved_left: no ${part}`);
+            // the assemblies: the joystick module on its retainer, or the trackball module with its cup on it (the flat
+            // ErgoCai's, both), the seat's top 13 under the plate's top
+            const seated = 'stickZ - 13 + 3.8';
+            assert(JSON.stringify(got.models) === JSON.stringify({
+                curved_right: [['e-paper', '2.13inch.glb', 'epZ - plateT - 1.6'], ['joystick', 'Alpsalpine-pogo.glb', seated], ['retainer', 'retainer.glb', seated + ' + 1.6']],
+                curved_right_trackball: [['e-paper', '2.13inch.glb', 'epZ - plateT - 1.6'], ['trackball', 'PMW3610-pogo.glb', seated]]}), `the assemblies' models, ${JSON.stringify(got.models)}`);
             // the e-ink under its plate: the plate's window over the panel and, in front of it (the module's end with its LED
             // and its cable), the LED's hole; no cable slot
             assert(!got.slot && got.window?.length === 2 && got.window[1][1] < got.window[0][1], `the e-ink's window and LED hole, no slot, ${JSON.stringify([got.slot, got.window])}`);

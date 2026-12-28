@@ -34,11 +34,15 @@ const ErgoCaiCurved: ConfigExample = {
 # (points: epaper, stick), part of the shell as the keys' plates are: the e-ink under its plate, screwed up against
 # it, the way round the flat ErgoCai has it (its LED and its connector's end to the front, towards the user), only
 # its panel and its LED showing, through the plate's window and its LED's hole, its cable plugged in before the
-# module goes in and back under the plate to the carrier's foot; the joystick in its
-# retainer snapped into its plate's opening, as into the flat ErgoCai's top layer, or in its place the trackball's
-# pogo module, its ball cup in the same opening (assemblies: curved_right_trackball), on the same pogo seat (a fourth
-# island of the right half's pcb) 13 mm under the plate's top on two posts down from the plate, its PA's plug 59 mm
-# from the carrier's (straight, where the wires leave the two plugs).
+# module goes in and back under the plate to the carrier's foot; the joystick in its retainer snapped into its
+# plate's opening, as into the flat ErgoCai's top layer, or in its place the trackball's pogo module, its ball cup in
+# the same opening (assemblies: curved_right_trackball), the case close round it: the plate 3 mm past the opening all
+# round, the walls at its front and its sides straight down from its edge; either on the same pogo seat (a fourth
+# island of the right half's pcb, its PA socket on its back) 13 mm under the plate's top, as the flat ErgoCai's
+# keyboard board is under its top layer's, screwed down through two of the joystick mount's holes onto posts on the
+# floor (M2 screws into heat-set inserts in them), their heads under the retainer's (or the cup's) base: the module
+# comes out of the opening and the other goes in, the seat stays, its PA's plug in, 77 mm from the carrier's
+# (straight, where the wires leave the two plugs); the seat comes off with the floor and the carrier.
 # The carriers are another island of the same pcb, laid out below the keys and moved flat into the case (fold: [x, y,
 # z] on its parts): on standoffs on the floor, the card's USB through the back wall. The same card in both halves, the
 # USB at the mirrored place: the carrier moved, not mirrored (resist), so the right half's card has its antenna under
@@ -128,13 +132,28 @@ units:
   epZ: 32
   # the joystick (ErgoCai.modules joystick/Alpsalpine-pogo in its retainer, the flat ErgoCai's): on a level plate of
   # its own on the right half beside the thumbs (points: stick), stickW x stickD and stickZ over the floor at its top,
-  # plateT thick as the flat ErgoCai's top layer, whose opening the retainer snaps into; the pogo seat (a small board:
-  # the pogo mount's pads, the PA socket) 13 mm under the plate's top as the flat ErgoCai's keyboard board is under its
-  # top layer's, on two posts down from the plate
+  # plateT thick as the flat ErgoCai's top layer, whose opening the retainer snaps into; the pogo seat (a board: the
+  # pogo mount's pads on its front, the PA socket on its back) 13 under the plate's top, as the flat ErgoCai's
+  # keyboard board is under its top layer's, and stickZ as high as that puts the PA, which hangs 6.5 under the seat,
+  # 0.5 over the floor; the retainer (or the trackball's cup) on it, its cover flush with the plate's top, its spigots
+  # in two of the mount's four holes, its hooks under the plate; the seat screwed down through the other two onto
+  # posts on the floor, so the module comes out without it. The plate no bigger than it has to be: 3 mm
+  # past the opening (32.2 x 29.2, outlines: stick_opening, in the plate's middle) all round; at the sides and the
+  # front its walls go straight down from its edge (points: stick, shell), 2.45 mm off the retainer's hooks under it;
+  # at the back, inside the case, the web goes from it to the keys behind it and closes, the plate near enough to them
+  # (points: stick)
   stickW: 38.2
-  stickD: 45
-  stickZ: 19.5
+  stickD: 35.2
+  stickZ: 21.6
   stickLift: stickZ - 13 - boardTop
+  # the pogo seat's posts (outlines: stick_posts, cases: right_floor) under the joystick mount's four holes (the
+  # module's corner holes, +-stickHoleX, +-stickHoleY), stickPost round as the retainer's spacers, 4.14 mm off the
+  # plate's walls: under (-stickHoleX, stickHoleY) and (stickHoleX, -stickHoleY) M2 x 3 heat-set inserts (3.2 round)
+  # for the seat's screws, M2 pan heads down through the mount's holes, under the retainer's (or the cup's) base, in
+  # the pockets of its spacers there (retainer.js --seat-holes); the other two plain, under its spigots
+  stickHoleX: 12.35
+  stickHoleY: 10.85
+  stickPost: 5.2
 points:
   zones:
     matrix:
@@ -264,16 +283,18 @@ points:
         width: epW
         height: epD
         tags: [module]
-    # the joystick's plate, level, the right half's only: where the flat ErgoCai has its joystick, beside the thumbs'
-    # col3, in front of col2-col4, turned with the thumbs (its long side along the thumbs' col3); in plan 6.15 mm off
-    # the thumbs' col3's plate, 7.5 off col2's row3, 8.4 off col4's row4, 8.6 off col3's row3. A narrow window (a scan of
-    # stickZ and the shift): stickZ 19-20 and the shift's y -34 to -34.5 keep the web out of the keys' room; 1.5 mm
-    # higher or 0.75 mm towards the thumbs it leans over the thumbs' col3's keycap, 0.75 mm towards col4 it reaches
-    # col4's row4's board, 4 mm towards col2 its row3's
+    # the joystick's plate, level, the right half's only: beside the thumbs' col3, in front of col2-col4, turned with
+    # the thumbs (its long side along the thumbs' col3), 6 mm further back than where the flat ErgoCai has its joystick
+    # (along the thumbs' col3, towards col2's and col3's row3); in plan 6.15 mm off the thumbs' col3's plate, 6.4 off
+    # col2's row3, 7.6 off col3's row3, 8.4 off col4's row4 (the flat layout's). A narrow window (a scan of the shift
+    # at stickZ 19.5): 2 mm further back the web behind it reached col2's row3's board, 3 mm towards col4 col4's row4's.
+    # At this stickZ the web is 2.8 mm off col2's row3's board, and the thumbs' col3's keycap, pressed, 0.03 mm off the
+    # case (0.16 at rest; 0.08 at stickZ 19.5), 1 mm towards col4 0.07, 2 mm 0.1. The shift is the plate's middle's,
+    # the opening's ([-10, -34.25]: x along the plate's depth, before the turn)
     stick:
       anchor:
         ref: thumbs_col3_row5
-        shift: [-16, -34.25]
+        shift: [-10, -34.25]
         rotate: -90
       curve:
         z: stickZ
@@ -283,6 +304,10 @@ points:
         height: stickD
         tags: [module]
         asym: source
+        # the walls along its edges (round its front and its sides) straight down from them, not 4 mm out first as
+        # the keys' (cases: right_shell's out): under it past the opening only the retainer's (or the cup's) hooks,
+        # 0.55 mm
+        shell: {out: 0}
   mirror:
     ref: thumbs_col0_row5
     distance: -6kx
@@ -368,34 +393,42 @@ outlines:
       where: {ref: epaper, shift: [-11.65, -30.2]}
       radius: 0.8
   # the joystick's pogo seat, a fourth island of the right half's pcb, laid out where it goes (under the joystick's
-  # plate, so only lifted: pcbs stick_*): the pogo mount (its courtyard 29.2 x 26.2), the PA socket and the two posts'
-  # holes beside it
+  # plate, so only lifted: pcbs stick_*): the pogo mount, its courtyard (29.2 x 26.2) and 0.5 round it, the PA socket
+  # on its back inside it; 3.99 mm off the plate's walls
   stick_board:
     - what: rectangle
       where: {ref: stick}
-      size: [32, 46]
+      size: [29.2 + 1, 26.2 + 1]
+      corner: 1
   # the joystick's plate (cases: right_shell): the opening the retainer snaps into, the pogo mount's courtyard (29.2 x
-  # 26.2) and 1.5 round it as the flat ErgoCai's top layer's (retainer.js takes it so), and the pogo seat's two posts
-  # (6 mm round, as the floor's standoffs) and their screws' holes (1.6 mm, for M2 self-tapping screws) at its holes
+  # 26.2) and 1.5 round it as the flat ErgoCai's top layer's (retainer.js takes it so)
   stick_opening:
     - what: rectangle
       where: {ref: stick}
       size: [29.2 + 3, 26.2 + 3]
       corner: 1.5
+  # the pogo seat's four posts on the floor (cases: right_floor; units stickHole*, stickPost) and the two heat-set
+  # inserts' holes, for the seat's screws
   stick_posts:
     - what: circle
-      where: {ref: stick, shift: &stick_post1 [-8, 19.5]}
-      radius: 3
+      where: {ref: stick, shift: [stickHoleX, stickHoleY]}
+      radius: stickPost / 2
     - what: circle
-      where: {ref: stick, shift: &stick_post2 [8, -19.5]}
-      radius: 3
-  stick_screws:
+      where: {ref: stick, shift: [-stickHoleX, stickHoleY]}
+      radius: stickPost / 2
     - what: circle
-      where: {ref: stick, shift: *stick_post1}
-      radius: 0.8
+      where: {ref: stick, shift: [stickHoleX, -stickHoleY]}
+      radius: stickPost / 2
     - what: circle
-      where: {ref: stick, shift: *stick_post2}
-      radius: 0.8
+      where: {ref: stick, shift: [-stickHoleX, -stickHoleY]}
+      radius: stickPost / 2
+  stick_inserts:
+    - what: circle
+      where: {ref: stick, shift: [-stickHoleX, stickHoleY]}
+      radius: 1.6
+    - what: circle
+      where: {ref: stick, shift: [stickHoleX, -stickHoleY]}
+      radius: 1.6
   # the battery board and its tongue for the switch (see units pwr*)
   power_board:
     - what: rectangle
@@ -619,25 +652,16 @@ pcbs:
         fold: *ctrl_fold
         asym: clone
       # the joystick's pogo seat (stick_board, the right half's only), laid out under the joystick's plate and lifted to
-      # 13 mm under its top: the pogo mount (modules: stick_mount) in the middle, the 6-pin PA for its cable to the
-      # carrier's pa_stick at the back edge (turned half a turn: its mouth to the back, the carrier's way, 2.13 mm past
-      # the edge; pin 1 on +x), and two M2 holes on opposite corners for the posts that hang it from the plate (two M2
-      # self-tapping screws up through it), outside the room under the plate's opening that the retainer's hooks need
-      # (the courtyard and 2.5 round it, as the flat ErgoCai's middle layer opens it)
+      # 13 under its top, onto its posts on the floor: the pogo mount (modules: stick_mount) in the middle; on
+      # its back, under the mount, the 6-pin PA for its cable to the carrier's pa_stick: its mouth to the plate's back,
+      # the carrier's way, its pins along y -7, x -5 to 5, their ends 1.8 mm out of the seat's top under the retainer's
+      # (or the cup's) base, whose plate is open over them (retainer.js's WINDOW); 6.5 mm under the seat, 0.5 over the
+      # floor, its body 2.76 mm off the posts. No holes of its own: the seat's screws go down two of the mount's
       stick_pa:
         what: *pa6
-        where: [{ref: stick}, {shift: [7.5, 17.2], rotate: 180}]
+        side: back
+        where: [{ref: stick}, {shift: [-5, -7]}]
         fold: &stick_fold [0, 0, stickLift]
-        asym: source
-      stick_mounts1:
-        what: *m2_hole
-        where: [{ref: stick}, {shift: *stick_post1}]
-        fold: *stick_fold
-        asym: source
-      stick_mounts2:
-        what: *m2_hole
-        where: [{ref: stick}, {shift: *stick_post2}]
-        fold: *stick_fold
         asym: source
       # the battery board: the 4-pin PA for its lead to the carrier (VBAT, OUT, VSYS, GND; the carrier's the other way)
       # twice, at the two front corners, its mouth to the front as the carrier's is, 2.13 mm past the edge (its pegs'
@@ -699,7 +723,8 @@ pcbs:
         where: [*pwr, {shift: [0, pwrD / 2 + pwrTab - 2.5], resist: true}]
         fold: *pwr_fold
       # the pogo seat's pads and the module's locating holes (the flat ErgoCai's joystick mount): the joystick module's
-      # six pins on JOYSTICK_P1 at x -11, towards the thumbs, the retainer's spigots in the four holes
+      # six pins on JOYSTICK_P1 at x -11, towards the thumbs, the retainer's (or the cup's) spigots in two of the four
+      # holes, (-stickHoleX, -stickHoleY) and (stickHoleX, stickHoleY), the seat's screws down the other two
       stick_mount:
         what:
           github:
@@ -731,6 +756,12 @@ cases:
       wall: 2.5
       out: 4
       drop: 10
+      # walls closer to each other than a wall's thickness (2.5), seen from above, joined from the floor up, as high as
+      # they stand side by side: beside the joystick plate's +x wall (straight down from its edge: points: stick, shell)
+      # the wall of the web to col4 comes down in front of it and left a slit, from 1 mm wide to nothing over 5 mm, from
+      # the floor up to the plate's top, too narrow to print or to clean; with it each corner the case's outline turns
+      # in at, seen from above, rounded to 1.25
+      close: 1.25
     # every board's rim under the plate: the board's square, less 1 mm in from its edge (this half's pcb: a mirrored
     # case takes the mirrored pcb's)
     - what: pcb
@@ -853,22 +884,9 @@ cases:
       extrude: 2.6 + 0.1
       shift: [0, 0, -plateT - 0.1]
       operation: subtract
-    # the joystick's plate (the right half's only: asym: source): the pogo seat's two posts, from the seat's top (13
-    # under the plate's top) up into the plate, each with a hole 6.5 deep for an M2 self-tapping screw up through the
-    # seat; the opening the retainer snaps into, through the plate, whose bottom is the ledge its hooks catch under
-    - what: outline
-      name: stick_posts
-      fold: stick
-      asym: source
-      extrude: 13 - plateT + 0.1
-      shift: [0, 0, -13]
-    - what: outline
-      name: stick_screws
-      fold: stick
-      asym: source
-      extrude: 6.5 + 0.1
-      shift: [0, 0, -13 - 0.1]
-      operation: subtract
+    # the joystick's plate (the right half's only: asym: source): the opening the retainer snaps into, through the
+    # plate, whose bottom is the ledge its hooks catch under (the pogo seat under it on the floor's posts: right_floor;
+    # the retainer's cover flush with the plate's top)
     - what: outline
       name: stick_opening
       fold: stick
@@ -900,6 +918,24 @@ cases:
       extrude: ctrlTop - 1.6 + 0.1
       shift: [0, 0, -ctrlLift + 0.5]
       operation: subtract
+    # the pogo seat's four posts (outlines: stick_posts) on the floor's top, the right half's only (fold: stick puts z 0
+    # at the joystick's plate's top, stickZ over the floor's), up to the seat's back (13 + 1.6 under the plate's top,
+    # 7.0 over the floor's); the two under the seat's screws each with a hole 3.2 round and 4 deep from its
+    # top for an M2 x 3 heat-set insert, flush with the top, and under it 1 mm for the screw's tip: an M2 x 4 or x 5
+    # pan head down through the seat
+    - what: outline
+      name: stick_posts
+      fold: stick
+      asym: source
+      extrude: stickZ - 13 - 1.6 + 0.1
+      shift: [0, 0, -stickZ - 0.1]
+    - what: outline
+      name: stick_inserts
+      fold: stick
+      asym: source
+      extrude: 4 + 0.1
+      shift: [0, 0, -13 - 1.6 - 4]
+      operation: subtract
   left_floor:
     mirror:
       from: right_floor
@@ -929,7 +965,7 @@ assemblies:
     # front); the joystick module (joystick/Alpsalpine-pogo) and its retainer as the flat ErgoCai has them, 13 mm under
     # the plate's top the pogo seat's top as the flat ErgoCai's keyboard board's is: the module's board 3.8 over it, the
     # retainer at the board's top; both turned half a turn on the mount (the pins to its pads at x -11, towards the
-    # thumbs)
+    # thumbs). The seat's screws, the posts' inserts and its PA's plug and lead are not drawn
     parts:
       - name: e-paper
         model: "github:shiqi-614/ErgoCai.modules/e-paper/2.13inch/2.13inch.glb"
