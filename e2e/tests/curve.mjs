@@ -40,7 +40,7 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved both halves' carriers lie along the back wall: ErgoCai's card on its 2x25 1.27 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; a JST PA for the battery lead at one end, set back, six SWD holes at the other, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; the battery board the same in both halves: the cell's PH in the middle of its front edge, a PA for the lead at each front corner, its mouth to the front, the switch on a tongue in the middle of its back edge; the card's USB in the back wall behind col1, the switch behind col4",
+        name: "curve: in ErgoCai Curved both halves' carriers lie along the back wall: ErgoCai's card on its 2x25 1.27 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; six SWD holes at one end, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; past the other end, on a bridge, the carrier's battery end, the same in both halves and moved into the case with the card: the cell's PH in the middle of its front edge, the switch on a tongue in the middle of its back edge, two M2 holes, and no PA for a battery lead; the card's USB in the back wall behind col1, the switch behind col4",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved');
@@ -57,8 +57,8 @@ export const tests = [
                     const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'usb', 'ldo', 'pa_rows', 'pa_cols', 'pa_stick', 'pa_power', 'swd', 'pa_epaper',
                         'mounts1', 'mounts2', 'mounts3', 'pa_rows_left', 'pa_cols_left', 'pa_power_left', 'swd_left', 'pa_epaper_left', 'mounts1_left',
                         'mounts2_left', 'mounts3_left', 'ffc_epaper', 'ffc_stick', 'ffc_epaper_left', 'pa_battery_r', 'pa_battery_l', 'mounts4', 'mounts5'];
-                    // where a part is in the case: its place moved by its island's fold (the carrier and the battery board are
-                    // laid out below the keys and moved flat into the case)
+                    // where a part is in the case: its place moved by its island's fold (the carrier is laid out below the keys
+                    // and moved flat into the case)
                     const inCase = (p, dx = 0) => p && p.x + dx + (p.meta.fold ? p.meta.fold[12] : 0);
                     // the card's USB-C: the middle of the card's Eco1.User rectangle (the shell's outline), turned with the card
                     const card = kicad.slice(kicad.lastIndexOf('(footprint', kicad.indexOf('"MCU_CARD1"')));
@@ -66,7 +66,11 @@ export const tests = [
                     const shell = card.match(/\\(fp_rect \\(start ([-\\d.]+) ([-\\d.]+)\\) \\(end ([-\\d.]+) ([-\\d.]+)\\) \\(stroke \\(width [-\\d.]+\\) \\(type \\w+\\)\\) \\(fill \\w+\\) \\(layer "Eco1\\.User"\\)/)?.slice(1).map(Number);
                     const usbDx = shell && ((shell[0] + shell[2]) / 2) * Math.cos(cr * Math.PI / 180) + ((shell[1] + shell[3]) / 2) * Math.sin(cr * Math.PI / 180);
                     const col = c => r.points[(name === 'curved_left' ? 'mirror_' : '') + 'matrix_col' + c + '_row0'].x;
-                    return [name, {...Object.fromEntries(parts.map(n => [n, at(n)])), header: mod('card', 'MCU_U1'), board: mod('card', 'MCU_CARD1'),
+                    const fold = p => p && JSON.stringify(p.meta.fold);
+                    const folds = {header: fold(pcb.modules.card.footprints.MCU_U1.point), mounts4: fold(pcb.footprints.mounts4?.point),
+                        mounts5: fold(pcb.footprints.mounts5?.point), cell: fold(pcb.modules['jst-ph']?.footprints?.BAT_JST_PH1?.point),
+                        sw: fold(pcb.modules.power_switch?.footprints?.BAT_SW1?.point)};
+                    return [name, {...Object.fromEntries(parts.map(n => [n, at(n)])), header: mod('card', 'MCU_U1'), board: mod('card', 'MCU_CARD1'), folds,
                         cell: mod('jst-ph', 'BAT_JST_PH1'), sw: mod('power_switch', 'BAT_SW1'), used,
                         usbX: shell && inCase(pcb.modules.card.footprints.MCU_CARD1.point, usbDx), swX: inCase(pcb.modules?.power_switch?.footprints?.BAT_SW1?.point),
                         col1: col(1), col4: col(4)}];
@@ -81,27 +85,28 @@ export const tests = [
             // both halves, moved and not mirrored: the card the same way round in both, the PA sockets, the SWD holes, the
             // foot and the M2 holes swapped end for end (a PA's pin 1 at its -x end)
             const places = {
-                curved_right: {pa_cols: [-26.4, -5.75, 0], pa_rows: [-8.4, -5.75, 0], pa_stick: [7.6, -5.75, 0], pa_power: [31.2, 7.4, 0], swd: [-30.2, 1.5, 0],
+                curved_right: {pa_cols: [-26.4, -5.75, 0], pa_rows: [-8.4, -5.75, 0], pa_stick: [7.6, -5.75, 0], swd: [-30.2, 1.5, 0],
                     pa_epaper: [-56.82, -16.05, 0], mounts1: [-32.5, -17.5, 0], mounts2: [36, -8, 0], mounts3: [21, 0.75, 0]},
-                curved_left: {pa_cols_left: [14.4, -5.75, 0], pa_rows_left: [-1.6, -5.75, 0], pa_power_left: [-37.2, 7.4, 0], swd_left: [30.2, 1.5, 0],
+                curved_left: {pa_cols_left: [14.4, -5.75, 0], pa_rows_left: [-1.6, -5.75, 0], swd_left: [30.2, 1.5, 0],
                     pa_epaper_left: [38.82, -16.05, 0], mounts1_left: [32.5, -17.5, 0], mounts2_left: [-36, -8, 0], mounts3_left: [-21, 0.75, 0]},
             };
             for (const [name, h] of Object.entries(halves)) {
-                for (const fp of ['ErgoCai_nRF52840_Card_2x25', 'PinHeader_2x25_P1.27_ErgoCai_Card', PA(4), PA(6), PA(7), PA(10), 'Connector_THT_1x6_2.54']) {
+                for (const fp of ['ErgoCai_nRF52840_Card_2x25', 'PinHeader_2x25_P1.27_ErgoCai_Card', PA(6), PA(7), PA(10), 'Connector_THT_1x6_2.54']) {
                     assert(h.used.includes(fp), `${name}: ${fp} on the board (${h.used.join(', ')})`);
                 }
                 for (const fp of ['M.2_E_TE_2199230-4', 'M.2_ErgoCai_nRF52840_LongEdge', 'Standoff_M2.5_Wurth_9774025151R', 'Spacer_M2.5_Nylon_2.5mm', ...FFC,
                     'MicroMod_SparkFun_nRF52840_2222', 'M.2_ErgoCai_nRF52840_2242', 'M.2_ErgoCai_nRF52840_2242_EndUSB', 'Connector_THT_3x9_2.54',
-                    'Connector_THT_7x4_2.54', 'Connector_THT_1x4_2.54', PH(4), PH(6), PH(7), GH(6), GH(7),
+                    'Connector_THT_7x4_2.54', 'Connector_THT_1x4_2.54', PH(4), PH(6), PH(7), GH(6), GH(7), PA(4),
                     // nothing soldered to a wire: the key boards' lead pads gone too
                     'SolderWirePad_1x01_SMD_3x1.7mm']) assert(!h.used.includes(fp), `${name}: no ${fp}`);
-                for (const part of ['m2', 'card', 'card_nylon', 'card_standoff2', 'ffc_epaper', 'ffc_stick', 'ffc_epaper_left']) assert(!h[part], `${name}: no ${part}`);
+                for (const part of ['m2', 'card', 'card_nylon', 'card_standoff2', 'ffc_epaper', 'ffc_stick', 'ffc_epaper_left', 'pa_power', 'pa_power_left',
+                    'pa_battery_r', 'pa_battery_l']) assert(!h[part], `${name}: no ${part}`);
                 assert(count(h, 'ErgoCai_nRF52840_Card_2x25') === 1 && count(h, 'PinHeader_2x25_P1.27_ErgoCai_Card') === 1, `${name}: one card on one header`);
-                // the lead's PA on the carrier and two on the battery board, one PA for the rows, one for the columns, the
-                // e-ink's PA10; the joystick's PA6 on the right half's carrier and on its pogo seat
+                // one PA for the rows, one for the columns, the e-ink's PA10; the joystick's PA6 on the right half's carrier
+                // and on its pogo seat
                 const pa6 = name === 'curved_right' ? 3 : 1;
-                assert(count(h, PA(4)) === 3 && count(h, PA(6)) === pa6 && count(h, PA(7)) === 1 && count(h, PA(10)) === 1,
-                    `${name}: three PA4, ${pa6} PA6, a PA7 and a PA10, ${JSON.stringify([4, 6, 7, 10].map(n => count(h, PA(n))))}`);
+                assert(count(h, PA(6)) === pa6 && count(h, PA(7)) === 1 && count(h, PA(10)) === 1,
+                    `${name}: ${pa6} PA6, a PA7 and a PA10, ${JSON.stringify([6, 7, 10].map(n => count(h, PA(n))))}`);
                 assert(!h.usb && !h.ldo, `${name}: no USB or LDO on the carrier, the card has them`);
                 // the card over its header, both turned 90 on both halves: the card's USB-C edge towards the back wall (+y)
                 assert(h.header && JSON.stringify(h.board) === JSON.stringify(h.header), `${name}: the card over its header, ${JSON.stringify([h.board, h.header])}`);
@@ -116,19 +121,20 @@ export const tests = [
                 // and nothing of the other half's
                 const other = places[name === 'curved_right' ? 'curved_left' : 'curved_right'];
                 for (const part of Object.keys(other)) assert(!h[part], `${name}: no ${part}`);
-                // the battery board, the same in both halves (moved, not mirrored), from the middle of its
-                // two M2 holes, [across, along, turned]: the lead's PA4 at each front corner, not turned, its mouth to the
-                // front, both on both halves; the cell's PH2 (its pin 1, 1 mm to -x of its module's origin) in the
-                // middle of the front edge; the switch on the tongue in the middle of the back edge
-                assert(h.mounts4 && h.mounts5, `${name}: the battery board's M2 holes`);
+                // the carrier's battery end, the same in both halves (moved, not mirrored), from the middle of its two M2
+                // holes, [across, along, turned]: the cell's PH2 (its pin 1, 1 mm to -x of its module's origin) in the middle
+                // of the front edge; the switch on the tongue in the middle of the back edge; all of it moved into the case
+                // with the card (the carrier's fold)
+                assert(h.mounts4 && h.mounts5, `${name}: the battery end's M2 holes`);
                 const mid = [(h.mounts4[0] + h.mounts5[0]) / 2, (h.mounts4[1] + h.mounts5[1]) / 2];
-                const battery = {pa_battery_r: [6.2, -6.93, 0], pa_battery_l: [-12.2, -6.93, 0], mounts4: [-8.7, 0, 0], mounts5: [8.7, 0, 0], cell: [-1, -6.64, 0], sw: [0, 1.6, 180]};
+                const battery = {mounts4: [-8.7, 0, 0], mounts5: [8.7, 0, 0], cell: [-1, -6.64, 0], sw: [0, 1.6, 180]};
                 for (const [part, [dx, dy, r]] of Object.entries(battery)) {
                     const p = h[part];
-                    assert(p, `${name}: the battery board's ${part}`);
-                    near(p[0] - mid[0], dx, 1e-6, `${name}: the battery board's ${part} across, ${JSON.stringify(p)}`);
-                    near(p[1] - mid[1], dy, 1e-6, `${name}: the battery board's ${part} along, ${JSON.stringify(p)}`);
-                    assert(p[2] === r, `${name}: the battery board's ${part} turned ${r}, ${JSON.stringify(p)}`);
+                    assert(p, `${name}: the battery end's ${part}`);
+                    near(p[0] - mid[0], dx, 1e-6, `${name}: the battery end's ${part} across, ${JSON.stringify(p)}`);
+                    near(p[1] - mid[1], dy, 1e-6, `${name}: the battery end's ${part} along, ${JSON.stringify(p)}`);
+                    assert(p[2] === r, `${name}: the battery end's ${part} turned ${r}, ${JSON.stringify(p)}`);
+                    assert(h.folds[part] && h.folds[part] === h.folds.header, `${name}: the battery end's ${part} moved with the card, ${JSON.stringify(h.folds)}`);
                 }
                 // the USB and the switch: the card's USB-C behind col1, by the inner wall; the switch behind col4, outside
                 // (each within half a key's pitch of its column)
