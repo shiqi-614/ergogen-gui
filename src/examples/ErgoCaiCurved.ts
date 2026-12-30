@@ -493,8 +493,8 @@ pcbs:
       # on the board's back too, in the switch's frame (resist: the left half's boards are the same boards): the IDC
       # contacts (AVX 9176-400, its 22 AWG part) the row's and the column's wires are pressed into, the row's at the
       # left (seen from the front), its wire along x, the column's at the right, its wire along y (each line comes from
-      # the carrier's socket and is cut after its last board: no lead pads). Their pads are on no net: KicadGen and the
-      # preview give nets to the switch and the diode only
+      # the carrier's socket and is cut after its last board: no lead pads). Their pads are on the key's row and column
+      # (nets:, the matrix's names as KicadGen's schematic has them), the switch's and the diode's from the schematic
       idc_row:
         what:
           github:
@@ -503,6 +503,7 @@ pcbs:
         where: [[-module]]
         adjust: {shift: [-6.5, -5.5], resist: true}
         side: back
+        nets: {1: "{{row_net}}"}
       idc_col:
         what:
           github:
@@ -511,6 +512,7 @@ pcbs:
         where: [[-module]]
         adjust: {shift: [6.5, -5.5], rotate: 90, resist: true}
         side: back
+        nets: {1: "{{column_net}}"}
       stab:
         what:
           github:
@@ -543,7 +545,15 @@ pcbs:
       # foot beside the e-ink's PA, in front of the card's shoulder at the lead's end (beside the header), and in front
       # of the lead's PA. The pins' GPIOs (the card's header, ErgoCai.modules mcu/ErgoCai_card_2x25): on both halves the
       # rows IO7-IO12, the columns IO34-IO40, the e-ink IO13-IO19 (none low_freq: its SPI), the right half's pogo seat
-      # IO20-IO22 and IO26-IO27 (P0.28 and P0.30: AIN4, AIN6)
+      # IO20-IO22 and IO26-IO27 (P0.28 and P0.30: AIN4, AIN6). The PAs' and the SWD holes' pads take their nets here
+      # (nets:); which header pin of its range each line takes is chosen when the carrier is routed, as kbplacer does
+      # for the flat boards, so that the lines cross least. The routed carriers have, by IO:
+      # - right: row0 IO10, row1 IO8, row2 IO9, row3 IO7, row4 IO12, row5 IO11; col0 IO35, col1 IO37, col2 IO39,
+      #   col3 IO40, col4 IO38, col5 IO36, col6 IO34; DIN IO13, CLK IO14, CS IO16, DC IO18, RST IO19, BUSY IO17,
+      #   LED IO15; the pogo seat's VCC IO20, CS IO22, B1 IO21, JT2 IO26 (AIN4), JT1 IO27 (AIN6)
+      # - left: row0 IO9, row1 IO12, row2 IO8, row3 IO11, row4 IO10, row5 IO7; col0 IO34, col1 IO36, col2 IO38,
+      #   col3 IO40, col4 IO39, col5 IO37, col6 IO35; DIN IO17, CLK IO15, CS IO13, DC IO14, RST IO16, BUSY IO18,
+      #   LED IO19
       pa_cols:
         what: &pa7
           github:
@@ -552,6 +562,7 @@ pcbs:
         where: [*carrier, {shift: [-26.4, -5.75], resist: true}]
         fold: &ctrl_fold [ctrlDx, ctrlDy, ctrlLift]
         asym: source
+        nets: {1: col0, 2: col1, 3: col2, 4: col3, 5: col4, 6: col5, 7: col6}
       pa_rows:
         what: &pa6
           github:
@@ -560,11 +571,13 @@ pcbs:
         where: [*carrier, {shift: [-8.4, -5.75], resist: true}]
         fold: *ctrl_fold
         asym: source
+        nets: {1: row0, 2: row1, 3: row3, 4: row2, 5: row5, 6: row4}
       pa_stick:
         what: *pa6
         where: [*carrier, {shift: [7.6, -5.75], resist: true}]
         fold: *ctrl_fold
         asym: source
+        nets: &stick_nets {1: GPIO_JT_VCC, 2: ADC_JT2, 3: ADC_JT1, 4: GPIO_JT_CS, 5: GPIO_JT_B1, 6: GND}
       pa_power:
         what: &pa4
           github:
@@ -573,6 +586,7 @@ pcbs:
         where: [*carrier, {shift: [31.2, 7.4], resist: true}]
         fold: *ctrl_fold
         asym: source
+        nets: &power_nets {1: GND, 2: VDDH, 3: OUT, 4: VBAT}
       swd:
         what: &swd6
           github:
@@ -581,6 +595,7 @@ pcbs:
         where: [*carrier, {shift: [-30.2, 1.5], resist: true}]
         fold: *ctrl_fold
         asym: source
+        nets: &swd_nets {1: 3.3V, 2: SWD, 3: SWC, 4: RESET, 5: GND, 6: GND}
       pa_epaper:
         what: &pa10
           github:
@@ -589,6 +604,8 @@ pcbs:
         where: [*carrier, {shift: [-56.82, -16.05], resist: true}]
         fold: *ctrl_fold
         asym: source
+        nets: &epaper_nets {1: GND, 2: 3.3V, 3: SCR_DIN, 4: SCR_CLK, 5: SCR_CS, 6: SCR_DC, 7: SCR_RST, 8: SCR_BUSY, 9: SCR_LED,
+          10: GND}
       # the three M2 holes (above): on the foot, in front of the lead's PA, in front of the card's shoulder
       mounts1:
         what: &m2_hole
@@ -616,26 +633,31 @@ pcbs:
         where: [*carrier, {shift: [14.4, -5.75], resist: true}]
         fold: *ctrl_fold
         asym: clone
+        nets: {1: col6, 2: col5, 3: col4, 4: col3, 5: col2, 6: col1, 7: col0}
       pa_rows_left:
         what: *pa6
         where: [*carrier, {shift: [-1.6, -5.75], resist: true}]
         fold: *ctrl_fold
         asym: clone
+        nets: {1: row4, 2: row2, 3: row5, 4: row0, 5: row3, 6: row1}
       pa_power_left:
         what: *pa4
         where: [*carrier, {shift: [-37.2, 7.4], resist: true}]
         fold: *ctrl_fold
         asym: clone
+        nets: *power_nets
       swd_left:
         what: *swd6
         where: [*carrier, {shift: [30.2, 1.5], resist: true}]
         fold: *ctrl_fold
         asym: clone
+        nets: *swd_nets
       pa_epaper_left:
         what: *pa10
         where: [*carrier, {shift: [38.82, -16.05], resist: true}]
         fold: *ctrl_fold
         asym: clone
+        nets: *epaper_nets
       mounts1_left:
         what: *m2_hole
         where: [*carrier, {shift: [32.5, -17.5], resist: true}]
@@ -663,6 +685,7 @@ pcbs:
         where: [{ref: stick}, {shift: [-5, -7]}]
         fold: &stick_fold [0, 0, stickLift]
         asym: source
+        nets: *stick_nets
       # the battery board: the 4-pin PA for its lead to the carrier (VBAT, OUT, VSYS, GND; the carrier's the other way)
       # twice, at the two front corners, its mouth to the front as the carrier's is, 2.13 mm past the edge (its pegs'
       # holes 0.52 mm from the side edge, its courtyard 0.25 mm from the cell's PH's). The board is the same in both
@@ -676,10 +699,12 @@ pcbs:
         what: *pa4
         where: [*pwr, {shift: [pwrW / 2 - 8.6, -pwrD / 2 + 6.07], resist: true}]
         fold: &pwr_fold [pwrDx, pwrDy, ctrlLift]
+        nets: &battery_nets {1: VBAT, 2: OUT, 3: VDDH, 4: GND}
       pa_battery_l:
         what: *pa4
         where: [*pwr, {shift: [-pwrW / 2 + 2.6, -pwrD / 2 + 6.07], resist: true}]
         fold: *pwr_fold
+        nets: *battery_nets
       mounts4:
         what: *m2_hole
         where: [*pwr, {shift: [-8.7, pwrD / 2 - 3], resist: true}]
