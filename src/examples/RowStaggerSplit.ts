@@ -40,9 +40,9 @@ units:
   # antenna end is toward the left. The card is 50 mm long and the strip 39.71 (42.5) wide, so it reaches past the
   # strip: on the left half over the 6 key, on the right half over the Y column. Its origin is m2Y over the number
   # row's keys' centres: as low as the left half's card goes, its opening in the switch plate (its outline grown by
-  # 0.5) 1 mm clear of the 6 key's plate cut-out under it; that is still lower than the number row's socket pads, as
-  # kbplacer needs a controller beside the keys to be (one past their corner gets no matrix lines:
-  # McuRowColRouter.get_strategy)
+  # 0.5) 1 mm clear of the 6 key's plate cut-out under it (outlines left_card_wall); that is still lower than the
+  # number row's socket pads, as kbplacer needs a controller beside the keys to be (one past their corner gets no
+  # matrix lines: McuRowColRouter.get_strategy)
   m2Y: 5.05
   # the left half's card's origin from the 6 key's centre: the card's end (25 from its origin) 1.5 mm (the opening's
   # 0.5 and 1 mm of wall) past the clip notch of that key's plate cut-out (2 mm from the key's centre), so the card
@@ -485,6 +485,23 @@ outlines:
     - what: rectangle
       where: [right_c0_mods, right_c5_bottom]
       size: [2.75kx + 1, ky + 1]
+  # The left half's card's antenna end is beside the 6 key's plate cut-out and under its keycap room (units m2X, m2Y),
+  # so two pieces of the switch plate are given back there (cases.left_switchplate), each in the 6 key's frame (x to
+  # the right, y to the back from its centre) and drawn 0.2 mm (the shelf 0.5 at its left end) into the plate round
+  # it, so that it joins the plate. The wall between the cut-out and the card's opening (y 8): the cut-out is the box
+  # round what the switch draws on Eco2.User, its latches' notches (x -2 to 2) out to y 7.6 too, so from the notch to
+  # the cut-out's side (x 2 to 7) the plate comes back down to y 7, the cut-out's own edge, for the 1 mm of wall
+  left_card_wall:
+    - what: rectangle
+      where: {ref: left_c6_num, shift: [4.6, 7.4]}
+      size: [5.2, 0.8]
+  # and a shelf over the card's end in the keycap room (left_caps: 0.5kx + 0.5 from the key's centre), from the
+  # opening's edges (x 3, y 8) to the room's, in the plate's top 2 mm: 0.4 mm over the card's crystal (X2, the card's
+  # tallest part there, 0.6 mm over its top), so that the slit round the keycap has plate under it there too
+  left_card_cover:
+    - what: rectangle
+      where: {ref: left_c6_num, shift: [(2.5 + 0.5kx + 0.5) / 2, (7.8 + 0.5ky + 0.5) / 2]}
+      size: [0.5kx + 0.5 - 2.5, 0.5ky + 0.5 - 7.8]
 
 # Two pcbs, neither mirrored from the other: each has its half's keys (where: the zone's name) and parts of its own.
 # keys2 / keys3 / stab are the wider keys: the last "key" footprint on a key is the one it gets (as on ErgoCai).
@@ -919,6 +936,15 @@ cases:
       extrude: 5
       operation: subtract
       expand: 0.5
+    # given back after the cuts, by the 6 key: the wall to the card's opening, 1 mm (outlines left_card_wall), and the
+    # shelf over the card's end in the keycap room, the plate's top 2 mm (outlines left_card_cover)
+    - what: outline
+      name: left_card_wall
+      extrude: 5
+    - what: outline
+      name: left_card_cover
+      extrude: 2
+      shift: [0, 0, 3]
   left_gap:
     - what: outline
       name: left_case
