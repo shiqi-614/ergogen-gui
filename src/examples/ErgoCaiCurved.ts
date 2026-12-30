@@ -13,12 +13,12 @@ const ErgoCaiCurved: ConfigExample = {
 # (what: floor), and a single-key board under every switch, each against a rim under its plate (cases: what: pcb,
 # fold: true); the assemblies fold the pcb's boards with their keys (pcb: fold).
 # The controller is ErgoCai's own card (ErgoCai.modules mcu/ErgoCai_card_2x25, the flat ErgoCai's): 50 x 15.2 mm,
-# 0.8 mm, 4 layers, its parts on top: the nRF52840 (its 3.3 V from its own REG0 out of VSYS, no LDO), its two
+# 1.0 mm, 4 layers, its parts on top: the nRF52840 (its 3.3 V from its own REG0 out of VSYS, no LDO), its two
 # crystals and its chip antenna at one end (no copper under it, on the carrier neither), the battery charger
 # (BQ24072), and in the middle of one long edge a USB 2.0 USB-C (TYPE-C-31-M-12), its shell 3 mm past the edge; on
 # a 33.5 mm tab in the middle of the other long edge its 2x25 1.27 mm male header (XKB X1321WV-2x25J-C30D23:
 # 41 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out), soldered into the carrier and into the
-# card, the header's 1 mm plastic between them: the card 1-1.8 mm over the carrier, its USB-C's top 5.11. Nothing
+# card, the header's 1 mm plastic between them: the card 1-2.0 mm over the carrier, its USB-C's top 5.31. Nothing
 # holds it but the header's solder.
 # Each half has its own carrier (the two differ; every link to the rest is a JST PA socket), 71.66 x 23 mm and a foot,
 # 2 layers, hand-soldered (all its parts through-hole), its parts on one side: in the inner back corner under
@@ -99,9 +99,9 @@ units:
   ctrlFootX: -41.75
   ctrlFootW: 35.3
   ctrlFootD: 10.07
-  # the card's USB-C's top over the carrier's top (ErgoCai_nRF52840_Card_2x25: the card 1-1.8 mm over the board, the
+  # the card's USB-C's top over the carrier's top (ErgoCai_nRF52840_Card_2x25: the card 1-2.0 mm over the board, the
   # USB-C on its top)
-  usbTop: 5.11
+  usbTop: 5.31
   # the battery board, pwrW x pwrD mm (the cell's PH and the lead's two PA abreast at the front edge take 29.6: each
   # PA's pegs' holes 0.52 mm from the side edge, its courtyard 0.25 mm from the PH's; the charger is on the card) and
   # in the middle of its back edge a tongue pwrTabW x pwrTab for the switch: laid out round pwrX, pwrY from
@@ -694,7 +694,7 @@ pcbs:
     modules:
       # ErgoCai's nRF52840 card (ErgoCai.modules mcu/ErgoCai_card_2x25, the flat ErgoCai's), soldered on the
       # carrier's front by its 2x25 1.27 mm male header (MCU_U1, its 50 holes on their nets) and the card on it (MCU_CARD1,
-      # no pads), the header's 1 mm plastic between them: the card 1-1.8 mm over the board, its USB-C's top at usbTop.
+      # no pads), the header's 1 mm plastic between them: the card 1-2.0 mm over the board, its USB-C's top at usbTop.
       # The module has both turned half a turn; turned -90 here, they lie along x (the card's USB-C edge to +y, the back
       # wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; the header's tab 33.5 wide to y 3.45, the
       # USB-C at x -4.47-4.47, its shell from y 9.2, the mouth at y 16.5), nothing on the board under it but the header;
