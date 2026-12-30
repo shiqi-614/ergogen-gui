@@ -822,7 +822,7 @@ cases:
       operation: subtract
       expand: 2
       layers: [F.Fab]
-    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
     # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
     - what: pcb
       name: /row_stagger_left.modules.mcu.MCU_CARD1/
@@ -1047,7 +1047,7 @@ cases:
       operation: subtract
       expand: 2
       layers: [F.Fab]
-    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
     # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
     - what: pcb
       name: /row_stagger_right.modules.mcu.MCU_CARD1/

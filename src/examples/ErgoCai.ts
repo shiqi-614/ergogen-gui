@@ -175,7 +175,7 @@ units:
   # ErgoCai's nRF52840 card on the board's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25), along the top
   # edge from over the cell's axis across the first column: its parts up, its 2x25 1.27 mm male header (XKB
   # X1321WV-2x25J-C30D23) soldered into the board and into the card, the header's 1 mm plastic between them (the card
-  # 9.0-9.8 over the case's bottom, its USB-C's top at 13.11), the header's holes over the first row's hot-swap
+  # 9.0-10.0 over the case's bottom, its USB-C's top at 13.31), the header's holes over the first row's hot-swap
   # sockets, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at [m2X, m2Y]
   # from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that
   # its USB-C points up too. Both where the M.2 card's module was (its card on the back, its parts down), so that the
@@ -931,7 +931,7 @@ cases:
       operation: subtract
       layers: [User.2]
       cut: outline
-    # the card's USB-C, its top 0.11 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
     # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
