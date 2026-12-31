@@ -12,7 +12,7 @@ import Loading, {Spinner} from "../atoms/Loading";
 import yaml from 'js-yaml';
 import styled from "styled-components";
 import {useConfigContext} from "../context/ConfigContext";
-import {useContext, useState} from "react";
+import {useContext, useEffect, useRef, useState} from "react";
 import {TabContext} from "../organisms/Tabs";
 import {Messages, useT} from "../i18n";
 
@@ -87,6 +87,11 @@ type SectionKey = keyof Omit<Messages['project']['sections'], 'units'>;
 // the sections a new item can be added to, and what it is called
 const NEW_ITEM: Partial<Record<SectionKey, Deletable>> = {pcbs: 'PCB', cases: 'case', assemblies: 'assembly'};
 
+// the sections that open by themselves when they are made again with something in them that could not be made, so it
+// and why are in view without a click: the KiCad projects, which each Generate makes again (the error box that also
+// lists them is hidden with the config editor, as the page opens)
+const OPEN_WHEN_FAILED: SectionKey[] = ['kicad'];
+
 type Props = {
     setPreview: (key: string) => void,
     label: string | undefined,
@@ -125,7 +130,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     const t = useT();
     const configContext = useConfigContext();
     const tabContext = useContext(TabContext);
-    // sections start closed, a click on the title opens one
+    // sections start closed, a click on the title opens one (and one of OPEN_WHEN_FAILED opens by itself)
     const [open, setOpen] = useState<Record<string, boolean>>({});
     // the section whose new-item form is open
     const [adding, setAdding] = useState<string | null>(null);
@@ -136,6 +141,19 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
     const glb = useAssemblyGlb();
     // the rows whose download is being made, and what is being done
     const [busy, setBusy] = useState<Record<string, { what: string, short: string }>>({});
+    // what each OPEN_WHEN_FAILED section was last made of, its part of the results: a new one each time it is made
+    // again (the KiCad projects stay the same ones when the cases are made after a Generate). Made again with a row
+    // marked failed (results.errors' kicad.<pcb>, as below), it opens; its title closes it as before
+    const latest = configContext?.results;
+    const lastMade = useRef<Record<string, unknown>>({});
+    useEffect(() => {
+        const failed = OPEN_WHEN_FAILED.filter(key => {
+            const again = latest?.[key] !== lastMade.current[key];
+            lastMade.current[key] = latest?.[key];
+            return again && Object.keys(latest?.errors ?? {}).some(item => item.startsWith(`${key}.`) && item.split('.').length === 2);
+        });
+        if (failed.length) setOpen(o => ({...o, ...Object.fromEntries(failed.map(key => [key, true]))}));
+    }, [latest]);
     if(!configContext) return null;
 
     const {configInput, results, error, running, makeCases} = configContext;
