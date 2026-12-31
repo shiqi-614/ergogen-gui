@@ -1,7 +1,7 @@
 import {ConfigExample} from "./index";
 
 // ErgoCai with ErgoCai's nRF52840 card (the nRF52840, the BQ24072 charger and the USB-C on it) on the board's front
-// along the top edge, its parts up, soldered on by its 2x25 1.27 mm header, in place of the E73 module the first
+// along the top edge, its parts up, soldered on by its 2x20 2.00 mm header, in place of the E73 module the first
 // ErgoCai had (that example is gone: every ErgoCai board takes the card now): the board has no charger and no USB
 // receptacle of its own, and the case an opening in the top wall in front of the card's USB-C, the switch plate an
 // opening for the card and the middle plate one over its USB-C
@@ -172,21 +172,21 @@ units:
   # (outlines.battery_top), where the plates' opening for the socket and the cable's way up from it is
   # (cases: /modules.screen_socket.SCR_J1/)
   cableReach: scrY
-  # ErgoCai's nRF52840 card on the board's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25), along the top
-  # edge from over the cell's axis across the first column: its parts up, its 2x25 1.27 mm male header (XKB
-  # X1321WV-2x25J-C30D23) soldered into the board and into the card, the header's 1 mm plastic between them (the card
-  # 9.0-10.0 over the case's bottom, its USB-C's top at 13.31), the header's holes over the first row's hot-swap
-  # sockets, its USB-C's mouth up through the top wall; the module turned a quarter turn (m2R), its origin at [m2X, m2Y]
-  # from matrix_col0_row0. The left half's (mcu-left, the module not mirrored) at [m2XL, m2YL], turned m2RL, so that
-  # its USB-C points up too. Both where the M.2 card's module was (its card on the back, its parts down), so that the
-  # top edge stays where it was, the USB-C's mouth as far past it; this card is that one turned over, end for end, so
-  # its antenna is at the other end; its USB-C is in the middle of its back edge (the M.2 card's is 5.5 mm toward one
-  # end), so 5.5 mm further along the top edge than the M.2 card's, toward the outer edge on the right half and toward
-  # the inner one on the left, its funnel with it: each half's mirrors the other's. m2X: the right half's card's antenna
-  # end toward the cell, its keep-out (28 from the module's origin) 3.25 mm inside the board's inner edge; the left
-  # half's antenna end toward the outer edge. m2Y: the M.2 socket's courtyard was 0.05 mm clear of the
-  # first row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0); the header's on the back (0.87 under the
-  # module's origin) is 5.5 mm clear of them
+  # ErgoCai's nRF52840 card on the board's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x20), along the top
+  # edge from over the cell's axis across the first column: its parts up, its 2x20 2.00 mm male header (Hong Cheng
+  # HC-PZ200-8.7L-2x20PZ) soldered into the board and into the card, the header's 2 mm plastic between them (the card
+  # 10.0-11.0 over the case's bottom, its USB-C's top at 14.31, the pins' tips 1.8 mm over the card, at 12.8), the
+  # header's holes over the first row's hot-swap sockets, its USB-C's mouth up through the top wall; the module turned a
+  # quarter turn (m2R), its origin at [m2X, m2Y] from matrix_col0_row0. The left half's (mcu-left, the module not
+  # mirrored) at [m2XL, m2YL], turned m2RL, so that its USB-C points up too. Both where the M.2 card's module was (its
+  # card on the back, its parts down), so that the top edge stays where it was, the USB-C's mouth as far past it; this
+  # card is that one turned over, end for end, so its antenna is at the other end; its USB-C is in the middle of its
+  # back edge (the M.2 card's is 5.5 mm toward one end), so 5.5 mm further along the top edge than the M.2 card's,
+  # toward the outer edge on the right half and toward the inner one on the left, its funnel with it: each half's
+  # mirrors the other's. m2X: the right half's card's antenna end toward the cell, its keep-out (28 from the module's
+  # origin) 3.25 mm inside the board's inner edge; the left half's antenna end toward the outer edge. m2Y: the M.2
+  # socket's courtyard was 0.05 mm clear of the first row's hot-swap sockets' courtyards (6.8 over matrix_col0_row0);
+  # the header's on the back (1.475 under the module's origin) is 4.9 mm clear of them
   m2X: -2
   m2Y: 13.2
   m2R: -90
@@ -207,19 +207,24 @@ units:
   # switch and the card's USB-C are 4 mm deep at the case's face, as ErgoCai's first case had them (its parts on 2 mm
   # tabs of the board in its 8 mm wall)
   topWall: funnelLip + 4
-  # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) on the cell's axis
-  # over its +y end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins),
-  # for the plug, which stands about 2 mm out of the socket, and the leads' bend (in the switch and middle plates'
-  # opening over the cell's end, outlines.cell_end; the top plate covers them)
+  # The cell's connector (modules.battery-ph, a side-entry PH socket, its entry toward the cell) over the cell's +y
+  # end: leadRoom between the cut-out's +y end and the socket's courtyard (6.79 mm in front of its pins), for the
+  # plug, which stands about 2 mm out of the socket, and the leads' bend (in the switch and middle plates' opening
+  # over the cell's end, outlines.cell_end; the top plate covers them). phX: 0.9 mm past the cell's axis toward the
+  # inner edge, so that its courtyard is 0.28 mm clear of the card's header's (the 2x20's reaches 3 mm further along
+  # the card than the 2x25's did, beside which it was on the axis). The left half's is not here: that half's card is
+  # turned end for end, and its header's pin-1 end, 2 mm further out still, leaves the socket no room here
+  # (modules.battery-ph-left)
   leadRoom: 3.5
-  phX: -24
+  phX: -24 - 0.9
   phY: pocketLen / 2 + leadRoom + 6.79
   # The card's SWD holes (modules.swd, ErgoCai.modules mcu/SWD_1x4_P2.54mm: MCU_J1, 1x4 2.54 mm; GND, 3.3V, SWD, SWC
   # from the top) by the cell's connector on its inner side, upright, their middle level with the middle of the
-  # connector's body (2.45 under its pins): as far in as the switchplate's opening for them (outlines.cell_end, 2.05
-  # mm round their pads) leaves 3.4 mm of acrylic round the top side foot's T-slots; the header's body 0.55 mm from
-  # the connector's. swdTop: the top of the opening over the cell's end for the connector, the plug and the SWD
-  # holes, 2.05 mm over the top hole's pad
+  # connector's body (2.45 under its pins), the header's body 0.55 mm from the connector's: moved with it 0.9 mm toward
+  # the inner edge (phX), the switchplate's opening for them (outlines.cell_end, 2.05 mm round their pads) leaves 2.5 mm
+  # of acrylic round the top side foot's T-slots (3.4 before). The left half's are the right half's mirrored, in front
+  # of that half's socket's entry. swdTop: the top of the opening over the cell's end for the connector, the plug and
+  # the SWD holes, 2.05 mm over the top hole's pad
   swdX: phX - 5.3
   swdY: stackY + phY - 2.45
   swdTop: swdY + 3.81 + 2.05
@@ -682,6 +687,24 @@ pcbs:
           ref: [matrix_col0_row0]
           shift: [phX, stackY + phY]
           rotate: 0
+        asym: source
+      # The left half's, in front of its card's tongue, between it and the cell's end: there the card's header's pin-1
+      # end reaches past the cell's axis, and the SWD holes are beyond it. Turned a quarter turn from the right half's,
+      # its entry toward those holes, so that the plug goes in along the tongue and its leads bend round into the
+      # cell's end; its pins by the header's pins 5 and 6, 16 along the card from the card module's origin ([m2XL,
+      # m2YL]) and 6 under it: its courtyard 0.25 mm inside the board's edge at the cell's end, 0.75 mm clear of the
+      # header's and 0.3 mm of the switch plate's opening for the tongue, all in the switch and middle plates'
+      # opening over the cell's end (outlines.cell_end, the right half's mirrored)
+      battery-ph-left:
+        what:
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "battery/JST_PH_P2.00mm/JST_PH_P2.00mm.kicad_pcb"
+        where:
+          ref: [matrix_col0_row0]
+          shift: [m2XL - 16, m2YL - 6]
+          rotate: -90
+        asym: clone
       # the card's SWD holes, by the cell's connector on its inner side (units swd*)
       swd:
         what:
@@ -758,7 +781,7 @@ pcbs:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb"
         where:
           ref: matrix_col0_row0
           shift: [m2X, m2Y]
@@ -770,7 +793,7 @@ pcbs:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb"
         where:
           ref: matrix_col0_row0
           shift: [m2XL, m2YL]
@@ -792,13 +815,11 @@ pcbs:
           shift: [17.5, 21.5]
           rotate: 180
         asym: source
-      # The left half's by its card's header's pin-1 end too, but under the header, not past it: on that half the card
-      # is turned end for end (m2RL), its pin-1 end by the battery's socket and the SWD pads; the button's RESET pad on
-      # that side right under pin 5, 3.9 mm from it, its GND pads further from the header: its middle 15.7 along the
-      # card and 5.8 under the card module's origin ([m2XL, m2YL]). With the screen's socket where it is, the router
-      # leaves OUT and VDDH (the header's pins 3 and 6, to the switch by the outer edge) apart wherever the button is:
-      # here, past the header's end as on the right half, 6.4 mm further along under it, or on the neck by the cell as
-      # before (ergo-kbplacer known_boards.yaml, ergo_cai_card_left, 2026-12-25)
+      # The left half's by its card's header's pin-1 end too, where the right half's is by its header: on that half
+      # the card is turned end for end (m2RL), its pin-1 end by the battery's socket (modules.battery-ph-left, in front
+      # of the tongue, where this button was until the 2x20 header) and the SWD pads; its middle 19.5 along the card and
+      # 8.3 over the card module's origin ([m2XL, m2YL]), as the right half's, but turned half a turn from it, so that
+      # its RESET pads are the two toward the header's pin 5
       reset-left:
         what: 
           github: 
@@ -806,8 +827,8 @@ pcbs:
             file: "reset/reset/reset.kicad_pcb"
         where: 
           ref: [matrix_col0_row0]
-          shift: [-17.7, 7.4]
-          rotate: 90
+          shift: [m2XL - 19.5, m2YL + 8.3]
+          rotate: 0
         asym: clone
   ergo_cai_left:
     mirror:
@@ -931,14 +952,23 @@ cases:
       operation: subtract
       layers: [User.2]
       cut: outline
-    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
-    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    # the card's USB-C, its top 1.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts end 0.7 mm under the plate (its antenna)
     - what: pcb
       name: /modules.mcu(-left)?.MCU_CARD1/
       extrude: 5
       operation: subtract
       expand: 0.5
       layers: [Eco1.User]
+    # over the header's pins, whose tips are 0.2 mm under the plate (1.8 mm over the card): a pocket 1.5 mm deep in
+    # the plate's underside, User.3 in the card's footprint (the header's pads), 0.5 round it. Through the plate it
+    # would leave a 1.4 mm strip between it and the keys' opening, the left half's tab at the header's end hanging on it
+    - what: pcb
+      name: /modules.mcu(-left)?.MCU_CARD1/
+      extrude: 1.5
+      operation: subtract
+      expand: 0.5
+      layers: [User.3]
     # room for the heads of the screws that hold the screen module's standoffs to the top plate
     - what: pcb
       expand: 1

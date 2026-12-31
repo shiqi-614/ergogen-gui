@@ -1,7 +1,7 @@
 import {ConfigExample} from "./index";
 
 // ErgoCai Curved with the flat ErgoCai's controller: ErgoCai's own card, long and slim, the nRF52840, the charger
-// and the USB-C on it, soldered by its 2x25 1.27 mm header on a carrier board along the back wall, the USB-C to the
+// and the USB-C on it, soldered by its 2x20 2.00 mm header on a carrier board along the back wall, the USB-C to the
 // wall, the cell's socket and the power switch on the carrier's outer end; each half's carrier links to the matrix
 // and to the e-ink, the right half's also to the joystick or the trackball, every link by through-hole JST PA
 // sockets and 22 AWG wire
@@ -13,14 +13,14 @@ const ErgoCaiCurved: ConfigExample = {
 # keys' plates, the web between them and walls down to the floor (cases: what: shell), a bottom plate under it
 # (what: floor), and a single-key board under every switch, each against a rim under its plate (cases: what: pcb,
 # fold: true); the assemblies fold the pcb's boards with their keys (pcb: fold).
-# The controller is ErgoCai's own card (ErgoCai.modules mcu/ErgoCai_card_2x25, the flat ErgoCai's): 50 x 15.2 mm,
+# The controller is ErgoCai's own card (ErgoCai.modules mcu/ErgoCai_card_2x20, the flat ErgoCai's): 50 x 15.2 mm,
 # 1.0 mm, 4 layers, its parts on top: the nRF52840 (its 3.3 V from its own REG0 out of VSYS, no LDO), its two
 # crystals and its chip antenna at one end (no copper under it, on the carrier neither), the battery charger
 # (BQ24072), and in the middle of one long edge a USB 2.0 USB-C (TYPE-C-31-M-12), its shell 3 mm past the edge; on
-# a 33.5 mm tab in the middle of the other long edge its 2x25 1.27 mm male header (XKB X1321WV-2x25J-C30D23:
-# 41 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out), soldered into the carrier and into the
-# card, the header's 1 mm plastic between them: the card 1-2.0 mm over the carrier, its USB-C's top 5.31. Nothing
-# holds it but the header's solder.
+# a 41.5 mm tab along the other long edge, 1 mm off its middle toward pin 1, its 2x20 2.00 mm male header (Hong Cheng
+# HC-PZ200-8.7L-2x20PZ: 28 GPIOs, SWD, RESET, the cell in, the charger's OUT out, VSYS in, 3V3 out), soldered into the
+# carrier and into the card, the header's 2 mm plastic between them: the card 2.0-3.0 mm over the carrier, its USB-C's
+# top 6.31. Nothing holds it but the header's solder.
 # Each half has its own carrier (the two differ; every link to the rest is a JST PA socket), one board, 2 layers,
 # hand-soldered (all its parts through-hole), its parts on one side: in the inner back corner under col0-col2, 71.66 x
 # 23 mm and a foot, the header in the middle, the card along the wall over the carrier's back part, the USB's mouth in
@@ -78,9 +78,9 @@ units:
   # funnel). Further in the card cannot go: the carrier's -x end, 6.9 mm past the card's for the SWD holes, is at the
   # inner wall. The left half's carrier: its header at the mirrored place, the board the same way round (x -243 to
   # -171.34). Its top ctrlTop over the floor: 3 mm standoffs (its back has no parts, only the PA sockets' pins, 1.8 mm,
-  # the header's, 1.4, and the SWD holes' under it). ctrlEnd more at the outer end (the right half's +x end; the left
+  # the header's, 2.3, and the SWD holes' under it). ctrlEnd more at the outer end (the right half's +x end; the left
   # half's -x end), an M2 hole on it and the bridge to the battery end (pwr*) from it; ctrlF in front of the header
-  # for the PA sockets, in a row in front of it (the card is 1 mm over the board: nothing taller goes under it)
+  # for the PA sockets, in a row in front of it (the card is 2 mm over the board: nothing taller goes under it)
   ctrlW: 63.76
   ctrlF: 12.05
   ctrlB: 10.95
@@ -98,9 +98,9 @@ units:
   ctrlFootX: -41.75
   ctrlFootW: 35.3
   ctrlFootD: 10.07
-  # the card's USB-C's top over the carrier's top (ErgoCai_nRF52840_Card_2x25: the card 1-2.0 mm over the board, the
+  # the card's USB-C's top over the carrier's top (ErgoCai_nRF52840_Card_2x20: the card 2.0-3.0 mm over the board, the
   # USB-C on its top)
-  usbTop: 5.31
+  usbTop: 6.31
   # the carrier's battery end, pwrW x pwrD mm (the charger is on the card) and in the middle of its back edge a
   # tongue pwrTabW x pwrTab for the switch: pwrGap past the carrier's outer end, its middle pwrUp behind the header,
   # joined to the carrier by a bridge across the gap as deep as the two overlap (10 mm; outlines: controller), moved
@@ -531,44 +531,46 @@ pcbs:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/STAB_MX_2u.kicad_mod"
         where: long
-      # the carrier (shifts from the card's header, +y: towards the back wall) has its parts on one side only, its
-      # front (up): the card on its header (see modules: card), the JST PA sockets (2.0 mm, one row, through hole, side
-      # entry, 6.5 mm high, the plug latched), the SWD holes; its back has nothing but the through holes' pins (the
-      # PA's 1.8 mm, the header's 1.4 under it). The card, 1 mm over the board, covers its back part (from y -1.75, its
-      # shoulders from y 3.45, x -25 to 25), so the PAs are in front of the card's header: the columns' (S07B, 7 pins),
-      # the rows' (S06B, 6) and on the right half the joystick's or the trackball's pogo seat's (S06B, 6: the pogo
-      # pins' order, VCC (a GPIO), ADC2, ADC1, CS, B1, GND) in a row along the front edge (y -12.05), their mouths to
-      # the front and 1.9 mm past it, their courtyards 0.5 mm in front of the card (further along x the row cannot go:
-      # past x 26.4 col3_row1's board is 10-12 mm over the floor, and a plug, 7 mm high on the carrier, would be into
-      # its hotswap socket); at the inner end 6 holes in a column for SWD and RESET (3V3, SWDIO, SWDCK, RESET, GND,
-      # GND from the back); at the outer end (the right half's +x end, the left half's -x end: the carrier is moved, not
+      # the carrier (shifts from the card's header, +y: towards the back wall) has its parts on one side only, its front
+      # (up): the card on its header (see modules: card), the JST PA sockets (2.0 mm, one row, through hole, side entry,
+      # 6.5 mm high, the plug latched), the SWD holes; its back has nothing but the through holes' pins (the PA's 1.8
+      # mm, the header's 2.3 under it). The card, 2 mm over the board, covers its back part (from y -1.75, its shoulders
+      # from y 3.45, x -25 to 25), so the PAs are in front of the card's header: the columns' (S07B, 7 pins), the rows'
+      # (S06B, 6) and on the right half the joystick's or the trackball's pogo seat's (S06B, 6: the pogo pins' order,
+      # VCC (a GPIO), ADC2, ADC1, CS, B1, GND) in a row along the front edge (y -12.05), their mouths to the front and
+      # 2.3 mm past it, their courtyards 0.32 mm clear of the card's header's (further along x the row cannot go: past x
+      # 26.4 col3_row1's board is 10-12 mm over the floor, and a plug, 7 mm high on the carrier, would be into its
+      # hotswap socket); at the inner end 6 holes in a column for SWD and RESET (3V3, SWDIO, SWDCK, RESET, GND, GND from
+      # the back); at the outer end (the right half's +x end, the left half's -x end: the carrier is moved, not
       # mirrored, and 7.9 mm longer at that end) the battery end (see modules). A foot (ctrlFoot*) in front of the
       # carrier's inner end reaches under the e-ink's plate, in front of the plate's back wall, with the e-ink's PA
       # (S10B, 10 pins, the screen connector's order, 1-10 as the flat ErgoCai's SCR_J1 (screen/screen-socket-pa) has
       # them: GND, 3V3, DIN, CLK, CS, DC, RST, BUSY, LED, GND; the module's own PA has them 10 to 1, so a flat cable
-      # joins pin k to the module's 11 - k), its mouth to the front,
-      # its cable straight on under the plate to the module (on the carrier's front edge there is no room for it: the
-      # right half's row of PAs takes 49 of the 58 mm the edge has). Three M2 holes on standoffs, each
-      # clear of the plugs' room in front of the mouths (the M2 screws' heads 1.6 mm high, the wires over them): on the
-      # foot beside the e-ink's PA, in front of the card's shoulder at the outer end (beside the header), and at the
-      # outer end, by its front corner; two more on the battery end (mounts4, mounts5).
-      # The pins' GPIOs (the card's header, ErgoCai.modules mcu/ErgoCai_card_2x25): on both halves the
-      # rows IO7-IO12, the columns IO34-IO40, the e-ink IO13-IO19 (none low_freq: its SPI), the right half's pogo seat
-      # IO20-IO22 and IO26-IO27 (P0.28 and P0.30: AIN4, AIN6). The PAs' and the SWD holes' pads take their nets here
-      # (nets:); which header pin of its range each line takes is chosen when the carrier is routed, as kbplacer does
-      # for the flat boards, so that the lines cross least. The routed carriers have, by IO:
-      # - right: row0 IO10, row1 IO8, row2 IO9, row3 IO7, row4 IO12, row5 IO11; col0 IO35, col1 IO37, col2 IO39,
-      #   col3 IO40, col4 IO38, col5 IO36, col6 IO34; DIN IO13, CLK IO14, CS IO16, DC IO18, RST IO19, BUSY IO17,
-      #   LED IO15; the pogo seat's VCC IO20, CS IO22, B1 IO21, JT2 IO26 (AIN4), JT1 IO27 (AIN6)
-      # - left: row0 IO9, row1 IO12, row2 IO8, row3 IO11, row4 IO10, row5 IO7; col0 IO34, col1 IO36, col2 IO38,
-      #   col3 IO40, col4 IO39, col5 IO37, col6 IO35; DIN IO17, CLK IO15, CS IO13, DC IO14, RST IO16, BUSY IO18,
-      #   LED IO19
+      # joins pin k to the module's 11 - k), its mouth to the front, its cable straight on under the plate to the module
+      # (on the carrier's front edge there is no room for it: the right half's row of PAs takes 49 of the 58 mm the edge
+      # has). Three M2 holes on standoffs, each clear of the plugs' room in front of the mouths (the M2 screws' heads
+      # 1.6 mm high, the wires over them): on the foot beside the e-ink's PA, in front of the card's shoulder at the
+      # outer end (beside the header), and at the outer end, by its front corner; two more on the battery end (mounts4,
+      # mounts5).
+      # The pins' GPIOs (the card's 2x20 header, ErgoCai.modules mcu/ErgoCai_card_2x20 and its pins.yaml): the PAs' and
+      # the SWD holes' pads take their nets here (nets:); which header pin each line takes is chosen when the carrier is
+      # routed, as kbplacer does for the flat boards, so that the lines cross least: the e-ink's on full-speed pins (not
+      # low_freq: its SPI), the pogo seat's JT1 and JT2 on IO43 and IO40 (P0.04 AIN2, P0.05 AIN3), the two AIN pins
+      # that are not low_freq, as a trackball on the seat takes its SPI from the same two pogo pins. The routed
+      # carriers have, by IO (header pin):
+      # - right: row0 IO13 (13), row1 IO11 (9), row2 IO12 (11), row3 IO10 (8), row4 IO16 (16), row5 IO14 (14);
+      #   col0 IO36 (30), col1 IO38 (32), col2 IO42 (36), col3 IO41 (35), col4 IO39 (33), col5 IO37 (31), col6 IO35
+      #   (29); DIN IO15 (15), CLK IO18 (18), CS IO17 (17), DC IO20 (20), RST IO22 (22), BUSY IO21 (21), LED IO19
+      #   (19); the pogo seat's VCC IO26 (23), CS IO34 (28), B1 IO27 (24), JT2 IO40 (34, AIN3), JT1 IO43 (37, AIN2)
+      # - left: row0 IO18 (18), row1 IO14 (14), row2 IO22 (22), row3 IO16 (16), row4 IO27 (24), row5 IO20 (20);
+      #   col0 IO11 (9), col1 IO12 (11), col2 IO13 (13), col3 IO15 (15), col4 IO17 (17), col5 IO19 (19), col6 IO21
+      #   (21); DIN IO34 (28), CLK IO36 (30), CS IO38 (32), DC IO40 (34), RST IO42 (36), BUSY IO44 (38), LED IO43 (37)
       pa_cols:
         what: &pa7
           github:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/JST_PA_S07B-PASK-2_1x07_P2.00mm_Horizontal.kicad_mod"
-        where: [*carrier, {shift: [-26.4, -5.75], resist: true}]
+        where: [*carrier, {shift: [-26.4, -6.15], resist: true}]
         fold: &ctrl_fold [ctrlDx, ctrlDy, ctrlLift]
         asym: source
         nets: {1: col0, 2: col1, 3: col2, 4: col3, 5: col4, 6: col5, 7: col6}
@@ -577,13 +579,13 @@ pcbs:
           github:
             repo: "shiqi-614/ErgoCaiLib"
             file: "footprints/ErgoCai.pretty/JST_PA_S06B-PASK-2_1x06_P2.00mm_Horizontal.kicad_mod"
-        where: [*carrier, {shift: [-8.4, -5.75], resist: true}]
+        where: [*carrier, {shift: [-8.4, -6.15], resist: true}]
         fold: *ctrl_fold
         asym: source
         nets: {1: row0, 2: row1, 3: row3, 4: row2, 5: row5, 6: row4}
       pa_stick:
         what: *pa6
-        where: [*carrier, {shift: [7.6, -5.75], resist: true}]
+        where: [*carrier, {shift: [7.6, -6.15], resist: true}]
         fold: *ctrl_fold
         asym: source
         nets: &stick_nets {1: GPIO_JT_VCC, 2: ADC_JT2, 3: ADC_JT1, 4: GPIO_JT_CS, 5: GPIO_JT_B1, 6: GND}
@@ -622,7 +624,7 @@ pcbs:
         asym: source
       mounts3:
         what: *m2_hole
-        where: [*carrier, {shift: [21, 0.75], resist: true}]
+        where: [*carrier, {shift: [23.6, 0.75], resist: true}]
         fold: *ctrl_fold
         asym: source
       # the left half's (asym: clone), the right half's at the mirrored places (x to -x): the columns' PA on +x, the
@@ -630,13 +632,13 @@ pcbs:
       # same pins
       pa_cols_left:
         what: *pa7
-        where: [*carrier, {shift: [14.4, -5.75], resist: true}]
+        where: [*carrier, {shift: [14.4, -6.15], resist: true}]
         fold: *ctrl_fold
         asym: clone
         nets: {1: col6, 2: col5, 3: col4, 4: col3, 5: col2, 6: col1, 7: col0}
       pa_rows_left:
         what: *pa6
-        where: [*carrier, {shift: [-1.6, -5.75], resist: true}]
+        where: [*carrier, {shift: [-1.6, -6.15], resist: true}]
         fold: *ctrl_fold
         asym: clone
         nets: {1: row4, 2: row2, 3: row5, 4: row0, 5: row3, 6: row1}
@@ -664,7 +666,7 @@ pcbs:
         asym: clone
       mounts3_left:
         what: *m2_hole
-        where: [*carrier, {shift: [-21, 0.75], resist: true}]
+        where: [*carrier, {shift: [-21.6, 0.75], resist: true}]
         fold: *ctrl_fold
         asym: clone
       # the joystick's pogo seat (stick_board, the right half's only), laid out under the joystick's plate and lifted to
@@ -695,19 +697,20 @@ pcbs:
     # front edge, its mouth at the front edge; their pins on the header's VBAT, OUT, VDDH and GND by the carrier's
     # own copper
     modules:
-      # ErgoCai's nRF52840 card (ErgoCai.modules mcu/ErgoCai_card_2x25, the flat ErgoCai's), soldered on the
-      # carrier's front by its 2x25 1.27 mm male header (MCU_U1, its 50 holes on their nets) and the card on it (MCU_CARD1,
-      # no pads), the header's 1 mm plastic between them: the card 1-2.0 mm over the board, its USB-C's top at usbTop.
+      # ErgoCai's nRF52840 card (ErgoCai.modules mcu/ErgoCai_card_2x20, the flat ErgoCai's), soldered on the carrier's
+      # front by its 2x20 2.00 mm male header (MCU_U1, its 40 holes on their nets) and the card on it (MCU_CARD1, no
+      # pads), the header's 2 mm plastic between them: the card 2.0-3.0 mm over the board, its USB-C's top at usbTop.
       # The module has both turned half a turn; turned -90 here, they lie along x (the card's USB-C edge to +y, the back
-      # wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; the header's tab 33.5 wide to y 3.45, the
-      # USB-C at x -4.47-4.47, its shell from y 9.2, the mouth at y 16.5), nothing on the board under it but the header;
-      # no copper under its chip antenna, at its -x end (x -28..-16.5, y 4.95 on: its footprint keeps it out); its USB-C's
-      # shell on Eco1.User (the back wall's slot, see cases). The same module in both halves, moved, not mirrored
+      # wall), pin 1 on +x: the card 50 x 15.2 (y -1.75 to 13.45, x -25 to 25; the header's tab 41.5 wide, x -19.75 to
+      # 21.75, to y 3.45, the USB-C at x -4.47-4.47, its shell from y 9.2, the mouth at y 16.5), nothing on the board
+      # under it but the header; no copper under its chip antenna, at its -x end (x -28..-16.5, y 4.95 on: its footprint
+      # keeps it out); its USB-C's shell on Eco1.User (the back wall's slot, see cases). The same module in both halves,
+      # moved, not mirrored
       card:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb"
         where: [*carrier, {rotate: -90, resist: true}]
         fold: *ctrl_fold
       jst-ph:

@@ -18,7 +18,7 @@ const RowStaggerSplit : ConfigExample = {
 # JST PA socket on the board's front under that stack, as on ErgoCai. The
 # controller is ErgoCai's nRF52840 card, as on ErgoCai (the nRF52840, the charger and the USB-C on it), on the
 # board's front above that stack, along the top
-# edge, its parts up, soldered on by its 2x25 1.27 mm header, its USB-C up through the top wall; the power switch,
+# edge, its parts up, soldered on by its 2x20 2.00 mm header, its USB-C up through the top wall; the power switch,
 # between the charger's output and the nRF52840's VDDH, at the top edge above the number row (over 3 on the left
 # half, over 0 on the right). The case is ErgoCai's five layers.
 units:
@@ -34,8 +34,8 @@ units:
   # (from the board's middle down) could not be pressed; the e-paper stays strip / 2 from the inner edge, so 1.4 mm
   # clear of Space's keycap and 6.2 mm of B's
   rightStrip: strip + 8.5
-  # ErgoCai's nRF52840 card on each half's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x25, as on
-  # ErgoCai), its parts up, soldered on by its 2x25 1.27 mm header: across the inner strip's top, above the stack, its
+  # ErgoCai's nRF52840 card on each half's front (modules.mcu, ErgoCai.modules mcu/ErgoCai_card_2x20, as on
+  # ErgoCai), its parts up, soldered on by its 2x20 2.00 mm header: across the inner strip's top, above the stack, its
   # USB-C up through the top wall; the module turned a quarter turn (rotate -90, as ErgoCai's right half), so its
   # antenna end is toward the left. The card is 50 mm long and the strip 39.71 (42.5) wide, so it reaches past the
   # strip: on the left half over the 6 key, on the right half over the Y column. Its origin is m2Y over the number
@@ -72,7 +72,7 @@ units:
   lip: 2.5                 # the board's edge this far past a key that has no key beyond it, clear of its diode's pads
   # the inner strip's stack (the screen module, the 18650 under it, the cell's connector past its top end) right under
   # the card: its middle (the screen module's) stackGap under the card's origin, so the connector's courtyard (phY +
-  # 1.88 over the middle) is 0.25 under the card's header's (1.43 under the card's origin); paper is that middle's
+  # 1.88 over the middle) is 0.28 under the card's header's (1.8 under the card's origin); paper is that middle's
   # height over the bottom row
   stackGap: 46.06
   paper: 3ky + m2Y - stackGap
@@ -96,9 +96,12 @@ units:
   # its pins), as on ErgoCai, for the plug, which stands about 2 mm out of the socket, and the leads' bend (in the
   # switch and middle plates' opening over the cell's end, outlines left_cell_end and right_cell_end; the top plate
   # covers them). So the cell's middle is cellY over the stack's, 2.79 mm under it: the screen module and its
-  # standoffs stay where they were with the holder, over the cell
-  phY: 42.5
-  leadRoom: 3.5
+  # standoffs stay where they were with the holder, over the cell. The socket is 0.4 mm lower than with the card's
+  # 2x25 header (phY 42.5), as the 2x20's courtyard reaches 0.37 mm lower; the cell stays where it was, 1.76 mm of
+  # plate from the screen socket's opening under it, and the room for the leads is 0.4 mm less than ErgoCai's
+  # (leadRoom 3.5 there)
+  phY: 42.1
+  leadRoom: 3.1
   cellEnd: phY - 6.79 - leadRoom
   cellY: cellEnd - pocketLen / 2
   # The screen module's cable's socket (modules.screen_socket, ErgoCai.modules screen/screen-socket-pa: SCR_J1, a JST
@@ -496,12 +499,18 @@ outlines:
       where: {ref: left_c6_num, shift: [4.6, 7.4]}
       size: [5.2, 0.8]
   # and a shelf over the card's end in the keycap room (left_caps: 0.5kx + 0.5 from the key's centre), from the
-  # opening's edges (x 3, y 8) to the room's, in the plate's top 2 mm: 0.4 mm over the card's crystal (X2, the card's
-  # tallest part there, 0.6 mm over its top), so that the slit round the keycap has plate under it there too
+  # opening's edges (x 3, y 8) to the room's, in the plate's top 1 mm: 0.4 mm over the card's crystal (X2, the card's
+  # tallest part there, 0.6 mm over its top, the card 2 mm over the board on its 2x20 header), so that the slit round
+  # the keycap has plate under it there too; and down the room's right side, where the card's tongue reaches into it
+  # (its opening from x 8.25 and y 2.8, the tongue's end and front edge 0.5 out), 1 mm over the tongue and 0.22 mm
+  # short of the header's last pins (x 10.25 to 10.75, their tips 0.2 mm under the plate's top)
   left_card_cover:
     - what: rectangle
       where: {ref: left_c6_num, shift: [(2.5 + 0.5kx + 0.5) / 2, (7.8 + 0.5ky + 0.5) / 2]}
       size: [0.5kx + 0.5 - 2.5, 0.5ky + 0.5 - 7.8]
+    - what: rectangle
+      where: {ref: left_c6_num, shift: [(8.05 + 0.5kx + 0.5) / 2, (2.6 + 8) / 2]}
+      size: [0.5kx + 0.5 - 8.05, 8 - 2.6]
 
 # Two pcbs, neither mirrored from the other: each has its half's keys (where: the zone's name) and parts of its own.
 # keys2 / keys3 / stab are the wider keys: the last "key" footprint on a key is the one it gets (as on ErgoCai).
@@ -568,7 +577,7 @@ pcbs:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb"
         where:
           ref: left_c6_num
           shift: [m2X, m2Y]
@@ -693,7 +702,7 @@ pcbs:
         what:
           github:
             repo: "shiqi-614/ErgoCai.modules"
-            file: "mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb"
+            file: "mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb"
         where:
           ref: right_c0_top
           shift: [-0.5kx - rightStrip + m2XR, ky + m2Y]
@@ -839,14 +848,23 @@ cases:
       operation: subtract
       expand: 2
       layers: [F.Fab]
-    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
-    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    # the card's USB-C, its top 1.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts end 0.7 mm under the plate (its antenna)
     - what: pcb
       name: /row_stagger_left.modules.mcu.MCU_CARD1/
       extrude: 5
       operation: subtract
       expand: 0.5
       layers: [Eco1.User]
+    # over the header's pins, whose tips are 0.2 mm under the plate (1.8 mm over the card): a pocket 1.5 mm deep in
+    # the plate's underside, User.3 in the card's footprint (the header's pads), 0.5 round it. Through the plate it
+    # would cut off the plate's piece between the USB-C's opening and the SWD holes'
+    - what: pcb
+      name: /row_stagger_left.modules.mcu.MCU_CARD1/
+      extrude: 1.5
+      operation: subtract
+      expand: 0.5
+      layers: [User.3]
     # The way of the M2 screws up into the screen module's standoffs on the top plate: this layer only lets them
     # through, it holds nothing. Grown by 1.5, each pair of holes cuts 0.85 mm into the cell's opening, so no wall is
     # left between them and it (the holder's opening had a waist, where grown by 1 they left a wall 0.05 mm thick, a
@@ -937,14 +955,14 @@ cases:
       operation: subtract
       expand: 0.5
     # given back after the cuts, by the 6 key: the wall to the card's opening, 1 mm (outlines left_card_wall), and the
-    # shelf over the card's end in the keycap room, the plate's top 2 mm (outlines left_card_cover)
+    # shelf over the card's end in the keycap room, the plate's top 1 mm (outlines left_card_cover)
     - what: outline
       name: left_card_wall
       extrude: 5
     - what: outline
       name: left_card_cover
-      extrude: 2
-      shift: [0, 0, 3]
+      extrude: 1
+      shift: [0, 0, 4]
   left_gap:
     - what: outline
       name: left_case
@@ -1073,14 +1091,21 @@ cases:
       operation: subtract
       expand: 2
       layers: [F.Fab]
-    # the card's USB-C, its top 0.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
-    # on into its funnel (User.2, above); the card's other parts and the header's pins end 1.7 mm under the plate
+    # the card's USB-C, its top 1.31 mm into the plate (Eco1.User in the card's footprint, its shell, 0.5 round it),
+    # on into its funnel (User.2, above); the card's other parts end 0.7 mm under the plate (its antenna)
     - what: pcb
       name: /row_stagger_right.modules.mcu.MCU_CARD1/
       extrude: 5
       operation: subtract
       expand: 0.5
       layers: [Eco1.User]
+    # over the header's pins, a pocket in the plate's underside, as on the left half
+    - what: pcb
+      name: /row_stagger_right.modules.mcu.MCU_CARD1/
+      extrude: 1.5
+      operation: subtract
+      expand: 0.5
+      layers: [User.3]
     # the M2 screws' way up into the standoffs, as on the left half
     - what: pcb
       name: /row_stagger_right.modules.screen.SCR_H/

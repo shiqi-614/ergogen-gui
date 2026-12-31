@@ -40,11 +40,11 @@ export const tests = [
         },
     },
     {
-        name: "curve: in ErgoCai Curved both halves' carriers lie along the back wall: ErgoCai's card on its 2x25 1.27 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; six SWD holes at one end, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; past the other end, on a bridge, the carrier's battery end, the same in both halves and moved into the case with the card: the cell's PH in the middle of its front edge, the switch on a tongue in the middle of its back edge, two M2 holes, and no PA for a battery lead; the card's USB in the back wall behind col1, the switch behind col4",
+        name: "curve: in ErgoCai Curved both halves' carriers lie along the back wall: ErgoCai's card on its 2x20 2.00 mm header, soldered into the carrier, its USB-C towards the wall; through-hole JST PA sockets along the front edge, their mouths to the front: the columns', the rows' and on the right half the joystick's; six SWD holes at one end, the e-ink's PA10 on a foot under the e-ink's plate, three M2 holes, and no M.2 socket, standoff, spacer or FFC socket; past the other end, on a bridge, the carrier's battery end, the same in both halves and moved into the case with the card: the cell's PH in the middle of its front edge, the switch on a tongue in the middle of its back edge, two M2 holes, and no PA for a battery lead; the card's USB in the back wall behind col1, the switch behind col4",
         async run(page, {url}) {
             await freshApp(page, url);
             await pickExample(page, 'ErgoCai Curved');
-            await page.until(`${config}.includes('ErgoCai_card_2x25')`, 30, 'ErgoCai Curved in the editor');
+            await page.until(`${config}.includes('ErgoCai_card_2x20')`, 30, 'ErgoCai Curved in the editor');
             const halves = await page.ev(`(async () => {
                 const c = jsyaml.load(${config});
                 const input = Object.fromEntries(['points', 'units', 'variables', 'outlines', 'pcbs'].map(k => [k, c[k]]));
@@ -85,13 +85,13 @@ export const tests = [
             // both halves, moved and not mirrored: the card the same way round in both, the PA sockets, the SWD holes, the
             // foot and the M2 holes swapped end for end (a PA's pin 1 at its -x end)
             const places = {
-                curved_right: {pa_cols: [-26.4, -5.75, 0], pa_rows: [-8.4, -5.75, 0], pa_stick: [7.6, -5.75, 0], swd: [-30.2, 1.5, 0],
-                    pa_epaper: [-56.82, -16.05, 0], mounts1: [-32.5, -17.5, 0], mounts2: [36, -8, 0], mounts3: [21, 0.75, 0]},
-                curved_left: {pa_cols_left: [14.4, -5.75, 0], pa_rows_left: [-1.6, -5.75, 0], swd_left: [30.2, 1.5, 0],
-                    pa_epaper_left: [38.82, -16.05, 0], mounts1_left: [32.5, -17.5, 0], mounts2_left: [-36, -8, 0], mounts3_left: [-21, 0.75, 0]},
+                curved_right: {pa_cols: [-26.4, -6.15, 0], pa_rows: [-8.4, -6.15, 0], pa_stick: [7.6, -6.15, 0], swd: [-30.2, 1.5, 0],
+                    pa_epaper: [-56.82, -16.05, 0], mounts1: [-32.5, -17.5, 0], mounts2: [36, -8, 0], mounts3: [23.6, 0.75, 0]},
+                curved_left: {pa_cols_left: [14.4, -6.15, 0], pa_rows_left: [-1.6, -6.15, 0], swd_left: [30.2, 1.5, 0],
+                    pa_epaper_left: [38.82, -16.05, 0], mounts1_left: [32.5, -17.5, 0], mounts2_left: [-36, -8, 0], mounts3_left: [-21.6, 0.75, 0]},
             };
             for (const [name, h] of Object.entries(halves)) {
-                for (const fp of ['ErgoCai_nRF52840_Card_2x25', 'PinHeader_2x25_P1.27_ErgoCai_Card', PA(6), PA(7), PA(10), 'Connector_THT_1x6_2.54']) {
+                for (const fp of ['ErgoCai_nRF52840_Card_2x20', 'PinHeader_2x20_P2.00_ErgoCai_Card', PA(6), PA(7), PA(10), 'Connector_THT_1x6_2.54']) {
                     assert(h.used.includes(fp), `${name}: ${fp} on the board (${h.used.join(', ')})`);
                 }
                 for (const fp of ['M.2_E_TE_2199230-4', 'M.2_ErgoCai_nRF52840_LongEdge', 'Standoff_M2.5_Wurth_9774025151R', 'Spacer_M2.5_Nylon_2.5mm', ...FFC,
@@ -101,7 +101,7 @@ export const tests = [
                     'SolderWirePad_1x01_SMD_3x1.7mm']) assert(!h.used.includes(fp), `${name}: no ${fp}`);
                 for (const part of ['m2', 'card', 'card_nylon', 'card_standoff2', 'ffc_epaper', 'ffc_stick', 'ffc_epaper_left', 'pa_power', 'pa_power_left',
                     'pa_battery_r', 'pa_battery_l']) assert(!h[part], `${name}: no ${part}`);
-                assert(count(h, 'ErgoCai_nRF52840_Card_2x25') === 1 && count(h, 'PinHeader_2x25_P1.27_ErgoCai_Card') === 1, `${name}: one card on one header`);
+                assert(count(h, 'ErgoCai_nRF52840_Card_2x20') === 1 && count(h, 'PinHeader_2x20_P2.00_ErgoCai_Card') === 1, `${name}: one card on one header`);
                 // one PA for the rows, one for the columns, the e-ink's PA10; the joystick's PA6 on the right half's carrier
                 // and on its pogo seat
                 const pa6 = name === 'curved_right' ? 3 : 1;
