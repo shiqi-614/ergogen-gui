@@ -2,6 +2,7 @@ import Editor from "@monaco-editor/react";
 
 import React, {useEffect, useRef} from "react";
 import {configErrors, setConfigEditor} from "../utils/configErrors";
+import {withHint} from "../utils/reasonHints";
 import {useConfigContext} from "../context/ConfigContext";
 import {useT} from "../i18n";
 
@@ -37,7 +38,8 @@ const ConfigEditor = ({className}: Props) => {
         const markers = configErrors(model.getValue(), error, itemErrors).map(e => {
             const word = model.getWordAtPosition({lineNumber: e.line, column: e.column});
             return {
-                severity: monaco.MarkerSeverity.Error, message: e.item ? `${e.item} ${t.page.failed(t.reason(e.message))}` : t.reason(e.message),
+                severity: monaco.MarkerSeverity.Error,
+                message: withHint(t, e.message, e.item ? `${e.item} ${t.page.failed(t.reason(e.message))}` : t.reason(e.message)),
                 startLineNumber: e.line, startColumn: e.column, endLineNumber: e.line,
                 endColumn: word ? word.endColumn : model.getLineMaxColumn(e.line),
             };

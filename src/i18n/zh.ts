@@ -12,6 +12,23 @@ const PAIR: Record<Pair, [string, string]> = {index: ['食指', '中指'], middl
 // none of them knows stays in English, as ergogen's own messages do.
 const REASONS: [RegExp, (...parts: string[]) => string][] = [
     [/^Error: ([\s\S]+)$/, why => `错误：${reason(why)}`],
+    // ergogen's downloads from GitHub (kicad/github_fetcher.js): which file of which repo, at which commit, why, and
+    // what to do
+    [/^There is no file (.+) in (\S+) \((commit|branch) (\S+)\): it may have been removed or renamed$/,
+        (file, repo, at, ref) => `${repo} 里没有 ${file} 这个文件(${refOf(at, ref)})：可能删了或者改了名`],
+    [/^There is no file (.+) in (\S+) at commit (\S+)\. That is the newest commit known here, as GitHub did not answer which one is the newest \((.+)\); the file may have been added since\. Try again (in a minute|in \d+ minutes|later)\.$/,
+        (file, repo, commit, why, when) => `${repo} 在提交 ${commit} 里没有 ${file} 这个文件。这是这里知道的最新提交，`
+            + `因为问 GitHub 最新的提交是哪个时没问到(${reason(why)})；这个文件可能是之后才加的。${retryOf(when)}再试。`],
+    [/^it answers (\d+) requests an hour, and they are used up$/, limit => `它每小时只回答 ${limit} 次，已经用完了`],
+    [/^it answered (\d+)$/, status => `它回了 ${status}`],
+    [/^it could not be reached \((.+)\)$/, code => `连不上它(${code})`],
+    [/^it did not answer in time$/, () => '它没有及时回应'],
+    [/^GitHub answered (\d+) to the download of (.+) from (\S+) \((commit|branch) (\S+)\)\. Try again later\.$/,
+        (status, file, repo, at, ref) => `从 ${repo} 下载 ${file}(${refOf(at, ref)})时，GitHub 回了 ${status}。过一会儿再试。`],
+    [/^Could not reach GitHub to download (.+) from (\S+) \((commit|branch) (\S+)\): (.+)\. Try again later\.$/,
+        (file, repo, at, ref, code) => `连不上 GitHub，没能从 ${repo} 下载 ${file}(${refOf(at, ref)})：${code}。过一会儿再试。`],
+    [/^GitHub did not answer in time to the download of (.+) from (\S+) \((commit|branch) (\S+)\)\. Try again later\.$/,
+        (file, repo, at, ref) => `GitHub 没有及时回应，没能从 ${repo} 下载 ${file}(${refOf(at, ref)})。过一会儿再试。`],
     // the config's editing helpers
     [/^the config has YAML errors$/, () => '配置有 YAML 错误'],
     [/^the config is written in a way this cannot edit$/, () => '配置的写法这里改不了'],
@@ -91,6 +108,11 @@ const REASONS: [RegExp, (...parts: string[]) => string][] = [
     [/^The server answered with an error \((\d+)\)$/, status => `服务器回了一个错误(${status})`],
     [/^kicanvas\.js did not load$/, () => 'kicanvas.js 没有加载出来'],
 ];
+
+// the commit or the branch a GitHub file was asked for at: "commit 368cd9a", "branch main"
+const refOf = (at: string, ref: string) => `${at === 'commit' ? '提交' : '分支'} ${ref}`;
+// when to try again: "in a minute", "in 23 minutes", "later"
+const retryOf = (when: string) => when === 'later' ? '过一会儿' : `${/\d+/.exec(when)?.[0] ?? '1'} 分钟后`;
 
 // a space after a word in Latin letters, before the Chinese that follows it
 const spaced = (text: string) => /[\w)\]]$/.test(text) ? `${text} ` : text;
@@ -366,6 +388,10 @@ const zh: Messages = {
     },
 
     reason,
+    hints: {
+        exampleAgain: '配置要是从示例来的：先刷新页面，再在左上角的「示例」菜单里重新选一次。',
+    },
+    hinted: (said, hint) => `${said}。${hint}`,
     cant: (what, why) => `无法${what}：${why}`,
     cantEdit: why => `这里改不了：${why}`,
 

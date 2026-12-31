@@ -75,7 +75,17 @@ const githubCache = async () => {
 const fixed = url => /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//.test(url)
     || /\/git\/trees\/[0-9a-f]{40}/.test(url);
 
-const serveGithub = async (cdp, cache, {requestId, request}) => {
+// answer: a test's own answer to a request, before the cache and GitHub (Page.githubAnswer)
+const serveGithub = async (cdp, cache, {requestId, request}, answer) => {
+    const own = answer?.(request.url);
+    if (own?.fail) return cdp.send('Fetch.failRequest', {requestId, errorReason: own.fail});
+    if (own) {
+        const headers = Object.entries(own.headers ?? {}).map(([name, value]) => ({name, value: String(value)}));
+        return cdp.send('Fetch.fulfillRequest', {requestId, responseCode: own.status, body: Buffer.from(own.body ?? '').toString('base64'),
+            responseHeaders: [{name: 'Content-Type', value: 'text/plain'}, {name: 'Access-Control-Allow-Origin', value: '*'},
+                // the page may read them, as GitHub lets it read its rate limit's
+                {name: 'Access-Control-Expose-Headers', value: headers.map(h => h.name).join(', ')}, ...headers]});
+    }
     const accept = request.headers.Accept ?? request.headers.accept ?? '';
     const key = `${request.method} ${request.url} ${accept}`;
     const kept = await cache.get(key);
@@ -115,6 +125,9 @@ export class Page {
         this.cdp = cdp;
         this.log = log;
         this.errors = [];
+        // a test's own answer to a request to GitHub: url => {status, body, headers}, {fail: a CDP error reason such as
+        // 'ConnectionRefused'}, or nothing for the usual answer
+        this.githubAnswer = null;
     }
 
     static async open(debugPort, log) {
@@ -124,7 +137,7 @@ export class Page {
         await page.cdp.send('Page.enable');
         await page.cdp.send('Runtime.enable');
         const cache = await githubCache();
-        page.cdp.on('Fetch.requestPaused', paused => serveGithub(page.cdp, cache, paused).catch(() => {}));
+        page.cdp.on('Fetch.requestPaused', paused => serveGithub(page.cdp, cache, paused, page.githubAnswer).catch(() => {}));
         await page.cdp.send('Fetch.enable', {patterns: [{urlPattern: 'https://api.github.com/*'}, {urlPattern: 'https://raw.githubusercontent.com/*'}]});
         await page.cdp.send('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false});
         // confirm() before a delete: say yes

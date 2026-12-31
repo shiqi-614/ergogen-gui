@@ -3,6 +3,7 @@ import {readFileSync} from 'fs';
 import {join} from 'path';
 import en from './en';
 import zh from './zh';
+import {GITHUB} from './githubReasons.fixture';
 
 const chinese = /[一-鿿]/;
 
@@ -85,6 +86,8 @@ const SAMPLES = [
     'The server did not answer: it may be restarting, try again in a minute',
     'The server answered with an error (500)',
     'kicanvas.js did not load',
+    // ergogen's downloads from GitHub, as its tests have them (test/unit/github_errors.js)
+    ...Object.values(GITHUB),
 ];
 
 describe('reasons', () => {
@@ -102,6 +105,22 @@ describe('reasons', () => {
         expect(zh.reason('column pinky is not written out in the config')).toBe('列 pinky 没有在配置里写出来');
         expect(zh.reason('row home of pinky is not a plain map')).toBe('pinky 的行 home 不是一个普通的映射');
         expect(zh.reason('there already is an outline called board')).toBe('已经有一个叫 board 的轮廓了');
+    });
+
+    it("say which file of which repo GitHub did not give, at which commit, why, and what to do", () => {
+        expect(zh.reason(GITHUB.missing)).toBe('shiqi-614/ErgoCai.modules 里没有 mcu/ErgoCai_card_2x25/ErgoCai_card_2x25.kicad_pcb 这个文件(提交 368cd9a)：可能删了或者改了名');
+        expect(zh.reason(GITHUB.missingOnMain)).toBe('test-branch/modules 里没有 mcu/x/x.kicad_pcb 这个文件(分支 main)：可能删了或者改了名');
+        expect(zh.reason(GITHUB.limited)).toBe('shiqi-614/ErgoCai.modules 在提交 423ebf7 里没有 mcu/ErgoCai_card_2x20/ErgoCai_card_2x20.kicad_pcb 这个文件。'
+            + '这是这里知道的最新提交，因为问 GitHub 最新的提交是哪个时没问到(它每小时只回答 60 次，已经用完了)；这个文件可能是之后才加的。23 分钟后再试。');
+        expect(zh.reason(GITHUB.limitedAMinute)).toMatch(/已经用完了\)；这个文件可能是之后才加的。1 分钟后再试。$/);
+        expect(zh.reason(GITHUB.answered)).toMatch(/\(它回了 500\)；这个文件可能是之后才加的。过一会儿再试。$/);
+        expect(zh.reason(GITHUB.unreachableCheck)).toContain('(连不上它(ECONNREFUSED))');
+        expect(zh.reason(GITHUB.lateCheck)).toContain('(它没有及时回应)');
+        expect(zh.reason(GITHUB.status)).toBe('从 test-status/modules 下载 mcu/x/x.kicad_pcb(提交 1234567)时，GitHub 回了 403。过一会儿再试。');
+        expect(zh.reason(GITHUB.unreachable)).toBe('连不上 GitHub，没能从 test-unreachable/modules 下载 mcu/x/x.kicad_pcb(提交 1234567)：ECONNREFUSED。过一会儿再试。');
+        expect(zh.reason(GITHUB.timeout)).toBe('GitHub 没有及时回应，没能从 test-late/modules 下载 mcu/x/x.kicad_pcb(提交 1234567)。过一会儿再试。');
+        // as a Generate the server answered with it says it
+        expect(zh.reason(`Error: ${GITHUB.status}`)).toBe('错误：从 test-status/modules 下载 mcu/x/x.kicad_pcb(提交 1234567)时，GitHub 回了 403。过一会儿再试。');
     });
 
     it('say the reason after an "Error: " too', () => {

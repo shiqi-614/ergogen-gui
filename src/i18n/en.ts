@@ -285,6 +285,14 @@ const en = {
     // Why an edit or a load can't be done, as the config's editing helpers (layoutEdit.ts and the others) and the
     // model loaders say it. They say it in English; another language puts what it knows of it in its words (zh.ts).
     reason: (why: string) => why,
+    // What to do about a reason, said after it (utils/reasonHints.ts picks the hint by the reason's English words), and
+    // how the two are put together
+    hints: {
+        // a file the config names that GitHub does not have at the library's newest commit: an example the page had
+        // when it was opened, before the library dropped the file
+        exampleAgain: 'If the config came from an example: reload the page, then pick the example again in the Example menu at the top left.',
+    },
+    hinted: (said: string, hint: string) => `${said}. ${hint}`,
     // a write that failed, and why: "Can't add a row: …"
     cant: (what: string, why: string) => `Can't ${what}: ${why}`,
     cantEdit: (why: string) => `Can't edit here: ${why}`,
