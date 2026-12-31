@@ -31,14 +31,11 @@ export interface ConfigExample extends ConfigOption {
 const simpleExamples = [
     Absolem,
     Atreus,
-
+    Sweeplike,
 ];
 
 const completeExamples = [
-    Adux,
-    Sweeplike,
     Reviung41,
-    Tiny20,
     Flatfootfox,
     ErgoCai,
     RowStaggerSplit,
@@ -52,7 +49,9 @@ const curvedExamples = [
 const miscExamples = [
     Wubbo,
     Alpha,
-    Plank
+    Plank,
+    Adux,
+    Tiny20,
 ];
 
 export const exampleOptions: readonly GroupedOption[] = [

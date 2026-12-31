@@ -143,51 +143,6 @@ outlines:
     - what: outline
       name: third
       fillet: 0.5
-pcbs:
-  architeuthis_dux:
-    outlines:
-      main:
-        outline: panel
-    footprints:
-      choc_hotswap:
-        what: choc
-        where: true
-        params:
-          from: =column_net
-          to: GND
-          keycaps: true
-          reverse: true
-          hotswap: true
-      choc:
-        what: choc
-        where: true
-        adjust:
-          rotate: 180
-        params:
-          from: =column_net
-          to: GND
-          keycaps: true
-          reverse: true
-      promicro:
-        what: promicro
-        where:
-          ref: matrix_inner_home
-          shift: [19, -8.5]
-          rotate: -90
-        params:
-          orientation: down
-      trrs:
-        what: trrs
-        where:
-          ref: matrix_inner_home
-          shift: [34.75, 6.5]
-        params:
-          A: GND
-          B: GND
-          C: P2
-          D: VCC
-          reverse: true
-          symmetric: true
 `
 };
 
