@@ -81,6 +81,9 @@ const SAMPLES = [
     'owner/repo has no models/a.step',
     'Generate timed out after 5 minutes',
     'An error occurred',
+    'The config is too big for the server: a Generate request can be up to 1 MB',
+    'The server did not answer: it may be restarting, try again in a minute',
+    'The server answered with an error (500)',
     'kicanvas.js did not load',
 ];
 
@@ -114,7 +117,7 @@ describe('reasons', () => {
     it('cover every plain reason the helpers give', () => {
         const files = ['utils/layoutEdit.ts', 'utils/assemblyEdit.ts', 'molecules/layout/geometry.ts', 'utils/sexpr.ts',
             'utils/pcb3d/board.ts', 'utils/pcb3d/boardMesh.ts', 'utils/pcb3d/models.ts', 'utils/pcb3d/sources.ts',
-            'utils/pcb3d/stepWorker.ts', 'utils/pcb3d/vrml.ts'];
+            'utils/pcb3d/stepWorker.ts', 'utils/pcb3d/vrml.ts', 'utils/replyError.ts'];
         const plain = files.flatMap(file => {
             const code = readFileSync(join(__dirname, '..', file), 'utf8');
             return Array.from(code.matchAll(/(?:new Error\(|return |\|\| )'([^'\n]+ [^'\n]+ [^'\n]+)'/g), m => m[1]);
