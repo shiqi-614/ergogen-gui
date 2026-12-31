@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import ErrorBoundary from "./atoms/ErrorBoundary";
 import {configErrors, revealLine, setShowConfigEditor} from "./utils/configErrors";
+import {withHint} from "./utils/reasonHints";
 import styled from "styled-components";
 import Split from "react-split";
 
@@ -328,7 +329,7 @@ const Ergogen = () => {
                         {configContext?.error && (() => {
                             const at = configErrors(configContext.configInput ?? '', configContext.error, undefined)[0];
                             return <Error role="alert" data-ergogen-error className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
-                                          onClick={() => at && revealLine(at.line, at.column)}>{t.reason(configContext.error ?? '')}</Error>;
+                                          onClick={() => at && revealLine(at.line, at.column)}>{withHint(t, configContext.error ?? '', t.reason(configContext.error ?? ''))}</Error>;
                         })()}
                         {/* the parts ergogen could not make; the rest is made and shown */}
                         {!configContext?.error && Object.keys(configContext?.results?.errors ?? {}).length > 0 && (
@@ -337,7 +338,7 @@ const Ergogen = () => {
                                     const at = configErrors(configContext.configInput ?? '', null, {[item]: message})[0];
                                     return (
                                         <div key={item} className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
-                                             onClick={() => at && revealLine(at.line, at.column)}><b>{item}</b> {t.page.failed(t.reason(message))}</div>
+                                             onClick={() => at && revealLine(at.line, at.column)}><b>{item}</b> {withHint(t, message, t.page.failed(t.reason(message)))}</div>
                                     );
                                 })}
                             </Error>
