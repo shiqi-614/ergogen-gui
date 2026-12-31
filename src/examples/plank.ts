@@ -123,56 +123,6 @@ outlines:
       what: outline
       name: switch_cutouts
       operation: subtract
-pcbs:
-  plank:
-    outlines:
-      main:
-        outline: panel
-    footprints:
-      choc:
-        what: choc
-        where: true
-        params:
-          from: "{{colrow}}"
-          to: "{{column_net}}"
-          keycaps: true
-      diode:
-        what: diode
-        where: true
-        adjust:
-          rotate: 0
-          shift: [ 0, -4.5 ]
-        params:
-          from: "{{colrow}}"
-          to: "{{row_net}}"
-          # via_in_pad: true
-          # through_hole: false
-      promicro:
-        what: promicro
-        where:
-          ref: matrix_seven_top
-          shift: [-0.5cx, 1]
-        params:
-          orientation: down
-      powerswitch:
-        what: slider
-        where:
-          ref: matrix_four_top
-          shift: [0.5cx, 8.95]
-        params:
-          from: RAW
-          to: BAT
-          side: B
-      jstph:
-        what: jstph
-        where:
-          ref: matrix_four_top
-          shift: [0.5cx, -1.5cy]
-          rotate: 180
-        params:
-          pos: BAT
-          neg: GND
-          side: B
 `
 };
 
