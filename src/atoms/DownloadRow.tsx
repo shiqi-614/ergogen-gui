@@ -22,6 +22,8 @@ type Props = {
     onDelete?: () => void,
     // why ergogen could not make it, and showing where in the config
     error?: string,
+    // why, written out under the name (else it is under the pointer)
+    reason?: string,
     // not made yet, or made of an older config: opening it makes it
     state?: 'pending' | 'stale',
     onShowError?: () => void,
@@ -105,7 +107,15 @@ const Failed = styled.div`
     cursor: help;
 `;
 
-const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, onShowError, state,
+// the reason a row's item could not be made, on a line of its own under the name
+const Reason = styled.div`
+    grid-column: 2 / -1;
+    color: ${colors.dangerInk};
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+`;
+
+const DownloadRow = ({fileName, extension, content, preview, label, active = false, setPreview, setTabIndex, onDelete, error, reason, onShowError, state,
                          onDownload, downloadTitle, busy}: Props): JSX.Element => {
     const t = useT();
     const fullName = label || `${fileName}.${extension}`;
@@ -119,7 +129,7 @@ const DownloadRow = ({fileName, extension, content, preview, label, active = fal
                 {busy ? <Spinner $size="1rem" role="status" aria-label={busy.what}/> : <DownloadIcon/>}
             </IconButton>
             {error ? (
-                <Failed title={t.project.showError(error)} data-failed={fileName} onClick={onShowError}>⚠ {t.project.failed(fullName)}</Failed>
+                <Failed title={t.project.showError(t.reason(error))} data-failed={fileName} onClick={onShowError}>⚠ {t.project.failed(fullName)}</Failed>
             ) : preview ? (
                 <PreviewLink
                     $active={active}
@@ -143,6 +153,7 @@ const DownloadRow = ({fileName, extension, content, preview, label, active = fal
                     <TrashIcon/>
                 </IconButton>
             ) : <span/>}
+            {error && reason && <Reason data-reason={fileName}>{reason}</Reason>}
         </Row>
     );
 };

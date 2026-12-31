@@ -232,8 +232,10 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
                 try {
                     const made = withBlobs(await window.ergogen.process(inputOf(text, true), debug, (m: string) => console.log(m), {tolerant: true}));
                     lastCases.current = {text, results: made as Results};
-                    // the list shows them, unless the config has changed since; the KiCad projects a Generate made stay
-                    if (textNow.current === text) setResults(shown => ({...made, kicad: shown?.kicad}));
+                    // the list shows them, unless the config has changed since; the KiCad projects a Generate made stay,
+                    // and so do the ones it could not make (kicad.<pcb> in its errors)
+                    if (textNow.current === text) setResults(shown => ({...made, kicad: shown?.kicad,
+                        errors: {...made?.errors, ...Object.fromEntries(Object.entries(shown?.errors ?? {}).filter(([item]) => item.startsWith('kicad.')))}}));
                     return made;
                 } catch (e: unknown) {
                     console.log(e);

@@ -1,7 +1,8 @@
 import {fieldOf, locateField} from "./layoutEdit";
 
 // What ergogen could not make, and where in the config: the run's error, and each item tolerant mode left out
-// (results.errors, "pcbs.left": its message). Without a field in its message an item points at the item itself.
+// (results.errors, "pcbs.left": its message). Without a field in its message an item points at the item itself, a
+// KiCad project kicadgen did not make (kicad.left) at its pcb.
 export type ConfigError = { message: string, field: string, line: number, column: number, item?: string };
 
 export const configErrors = (text: string, error: string | null | undefined, itemErrors: Record<string, string> | undefined): ConfigError[] => {
@@ -11,7 +12,7 @@ export const configErrors = (text: string, error: string | null | undefined, ite
         if (at) found.push({message, field: field as string, line: at.line, column: at.column, item});
     };
     if (error) add(String(error).replace(/^Error: /, ''), fieldOf(String(error)));
-    for (const [item, message] of Object.entries(itemErrors ?? {})) add(message, fieldOf(message) ?? item, item);
+    for (const [item, message] of Object.entries(itemErrors ?? {})) add(message, fieldOf(message) ?? item.replace(/^kicad\./, 'pcbs.'), item);
     return found;
 };
 

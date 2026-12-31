@@ -103,6 +103,8 @@ type DownloadObj = {
     label?: string,
     // why ergogen could not make it (it has nothing to show or download, but it can be deleted)
     error?: string,
+    // that reason written out in the row, in the page's language (a KiCad project's: kicadgen's answer)
+    reason?: string,
     // a case or an assembly not made yet, or made of an older config (opening it makes it)
     state?: 'pending' | 'stale',
     // a case's STL or an assembly's .glb, made when it is clicked or from the 3D view on show, and what its download
@@ -219,18 +221,10 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
 
     }
 
-    // what ergogen could not make, in its section: e.g. "pcbs.left" under PCBs
-    for (const [item, message] of Object.entries((results?.errors ?? {}) as Record<string, string>)) {
-        const [kind, ...rest] = item.split('.');
-        // a part of an item (pcbs.right.footprints.diodes) is in the error box: the item itself was made
-        if (rest.length !== 1) continue;
-        const found = sections.find(s => s.key === kind);
-        if (found) found.items.push({fileName: rest.join('.'), extension: '', content: '', label: rest.join('.'), error: message});
-    }
-
-    if (results?.kicad) {
+    // the KiCad projects a Generate made, a zip each, and the ones kicadgen did not make (results.errors' kicad.<pcb>)
+    if (results?.kicad || Object.keys(results?.errors ?? {}).some(item => item.startsWith('kicad.'))) {
         const kicad = section('kicad');
-        for (const [name, content] of Object.entries(results.kicad)) {
+        for (const [name, content] of Object.entries(results?.kicad ?? {})) {
             if (typeof content === "string") {
                 const binaryString = atob(content);
 
@@ -251,6 +245,17 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
                 )
             }
         }
+    }
+
+    // what ergogen could not make, in its section: e.g. "pcbs.left" under PCBs, "kicad.left" under KiCad projects. A
+    // KiCad project's reason is written out in its row: it is kicadgen's answer, which no line of the config shows
+    for (const [item, message] of Object.entries((results?.errors ?? {}) as Record<string, string>)) {
+        const [kind, ...rest] = item.split('.');
+        // a part of an item (pcbs.right.footprints.diodes) is in the error box: the item itself was made
+        if (rest.length !== 1) continue;
+        const found = sections.find(s => s.key === kind);
+        if (found) found.items.push({fileName: rest.join('.'), extension: '', content: '', label: rest.join('.'), error: message,
+            reason: kind === 'kicad' ? t.reason(message) : undefined});
     }
 
 

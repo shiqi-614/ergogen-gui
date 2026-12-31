@@ -85,6 +85,11 @@ const SAMPLES = [
     'The server did not answer: it may be restarting, try again in a minute',
     'The server answered with an error (500)',
     'kicanvas.js did not load',
+    // the server's, for a KiCad project kicadgen did not make
+    "KicadGen answered 400: Duplicate row_net 'home' and column_net 'pinky' found in 'thumb_near_home' and '['matrix_pinky_home']'",
+    'KicadGen answered 502',
+    'KicadGen did not answer within 90 s',
+    'KicadGen did not answer (ECONNREFUSED)',
 ];
 
 describe('reasons', () => {
@@ -102,6 +107,9 @@ describe('reasons', () => {
         expect(zh.reason('column pinky is not written out in the config')).toBe('列 pinky 没有在配置里写出来');
         expect(zh.reason('row home of pinky is not a plain map')).toBe('pinky 的行 home 不是一个普通的映射');
         expect(zh.reason('there already is an outline called board')).toBe('已经有一个叫 board 的轮廓了');
+        expect(zh.reason('KicadGen answered 400: No .pretty directory found in path: choc'))
+            .toBe('KicadGen 回了一个错误(400)：No .pretty directory found in path: choc');
+        expect(zh.reason('KicadGen did not answer within 0.3 s')).toBe('KicadGen 0.3 秒内没有回应');
     });
 
     it('say the reason after an "Error: " too', () => {

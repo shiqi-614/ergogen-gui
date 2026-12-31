@@ -90,6 +90,12 @@ const REASONS: [RegExp, (...parts: string[]) => string][] = [
     [/^The server did not answer: it may be restarting, try again in a minute$/, () => '服务器没有回应，可能正在重启：过一分钟再试'],
     [/^The server answered with an error \((\d+)\)$/, status => `服务器回了一个错误(${status})`],
     [/^kicanvas\.js did not load$/, () => 'kicanvas.js 没有加载出来'],
+    // the server's, for a KiCad project kicadgen did not make (ergogen's kicadgenFailure): what kicadgen said stays as
+    // it said it
+    [/^KicadGen answered (\d+): ([\s\S]+)$/, (status, said) => `KicadGen 回了一个错误(${status})：${said}`],
+    [/^KicadGen answered (\d+)$/, status => `KicadGen 回了一个错误(${status})`],
+    [/^KicadGen did not answer within (\S+) s$/, seconds => `KicadGen ${seconds} 秒内没有回应`],
+    [/^KicadGen did not answer \((.+)\)$/, code => `KicadGen 没有回应(${code})`],
 ];
 
 // a space after a word in Latin letters, before the Chinese that follows it
