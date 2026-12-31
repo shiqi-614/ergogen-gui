@@ -4,6 +4,7 @@ import yaml from "js-yaml";
 import debounce from "lodash.debounce";
 import { useLocalStorage } from 'react-use';
 import { jsonRequest } from '../utils/jsonRequest';
+import { NO_ANSWER, replyError } from '../utils/replyError';
 
 type Props = {
     initialInput: string,
@@ -176,14 +177,15 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
                             if (controller.signal.aborted) {
                                 throw new Error(`Generate timed out after ${GENERATE_TIMEOUT_MS / 60000} minutes`);
                             }
+                            // no reply at all, which fetch says only as "Failed to fetch"
+                            if (e instanceof TypeError) throw new Error(NO_ANSWER);
                             throw e;
                         } finally {
                             clearTimeout(timer);
                         }
                         if (!postResponse.ok) {
                             // Handle 400 and 500-level errors
-                            const errorData = await postResponse.json();
-                            throw new Error(errorData.error?.message || 'An error occurred');
+                            throw new Error(await replyError(postResponse));
                         }
                         const data = await postResponse.json();
 

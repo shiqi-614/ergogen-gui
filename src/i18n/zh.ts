@@ -86,6 +86,9 @@ const REASONS: [RegExp, (...parts: string[]) => string][] = [
     // the page
     [/^Generate timed out after (.+) minutes$/, minutes => `生成超时(${minutes} 分钟)`],
     [/^An error occurred$/, () => '出错了'],
+    [/^The config is too big for the server: a Generate request can be up to (.+)$/, limit => `配置太大，服务器不收：生成请求最多 ${limit}`],
+    [/^The server did not answer: it may be restarting, try again in a minute$/, () => '服务器没有回应，可能正在重启：过一分钟再试'],
+    [/^The server answered with an error \((\d+)\)$/, status => `服务器回了一个错误(${status})`],
     [/^kicanvas\.js did not load$/, () => 'kicanvas.js 没有加载出来'],
 ];
 
