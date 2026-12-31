@@ -3,6 +3,7 @@ import { DebouncedFunc } from "lodash-es";
 import yaml from "js-yaml";
 import debounce from "lodash.debounce";
 import { useLocalStorage } from 'react-use';
+import { jsonRequest } from '../utils/jsonRequest';
 
 type Props = {
     initialInput: string,
@@ -164,12 +165,11 @@ const ConfigContextProvider = ({initialInput, children}: Props) => {
                         const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
                         let postResponse: Response;
                         try {
+                            const {headers, body} = await jsonRequest(JSON.stringify(inputConfig));
                             postResponse = await fetch(apiUrl, {
                                 method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify(inputConfig),
+                                headers,
+                                body,
                                 signal: controller.signal
                             });
                         } catch (e: unknown) {
