@@ -318,27 +318,30 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         <Card><CardHead title={outline} folded={folded} onFold={onFold}/>{!folded && <div className="body"><Tip>{t.reason(parts)}</Tip></div>}</Card>
     );
 
+    // does an edit; one the config can't take gets an alert that says why, in the words said gives
+    const alertOnError = (said: (why: string) => string, edit: () => void) => {
+        try {
+            edit();
+        } catch (e: unknown) {
+            window.alert(said(t.reason(messageOf(e))));
+        }
+    };
+
     // Deleting asks first, and names what uses the outline: those go too, so the config stays valid.
     // The editor's undo (Ctrl+Z / Cmd+Z) brings it all back.
     const removeOutline = () => {
         const users = outlineReferences(text, outline);
         if (!window.confirm(t.outline.confirmDelete(outline, users.map(u => `  ${u.label}`).join('\n')))) return;
-        try {
+        alertOnError(why => t.outline.cantDelete(outline, why), () => {
             commitText(deleteOutline(flush(latest.current), outline, true));
             onDeleted(outline);
-        } catch (e: unknown) {
-            window.alert(t.outline.cantDelete(outline, t.reason(messageOf(e))));
-        }
+        });
     };
 
     const removePart = (key: string | number, what: string) => {
         if (parts.length === 1) return removeOutline();
         if (!window.confirm(t.outline.confirmPart(typeof key === 'number' ? `#${key}` : key, what, outline))) return;
-        try {
-            commitText(deleteOutlinePart(flush(latest.current), outline, key));
-        } catch (e: unknown) {
-            window.alert(t.outline.cantDeletePart(t.reason(messageOf(e))));
-        }
+        alertOnError(t.outline.cantDeletePart, () => commitText(deleteOutlinePart(flush(latest.current), outline, key)));
     };
 
     // A new part at the end, at the key the outline's first part starts from (or the first key): a triangle, a
@@ -355,22 +358,15 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
             : what === 'rectangle' ? ['what: rectangle', 'operation: add', 'size: [10, 10]', 'where:', `  ref: ${ref}`]
             : what === 'circle' ? ['what: circle', 'operation: add', 'radius: 5', 'where:', `  ref: ${ref}`]
             : ['what: outline', 'operation: add', `name: ${made}`];
-        try {
+        alertOnError(t.outline.cantAddPart, () => {
             const base = flush(latest.current);
             commitText(Array.isArray(written) ? appendListItem(base, ['outlines', outline], lines)
                 : appendEntry(base, ['outlines', outline], nextName(Object.keys(written ?? {}), 'part'), lines));
-        } catch (e: unknown) {
-            window.alert(t.outline.cantAddPart(t.reason(messageOf(e))));
-        }
+        });
     };
     // a part up or down the list (the order is how they join: each one's operation applies to those before it)
-    const movePart = (index: number, delta: number) => {
-        try {
-            commitText(moveListItem(flush(latest.current), ['outlines', outline], index, delta));
-        } catch (e: unknown) {
-            window.alert(t.outline.cantMovePart(t.reason(messageOf(e))));
-        }
-    };
+    const movePart = (index: number, delta: number) =>
+        alertOnError(t.outline.cantMovePart, () => commitText(moveListItem(flush(latest.current), ['outlines', outline], index, delta)));
 
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
     const reason = (site: EditSite | string) => typeof site === 'string' ? t.cantEdit(t.reason(site)) : undefined;
@@ -445,19 +441,11 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         if (typeof last === 'string' || typeof ref === 'string') return;
         const x = last.raw[0] ?? '0';
         const moved = isPlainNumber(x) ? String(Number(x) + 5) : `${x} + 5`;
-        try {
-            commitText(insertPolygonPoint(base, pointsPath(key), points.length, {ref: ref.raw ?? '', shift: [moved, last.raw[1] ?? '0']}));
-        } catch (e: unknown) {
-            window.alert(t.outline.cantAddPoint(t.reason(messageOf(e))));
-        }
+        alertOnError(t.outline.cantAddPoint,
+            () => commitText(insertPolygonPoint(base, pointsPath(key), points.length, {ref: ref.raw ?? '', shift: [moved, last.raw[1] ?? '0']})));
     };
-    const removePoint = (key: string | number, index: number) => {
-        try {
-            commitText(removePolygonPoint(flush(latest.current), pointsPath(key), index));
-        } catch (e: unknown) {
-            window.alert(t.outline.cantDeletePoint(t.reason(messageOf(e))));
-        }
-    };
+    const removePoint = (key: string | number, index: number) =>
+        alertOnError(t.outline.cantDeletePoint, () => commitText(removePolygonPoint(flush(latest.current), pointsPath(key), index)));
 
     // a number with a slider; expressions ("studSize") are typed in the box and leave the slider alone
     const numberField = (label: string, id: string, raw: string | undefined, max: number, min: number, disabled: string | undefined,
