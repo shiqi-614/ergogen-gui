@@ -5,6 +5,7 @@ import debounce from "lodash.debounce";
 import { useLocalStorage } from 'react-use';
 import { jsonRequest } from '../utils/jsonRequest';
 import { NO_ANSWER, replyError } from '../utils/replyError';
+import { fromBase64 } from '../utils/fromBase64';
 
 type Props = {
     initialInput: string,
@@ -45,7 +46,7 @@ export const CONFIG_LOCAL_STORAGE_KEY = 'LOCAL_STORAGE_CONFIG'
 
 // ergogen hands over each case as a binary STL: bytes when it runs in this page, base64 when it ran on the server
 function stlBlob(stl: Uint8Array<ArrayBuffer> | string): Blob {
-  const bytes = typeof stl === 'string' ? Uint8Array.from(atob(stl), c => c.charCodeAt(0)) : stl;
+  const bytes = typeof stl === 'string' ? fromBase64(stl) : stl;
   return new Blob([bytes], { type: 'model/stl' });
 }
 

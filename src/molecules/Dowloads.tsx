@@ -16,6 +16,7 @@ import {useContext, useEffect, useRef, useState} from "react";
 import {TabContext} from "../organisms/Tabs";
 import {Messages, useT} from "../i18n";
 import {messageOf} from "../utils/messageOf";
+import {fromBase64} from "../utils/fromBase64";
 
 
 const DownloadsContainer = styled.div`
@@ -245,23 +246,12 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
         const kicad = section('kicad');
         for (const [name, content] of Object.entries(results?.kicad ?? {})) {
             if (typeof content === "string") {
-                const binaryString = atob(content);
-
-                // Create a Uint8Array from the binary string
-                const binaryArray = new Uint8Array(binaryString.length);
-
-                for (let i = 0; i < binaryString.length; i++) {
-                    binaryArray[i] = binaryString.charCodeAt(i);
-                }
-
-                kicad.push(
-                    {
-                        fileName: name,
-                        extension: 'zip',
-                        // @ts-ignore
-                        content: binaryArray
-                    }
-                )
+                kicad.push({
+                    fileName: name,
+                    extension: 'zip',
+                    // @ts-ignore: the zip's bytes, where DownloadObj has content as a string
+                    content: fromBase64(content),
+                });
             }
         }
     }
