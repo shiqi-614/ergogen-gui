@@ -2,10 +2,10 @@ import React, {ReactNode, useEffect, useMemo, useState} from "react";
 import yaml from "js-yaml";
 import {
     ATTRS, Attr, Edit, KeyAttr, Net, addMirror, addZone, applyEdits, deleteColumn, deleteMirror, deleteRow, deleteZone,
-    findAnchorShift, findChildValue, findKeySite, findRowSite, findSite, findValue, formatLength, insertEntry,
+    findAnchorShift, findChildValue, findKeySite, findRowSite, findSite, findValue, insertEntry,
     isName, keyMentions, nextName, parseLength, splitShift,
 } from "../../utils/layoutEdit";
-import {Column, Meta, Site, Units, columnSites, editableLength, format, netsOf} from "./geometry";
+import {Column, Meta, Site, Units, columnSites, editableLength, format, keepRest, netsOf} from "./geometry";
 import {NET_COLORS} from "./styles";
 import styled from "styled-components";
 import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Chips, Field, Gap, Section, Status} from "../../ui";
@@ -84,7 +84,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
         const nextSite = nextSites && editableLength(nextSites[attr], units);
         if (typed && effective && next && nextSite && typeof nextSite !== 'string') {
             const change = typed.mm - effective[attr];
-            edits.push({site: nextSite.site, value: formatLength(next.effective[attr] - change, nextSite.like)});
+            edits.push(keepRest(nextSite, next.effective[attr], change));
         }
         onCommit(applyEdits(text, edits));
     };

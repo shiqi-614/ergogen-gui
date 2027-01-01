@@ -1,7 +1,7 @@
 import {AnchorShift, Attr, Edit, EditSite, Length, applyEdits, formatLength, nudge} from "../../utils/layoutEdit";
 import {OutlineHandle} from "../../utils/outlineGeometry";
 import {fromFrame, toFrame} from "../../utils/keyFrame";
-import {Column, Side, Site, Transform, Units, Vec, editableLength, format, rotate, round} from "./geometry";
+import {Column, Side, Site, Transform, Units, Vec, editableLength, format, keepRest, rotate, round} from "./geometry";
 import type {Msg} from "../../i18n";
 
 // What dragging in the layout editor does, kept apart from the editor that runs it: a drag starts with what it
@@ -120,7 +120,7 @@ const moveColumn = (d: ColumnDrag, {now, shiftKey, units}: DragInput): DragStep 
     // back from the column's frame to the board's
     const move = rotate(axis === 'stagger' ? {x: 0, y: change} : {x: change, y: 0}, d.theta * 180 / Math.PI);
     const edits: Edit[] = [{site: own.site, value: formatLength(value, own.like)}];
-    if (next && d.next) edits.push({site: next.site, value: formatLength(d.next.base[axis] - change, next.like)});
+    if (next && d.next) edits.push(keepRest(next, d.next.base[axis], change));
     return {
         transform: {names: alone ? d.own : d.withRest, dx: move.x, dy: move.y, angle: 0, pivots: {}},
         text: applyEdits(d.sourceText, edits),

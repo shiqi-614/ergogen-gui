@@ -1,7 +1,7 @@
 // What the layout editor's parts share: the keys ergogen places and how a drag moves them before
 // ergogen recomputes them, where a column is anchored, and the points-only ergogen run itself
 import yaml from "js-yaml";
-import {ATTRS, Attr, EditSite, Length, Net, findSite, parseLength} from "../../utils/layoutEdit";
+import {ATTRS, Attr, Edit, EditSite, Length, Net, findSite, formatLength, parseLength} from "../../utils/layoutEdit";
 import {format, rotate, round} from "../../utils/keyFrame";
 
 export {format, rotate, round};
@@ -181,3 +181,8 @@ export const editableLength = (site: Site | undefined, units: Units): { site: Ed
     const like = parseLength(site.raw, units);
     return like ? {site, like} : `it is "${site.raw}" in the config, change it in the panel`;
 };
+
+// Stagger and spread add up column by column: when a column's changes by change, the next column's set to its base
+// less that change keeps the columns after them where they were. The edit that sets it (next: its editableLength).
+export const keepRest = (next: { site: EditSite, like: Length | null }, base: number, change: number): Edit =>
+    ({site: next.site, value: formatLength(base - change, next.like)});
