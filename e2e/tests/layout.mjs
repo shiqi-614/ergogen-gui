@@ -493,4 +493,50 @@ export const tests = [
             await page.until(`${netMarks} === ${JSON.stringify(marked({row_net: mods, column_net: column('c5')}))}`, 30, 'no key red back at c5');
         },
     },
+    {
+        name: 'layout: a stagger typed on the Column tab moves its column, and the next one takes the opposite change so the rest stay put',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            const [col3, col4] = [await stagger(page, 'col3'), await stagger(page, 'col4')];
+            const before = await keyCenters(page);
+            await page.click(before.matrix_col3_row2);
+            await page.press('Column');
+            await page.until(`${box('Stagger')}?.value === ${JSON.stringify(String(col3))}`, 30, "col3's stagger in its box");
+            await page.ev(`${box('Stagger')}.select()`);
+            await page.type(String(col3 + 5));
+            await page.key('Enter', 'Enter', 13);
+            await page.until(`jsyaml.load(${config}).points.zones.matrix.columns.col3.key.stagger === ${col3 + 5}`, 30, 'col3 stagger to be written');
+            near(await stagger(page, 'col4'), col4 - 5, 0.01, 'col4 should take the opposite change');
+            await wait(1500);
+            const after = await keyCenters(page);
+            assert(furthest(before, after, ['matrix_col5_row2', 'matrix_col6_row2', 'mirror_matrix_col5_row2']) < 1, 'the columns after col4 should stay put');
+            assert(furthest(before, after, ['matrix_col3_row2']) > 10, 'col3 should have moved');
+        },
+    },
+    {
+        name: 'layout: the strip after the hidden config editor dragged out shows it at that width, and it stays while the pointer is on the strip',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            const shown = `!!document.querySelector('.monaco-editor')?.offsetParent`;
+            const paneWidth = `${editorPane}.getBoundingClientRect().width`;
+            assert(!(await page.ev(shown)), 'the editor should start hidden');
+            const strip = await page.ev(paneWidth);
+            const gutter = await page.center(`document.querySelector('.gutter-horizontal')`, 'the strip after the editor');
+            await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: gutter[0], y: gutter[1]});
+            await page.drag(gutter, [gutter[0] + 400, gutter[1]]);
+            await page.until(shown, 10, 'the editor shown by the drag');
+            const width = await page.ev(paneWidth);
+            near(width, strip + 400, 30, 'the editor as wide as dragged');
+            await wait(600);
+            assert(await page.ev(shown), 'the editor should stay while the pointer is on the strip');
+            const moved = await page.center(`document.querySelector('.gutter-horizontal')`, 'the strip, moved');
+            await page.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: moved[0] + 200, y: moved[1]});
+            await page.until(`!(${shown})`, 10, 'the editor hidden once the pointer has left');
+            await page.ev(`document.querySelector('button[title="Show the config editor"]').click()`);
+            await page.until(shown, 10, 'the editor shown again');
+            near(await page.ev(paneWidth), width, 2, 'the editor back at the width it was dragged to');
+        },
+    },
 ];

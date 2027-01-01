@@ -389,3 +389,26 @@ describe('curve', () => {
         expect(item.problem?.(zh)).toMatch(/1\+1/);
     });
 });
+
+describe('as worked out now', () => {
+    // every number of the model, to the last bit, for hands whose tips come out a pitch apart only after a halving
+    // search (a short span, dots nearer than the pitch) and for ones that need none: a change that only moves code
+    // keeps them all
+    const line = {index: 170, middle: 181, ring: 175, pinky: 152};
+    const between = {index: 22, middle: 21, ring: 30};
+    const cases: [string, Hand, number, {above: number, below: number}?][] = [
+        ['the default hand', DEFAULT_HAND, 19],
+        ['a span too short for the pitch', hand({span: 15}), 19],
+        ['a short span, rows above and below', hand({span: 30}), 19, {above: 38, below: 19}],
+        ['less reach', hand({reach: 80, span: 50}), 18],
+        ['dots on paper, far enough apart', hand({paper: true, line, between}), 15],
+        ['dots on paper, spread to the pitch', hand({paper: true, line, between}), 21],
+        ['dots on paper, spread, rows above and below', hand({paper: true, line, between}), 21, {above: 38, below: 19}],
+    ];
+    for (const [name, h, pitch, rows] of cases) {
+        it(name, () => {
+            const model = handModel(h, pitch, rows);
+            expect(isMsg(model) ? model(en) : model).toMatchSnapshot();
+        });
+    }
+});

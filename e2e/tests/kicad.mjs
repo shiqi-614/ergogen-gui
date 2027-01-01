@@ -107,4 +107,28 @@ export const tests = [
             await page.until(`!${section('KiCad projects')} && !document.querySelector('[data-ergogen-error]')`, 120, 'the KiCad section and its errors to go with the next run');
         },
     },
+    {
+        name: "kicad: a KiCad project downloads as the zip the server sent, byte for byte",
+        async run(page, {url}) {
+            await freshApp(page, url);
+            // every project made: no failed one left in the error box
+            await generate(page, 1, {});
+            // the file the row saves, as the browser would: its name and its bytes
+            await page.ev(`(() => {
+                window.e2eSaved = [];
+                HTMLAnchorElement.prototype.click = function () {
+                    const name = this.download;
+                    fetch(this.href).then(r => r.arrayBuffer()).then(data => window.e2eSaved.push({name, bytes: [...new Uint8Array(data)]}));
+                };
+            })()`);
+            // all made, it stays closed: its title opens it
+            await page.ev(`${section('KiCad projects')}.click()`);
+            await page.until(isOpen('KiCad projects'), 10, 'the KiCad section open');
+            await page.ev(`[...${section('KiCad projects')}.parentElement.parentElement.children][1].querySelector('button').click()`);
+            await page.until(`window.e2eSaved.length === 1`, 30, 'the zip, saved');
+            const [zip] = await page.ev(`window.e2eSaved`);
+            assert(zip.name === 'ergo_cai_right.zip', `it should be ergo_cai_right.zip: ${zip.name}`);
+            assert(String.fromCharCode(...zip.bytes) === 'zip of ergo_cai_right', `its bytes should be the server's: ${String.fromCharCode(...zip.bytes)}`);
+        },
+    },
 ];

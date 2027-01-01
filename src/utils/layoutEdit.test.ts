@@ -1,6 +1,6 @@
 import {expect, it} from "vitest";
 import yaml from "js-yaml";
-import {fieldOf, locateField, addMirror, addZone, deleteMirror, deleteZone, deleteUnit, unitEntries, unitMentions, addAssemblyPart, assemblyLines, deletePcb, entryLines, pcbReferences, findKeySite, findRowSite, splitShift, deleteColumn, deleteRow, insertEntry, keyMentions, nextName, addOutline, caseLines, caseReferences, deleteCase, insertIntoStack, removeFromStack, mirrorCaseLines, stacksWith, addPcbOutline, appendEntry, appendListItem, appendOutline, applyEdits, deleteEntry, deleteListItem, deleteOutline, deleteOutlinePart, findAnchorShift, findChildShift, findChildValue, findItemSites, findPartSites, findShift, findSite, findValue, findWhereList, findLineValue, findListValues, formatLength, insertPolygonPoint, moveListItem, nudge, outlineReferences, parseLength, partLines, pcbOutlines, plateLines, removePolygonPoint, EditSite} from "./layoutEdit";
+import {fieldOf, locateField, moveInStack, addMirror, addZone, deleteMirror, deleteZone, deleteUnit, unitEntries, unitMentions, addAssemblyPart, assemblyLines, deletePcb, entryLines, pcbReferences, findKeySite, findRowSite, splitShift, deleteColumn, deleteRow, insertEntry, keyMentions, nextName, addOutline, caseLines, caseReferences, deleteCase, insertIntoStack, removeFromStack, mirrorCaseLines, stacksWith, addPcbOutline, appendEntry, appendListItem, appendOutline, applyEdits, deleteEntry, deleteListItem, deleteOutline, deleteOutlinePart, findAnchorShift, findChildShift, findChildValue, findItemSites, findPartSites, findShift, findSite, findValue, findWhereList, findLineValue, findListValues, formatLength, insertPolygonPoint, moveListItem, nudge, outlineReferences, parseLength, partLines, pcbOutlines, plateLines, removePolygonPoint, EditSite} from "./layoutEdit";
 
 const config = `points:
   zones:
@@ -829,4 +829,74 @@ it('takes a case out of a stack, and leaves the others as written', () => {
     expect(removeFromStack(text, 'a', 'bottom')).toContain('stack: [{name: gap, gap: 2}, top]');
     expect(() => removeFromStack(text, 'a', 'nope')).toThrow(/not in assemblies.a.stack/);
     expect(insertIntoStack(text, 'a', 'lid', 3)).toContain('stack: [bottom, {name: gap, gap: 2}, top, lid]');
+});
+
+it('says the same when the config does not parse: readers give the reason, writers throw it, the rest find nothing', () => {
+    const broken = 'points: [\n';
+    const said = 'the config has YAML errors';
+    const readers = [
+        () => findSite(broken, 'matrix', 'col0', 'stagger'), () => findKeySite(broken, 'matrix', 'col0', 'row0', 'width'),
+        () => findRowSite(broken, 'matrix', 'row0', 'width'), () => findAnchorShift(broken, 'matrix'), () => findShift(broken, ['outlines', 'a', 0]),
+        () => findLineValue(broken, ['outlines'], 'a'), () => findListValues(broken, ['outlines', 'a']), () => findItemSites(broken, ['outlines', 'a'], ['name']),
+        () => findPartSites(broken, 'a'), () => findValue(broken, ['points'], 'a'), () => findChildValue(broken, ['points'], 'mirror', 'ref'),
+        () => findChildShift(broken, ['points'], 'anchor'), () => findWhereList(broken, ['pcbs', 'a', 'footprints', 'b']), () => pcbOutlines(broken, 'a'),
+    ];
+    readers.forEach((read, i) => expect(read(), `reader ${i}`).toBe(said));
+    const writers = [
+        () => moveListItem(broken, ['outlines', 'a'], 0, 1), () => deleteListItem(broken, ['outlines', 'a'], 0), () => appendListItem(broken, ['outlines', 'a'], ['x: 1']),
+        () => appendEntry(broken, ['outlines'], 'a', []), () => appendOutline(broken, 'a', []), () => addOutline(broken, 'a', []),
+        () => insertPolygonPoint(broken, ['outlines', 'a', 0, 'points'], 0, {ref: 'k', shift: ['0', '0']}), () => removePolygonPoint(broken, ['outlines', 'a', 0, 'points'], 0),
+        () => deleteOutline(broken, 'a', true), () => deleteOutlinePart(broken, 'a', 0), () => deleteEntry(broken, ['pcbs'], 'a'), () => addPcbOutline(broken, 'a', 'b'),
+        () => entryLines(broken, 'cases', 'a'), () => caseLines(broken, 'a'), () => insertIntoStack(broken, 'a', 'b', 0), () => removeFromStack(broken, 'a', 'b'),
+        () => moveInStack(broken, 'a', 'b', 1), () => deleteUnit(broken, 'units', 'a'), () => addAssemblyPart(broken, 'a', {name: 'p', model: 'm'}),
+        () => insertEntry(broken, ['points', 'zones'], 'b', [], 'a', true), () => deleteRow(broken, 'matrix', 'row0'), () => addZone(broken, 'b', 'a', 'k', ['0', '0']),
+        () => addMirror(broken, 'k', '0'), () => deleteMirror(broken), () => deletePcb(broken, 'a'), () => deleteZone(broken, 'a'), () => deleteColumn(broken, 'a', 'col0'),
+    ];
+    writers.forEach((write, i) => expect(write, `writer ${i}`).toThrow(new Error(said)));
+    expect(() => deleteCase(broken, 'a')).toThrow(new Error('there is no case called a'));
+    expect(outlineReferences(broken, 'a')).toEqual([]);
+    expect(stacksWith(broken, 'a')).toEqual([]);
+    expect(caseReferences(broken, 'a')).toEqual({mirrors: [], stacks: [], parts: []});
+    expect(pcbReferences(broken, 'a')).toEqual({mirrors: [], assemblies: []});
+    expect(unitEntries(broken)).toEqual([]);
+    expect(locateField(broken, 'points')).toBe(null);
+});
+
+it('will not delete what defines an anchor the config uses elsewhere, and says which', () => {
+    const text = [
+        'points:', '  zones:', '    matrix:', '      columns:', '        col0:', '        col1:',
+        '      rows:', '        row0:', '        row1: &row {skip: false}', '        row2: *row',
+        'outlines:', '  a:', '    - what: rectangle', '      size: &size [1, 1]', '    - what: rectangle', '      size: *size',
+        '  b:', '    - what: rectangle', '      size: *size',
+        'cases:', '  c:', '    - what: outline', '      name: a', '      extrude: &depth 1', '  d:', '    - what: outline', '      name: b',
+        '      extrude: *depth', '',
+    ].join('\n');
+    expect(() => deleteListItem(text, ['outlines', 'a'], 0)).toThrow(new Error('it defines &size, which other parts of the config still use'));
+    expect(() => deleteOutline(text, 'a', false)).toThrow(new Error('a defines &size, which other parts of the config still use'));
+    expect(() => deleteEntry(text, ['outlines', 'a'], 0)).toThrow(new Error('it defines &size, which other parts of the config still use'));
+    expect(() => deleteCase(text, 'c')).toThrow(new Error('c defines &depth, which other parts of the config still use'));
+    expect(() => deleteRow(text, 'matrix', 'row1')).toThrow(new Error('it defines &row, which other parts of the config still use'));
+});
+
+it('says which stack an assembly lacks, and what is not in it', () => {
+    const text = 'assemblies:\n  a:\n    stack: [c1, c2]\n    pcb: p\n  b:\n    stack:\n      - c1\n    pcb: p\n';
+    for (const edit of [() => insertIntoStack(text, 'b', 'c3', 0), () => removeFromStack(text, 'b', 'c1'), () => moveInStack(text, 'b', 'c1', 1)]) {
+        expect(edit).toThrow(new Error('assemblies.b.stack is not a list written like [a, b]'));
+    }
+    expect(() => removeFromStack(text, 'a', 'c3')).toThrow(new Error('c3 is not in assemblies.a.stack'));
+    expect(() => moveInStack(text, 'a', 'c3', 1)).toThrow(new Error('c3 is not in assemblies.a.stack'));
+    expect(moveInStack(text, 'a', 'c2', 1)).toBe(text);
+    expect(insertIntoStack(text, 'a', 'c3', 9)).toBe(text.replace('[c1, c2]', '[c1, c2, c3]'));
+});
+
+it('says what a name it looks up is missing from', () => {
+    const text = 'units:\n  u: 1\npoints:\n  zones:\n    matrix:\n      columns:\n        col0:\n      rows:\n        row0:\n        row1:\ncases:\n  c:\n    - what: outline\n      name: a\n';
+    expect(() => deleteOutline(text, 'a', false)).toThrow(new Error('there is no outline called a'));
+    expect(() => entryLines(text, 'cases', 'x')).toThrow(new Error('there is no cases.x'));
+    expect(() => caseLines(text, 'x')).toThrow(new Error('there is no case called x'));
+    expect(() => deleteUnit(text, 'units', 'x')).toThrow(new Error('there is no units.x'));
+    expect(() => insertEntry(text, ['points', 'zones'], 'z', [], 'nope', true)).toThrow(new Error('points.zones has no nope'));
+    expect(() => deleteRow(text, 'matrix', 'row9')).toThrow(new Error('matrix has no row row9'));
+    expect(() => deleteEntry(text, ['units'], 'x')).toThrow(new Error('units has no entry x'));
+    expect(() => deleteEntry(text, ['cases', 'c'], 3)).toThrow(new Error('cases.c has no part 3'));
 });

@@ -1,5 +1,6 @@
 // Outlines in the layout editor
 import {assert, config, freshApp, near, openLayout, outlineMenu, parsed, pressNew} from '../app.mjs';
+import {wait} from '../cdp.mjs';
 
 // an outline from the menu, once the layout editor has it (it reads the config again after an edit)
 const pick = async (page, name) => {
@@ -268,6 +269,58 @@ export const tests = [
             await page.until(`JSON.stringify(jsyaml.load(${config}).outlines.board[0].points[${index}].shift) !== ${JSON.stringify(before)}`, 30, `${label} to move`);
             await page.press('▸');
             await page.until(`[...document.querySelectorAll('button')].some(b => b.textContent === '▾')`, 10, 'the panel to open again');
+        },
+    },
+    {
+        name: 'outlines: a slider writes once it rests, one edit for a whole drag, and another slider moved meanwhile writes the first at once',
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            await pick(page, 'board');
+            // board's one part: its expand (not set, at 0) and its fillet (0.9), each a box and a slider
+            const slider = i => `document.querySelectorAll('input[type="range"]')[${i}]`;
+            await page.until(`${slider(1)}?.value === '0.9' && ${slider(0)}?.value === '0'`, 30, "board's expand and fillet sliders");
+            await page.ev(`(() => { window.e2eEdits = 0; window.monaco.editor.getModels()[0].onDidChangeContent(() => window.e2eEdits++); })()`);
+            const track = i => page.ev(`(() => { const r = ${slider(i)}.getBoundingClientRect(); return [r.left, r.top + r.height / 2, r.width] })()`);
+            const [x, y, width] = await track(1);
+            // the fillet from about 3 to about 6, in 12 steps 30 ms apart: nothing is written until it has rested 250 ms
+            await page.drag([x + width * 0.3, y], [x + width * 0.6, y]);
+            await page.until(`jsyaml.load(${config}).outlines.board[0].fillet !== 0.9`, 30, 'the fillet to be written');
+            await wait(1000);
+            const fillet = await page.ev(`${slider(1)}.value`);
+            assert(await page.ev(`window.e2eEdits`) === 1, `one edit for the drag, not ${await page.ev(`window.e2eEdits`)}`);
+            assert(String((await parsed(page)).outlines.board[0].fillet) === fillet, `the fillet written should be the slider's ${fillet}: ${(await parsed(page)).outlines.board[0].fillet}`);
+            assert(await page.ev(`[...document.querySelectorAll('input[placeholder="0"]')].some(i => i.value === ${JSON.stringify(fillet)})`), 'its box should show it');
+            // the fillet moved, then the expand before the fillet has rested: the fillet is written at once, the expand once it rests
+            const [ex, ey, ewidth] = await track(0);
+            await page.drag([x + width * 0.6, y], [x + width * 0.4, y], {steps: 4});
+            await page.drag([ex + ewidth * 0.55, ey], [ex + ewidth * 0.7, ey], {steps: 4});
+            await page.until(`jsyaml.load(${config}).outlines.board[0].expand !== undefined`, 30, 'the expand to be written');
+            await wait(1000);
+            const [fillet2, expand] = [await page.ev(`${slider(1)}.value`), await page.ev(`${slider(0)}.value`)];
+            const part = (await parsed(page)).outlines.board[0];
+            assert(String(part.fillet) === fillet2 && String(part.expand) === expand, `fillet ${fillet2} and expand ${expand} should both be written: ${JSON.stringify(part)}`);
+            assert(await page.ev(`window.e2eEdits`) === 3, `three edits in all, not ${await page.ev(`window.e2eEdits`)}`);
+            // the expand's slider is between -10 and 10: this one stays small enough for the config to make
+            assert(Math.abs(Number(expand)) < 5, `the expand should stay small: ${expand}`);
+        },
+    },
+    {
+        name: "outlines: a part that defines an anchor other parts use is not deleted, an alert says why",
+        async run(page, {url}) {
+            await freshApp(page, url);
+            await openLayout(page);
+            // _tent_side_slots' first part, slot_near, defines &tent_side_slots_pivot, which its other parts use
+            await pick(page, '_tent_side_slots');
+            await page.until(`[...document.querySelectorAll('button[title="Delete this part"]')].length === 4`, 30, 'its four parts');
+            const before = await page.ev(config);
+            page.dialogs = [];
+            await page.ev(`document.querySelector('button[title="Delete this part"]').click()`);
+            await wait(500);
+            assert(page.dialogs.length === 2, `a confirmation, then an alert: ${JSON.stringify(page.dialogs)}`);
+            assert(page.dialogs[1] === "Can't delete that part: it defines &tent_side_slots_pivot, which other parts of the config still use",
+                `the alert should say why: ${page.dialogs[1]}`);
+            assert(await page.ev(config) === before, 'the config should stay as it was');
         },
     },
 ];

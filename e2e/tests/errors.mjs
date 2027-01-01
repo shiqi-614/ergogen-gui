@@ -106,4 +106,34 @@ export const tests = [
             await page.until(`!document.querySelector('[data-ergogen-error]')`, 120, 'the errors to go');
         },
     },
+    {
+        name: "errors: an error box whose line the config has shows that line when clicked: the run's error, and a part's",
+        async run(page, {url}) {
+            await freshApp(page, url);
+            const example = await page.ev(config);
+            const setText = text => page.ev(`(() => { const m = window.monaco.editor.getModels()[0]; m.applyEdits([{range: m.getFullModelRange(), text: ${JSON.stringify(text)}}]) })()`);
+            const position = `window.monaco.editor.getEditors()[0].getPosition()`;
+            await page.ev(`document.querySelector('button[title="Show the config editor"]').click()`);
+            // the whole run fails, on a field the text has: the box itself is the link
+            await setText('points:\n  zones:\n    matrix:\n      anchor:\n        shift: x\n');
+            const box = `document.querySelector('[data-ergogen-error]')`;
+            await page.until(`${box}?.textContent.includes('points.zones.matrix.anchor.shift')`, 60, "the run's error");
+            assert(await page.ev(`${box}.classList.contains('located') && ${box}.title === 'Show line 5 in the config'`), `the box should say it shows line 5: ${await page.ev(`${box}.className + ' | ' + ${box}.title`)}`);
+            await page.ev(`window.monaco.editor.getEditors()[0].setPosition({lineNumber: 1, column: 1})`);
+            await page.ev(`${box}.click()`);
+            await page.until(`${position}.lineNumber === 5 && ${position}.column === 9`, 10, 'the editor at line 5, column 9');
+            // a part that cannot be made: its line in the box is the link
+            const i = example.indexOf('\ncases:');
+            await setText(example.slice(0, i) + '\n  e2e_broken:\n    outlines:\n      edge:\n        outline: no_such_outline' + example.slice(i));
+            const item = `[...document.querySelectorAll('[data-ergogen-error] > div')].find(d => d.querySelector('b')?.textContent === 'pcbs.e2e_broken')`;
+            await page.until(`!!${item}`, 120, "the part's line in the error box");
+            const line = await page.ev(`${config}.split('\\n').findIndex(l => l.includes('outline: no_such_outline')) + 1`);
+            assert(await page.ev(`${item}.classList.contains('located') && ${item}.title === 'Show line ${line} in the config'`), `the part's line should say it shows line ${line}`);
+            assert(await page.ev(`!${box}.classList.contains('located')`), 'the box around the parts should not be a link itself');
+            await page.ev(`${item}.click()`);
+            await page.until(`${position}.lineNumber === ${line}`, 10, `the editor at line ${line}`);
+            await setText(example);
+            await page.until(`!document.querySelector('[data-ergogen-error]')`, 120, 'the errors to go');
+        },
+    },
 ];
