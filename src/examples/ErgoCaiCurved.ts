@@ -546,14 +546,16 @@ pcbs:
       # carrier's inner end reaches under the e-ink's plate, in front of the plate's back wall, with the e-ink's PA
       # (S10B, 10 pins, the screen connector's order, 1-10 as the flat ErgoCai's SCR_J1 (screen/screen-socket-pa) has
       # them: GND, 3V3, DIN, CLK, CS, DC, RST, BUSY, LED, GND; the module's own PA has them 10 to 1, so a flat cable
-      # joins pin k to the module's 11 - k), its mouth to the front, its cable straight on under the plate to the module
+      # joins pin k to the module's 11 - k; see modules: screen_socket), its mouth to the front, its cable straight on
+      # under the plate to the module
       # (on the carrier's front edge there is no room for it: the right half's row of PAs takes 49 of the 58 mm the edge
       # has). Three M2 holes on standoffs, each clear of the plugs' room in front of the mouths (the M2 screws' heads
       # 1.6 mm high, the wires over them): on the foot beside the e-ink's PA, in front of the card's shoulder at the
       # outer end (beside the header), and at the outer end, by its front corner; two more on the battery end (mounts4,
       # mounts5).
       # The pins' GPIOs (the card's 2x20 header, ErgoCai.modules mcu/ErgoCai_card_2x20 and its pins.yaml): the PAs' and
-      # the SWD holes' pads take their nets here (nets:); which header pin each line takes is chosen when the carrier is
+      # the SWD holes' pads take their nets here (nets:), the e-ink's from its module; which header pin each line takes
+      # is chosen when the carrier is
       # routed, as kbplacer does for the flat boards, so that the lines cross least: the e-ink's on full-speed pins (not
       # low_freq: its SPI), the pogo seat's JT1 and JT2 on IO43 and IO40 (P0.04 AIN2, P0.05 AIN3), the two AIN pins
       # that are not low_freq, as a trackball on the seat takes its SPI from the same two pogo pins. The routed
@@ -598,16 +600,6 @@ pcbs:
         fold: *ctrl_fold
         asym: source
         nets: &swd_nets {1: 3.3V, 2: SWD, 3: SWC, 4: RESET, 5: GND, 6: GND}
-      pa_epaper:
-        what: &pa10
-          github:
-            repo: "shiqi-614/ErgoCaiLib"
-            file: "footprints/ErgoCai.pretty/JST_PA_S10B-PASK-2_1x10_P2.00mm_Horizontal.kicad_mod"
-        where: [*carrier, {shift: [-56.82, -16.05], resist: true}]
-        fold: *ctrl_fold
-        asym: source
-        nets: &epaper_nets {1: GND, 2: 3.3V, 3: SCR_DIN, 4: SCR_CLK, 5: SCR_CS, 6: SCR_DC, 7: SCR_RST, 8: SCR_BUSY, 9: SCR_LED,
-          10: GND}
       # the three M2 holes (above): on the foot, at the outer end, in front of the card's shoulder
       mounts1:
         what: &m2_hole
@@ -628,8 +620,8 @@ pcbs:
         fold: *ctrl_fold
         asym: source
       # the left half's (asym: clone), the right half's at the mirrored places (x to -x): the columns' PA on +x, the
-      # rows' in the middle, no pogo seat's; SWD at +x, the foot (and on it the e-ink's PA) in front of the +x end; the
-      # same pins
+      # rows' in the middle, no pogo seat's; SWD at +x, the foot (and on it the e-ink's PA, modules: screen_socket_left)
+      # in front of the +x end; the same pins
       pa_cols_left:
         what: *pa7
         where: [*carrier, {shift: [14.4, -6.15], resist: true}]
@@ -648,12 +640,6 @@ pcbs:
         fold: *ctrl_fold
         asym: clone
         nets: *swd_nets
-      pa_epaper_left:
-        what: *pa10
-        where: [*carrier, {shift: [38.82, -16.05], resist: true}]
-        fold: *ctrl_fold
-        asym: clone
-        nets: *epaper_nets
       mounts1_left:
         what: *m2_hole
         where: [*carrier, {shift: [32.5, -17.5], resist: true}]
@@ -728,6 +714,24 @@ pcbs:
             file: "battery/power_switch_right/power_switch_right.kicad_pcb"
         where: [*pwr, {shift: [0, pwrD / 2 + pwrTab - 2.5], resist: true}]
         fold: *ctrl_fold
+      # the e-ink's PA on the carrier's foot (see footprints: the S10B, its pins in the screen connector's order, on the
+      # SCR_* nets): ErgoCai.modules screen/screen-socket-pa-side, the flat ErgoCai's screen socket (screen-socket-pa,
+      # the same pins and cable) with the side-entry S10B, its pad 1 on the module's point; its pins.yaml tells
+      # kbplacer's ZMK config that the e-ink is on these pins. The left half's at the mirrored place, in front of its
+      # carrier's +x end
+      screen_socket:
+        what: &screen_socket
+          github:
+            repo: "shiqi-614/ErgoCai.modules"
+            file: "screen/screen-socket-pa-side/screen-socket-pa-side.kicad_pcb"
+        where: [*carrier, {shift: [-56.82, -16.05], resist: true}]
+        fold: *ctrl_fold
+        asym: source
+      screen_socket_left:
+        what: *screen_socket
+        where: [*carrier, {shift: [38.82, -16.05], resist: true}]
+        fold: *ctrl_fold
+        asym: clone
       # the pogo seat's pads and the module's locating holes (the flat ErgoCai's joystick mount): the joystick module's
       # six pins on JOYSTICK_P1 at x -11, towards the thumbs, the retainer's (or the cup's) spigots in two of the four
       # holes, (-stickHoleX, -stickHoleY) and (stickHoleX, stickHoleY), the seat's screws down the other two

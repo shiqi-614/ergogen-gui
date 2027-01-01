@@ -54,8 +54,8 @@ export const tests = [
                     const mod = (m, n) => { const p = pcb.modules?.[m]?.footprints?.[n]?.point; return p && [p.x, p.y, p.r]; };
                     const kicad = pcb.preview.kicad_pcb;
                     const used = [...kicad.matchAll(/\\(footprint "ErgoCai\\.pretty:([^"]+)"/g)].map(m => m[1]);
-                    const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'usb', 'ldo', 'pa_rows', 'pa_cols', 'pa_stick', 'pa_power', 'swd', 'pa_epaper',
-                        'mounts1', 'mounts2', 'mounts3', 'pa_rows_left', 'pa_cols_left', 'pa_power_left', 'swd_left', 'pa_epaper_left', 'mounts1_left',
+                    const parts = ['m2', 'card', 'card_nylon', 'card_standoff2', 'usb', 'ldo', 'pa_rows', 'pa_cols', 'pa_stick', 'pa_power', 'swd',
+                        'mounts1', 'mounts2', 'mounts3', 'pa_rows_left', 'pa_cols_left', 'pa_power_left', 'swd_left', 'mounts1_left',
                         'mounts2_left', 'mounts3_left', 'ffc_epaper', 'ffc_stick', 'ffc_epaper_left', 'pa_battery_r', 'pa_battery_l', 'mounts4', 'mounts5'];
                     // where a part is in the case: its place moved by its island's fold (the carrier is laid out below the keys
                     // and moved flat into the case)
@@ -72,6 +72,7 @@ export const tests = [
                         sw: fold(pcb.modules.power_switch?.footprints?.BAT_SW1?.point)};
                     return [name, {...Object.fromEntries(parts.map(n => [n, at(n)])), header: mod('card', 'MCU_U1'), board: mod('card', 'MCU_CARD1'), folds,
                         cell: mod('jst-ph', 'BAT_JST_PH1'), sw: mod('power_switch', 'BAT_SW1'), used,
+                        screen_socket: mod('screen_socket', 'SCR_J1'), screen_socket_left: mod('screen_socket_left', 'SCR_J1'),
                         usbX: shell && inCase(pcb.modules.card.footprints.MCU_CARD1.point, usbDx), swX: inCase(pcb.modules?.power_switch?.footprints?.BAT_SW1?.point),
                         col1: col(1), col4: col(4)}];
                 }));
@@ -86,9 +87,9 @@ export const tests = [
             // foot and the M2 holes swapped end for end (a PA's pin 1 at its -x end)
             const places = {
                 curved_right: {pa_cols: [-26.4, -6.15, 0], pa_rows: [-8.4, -6.15, 0], pa_stick: [7.6, -6.15, 0], swd: [-30.2, 1.5, 0],
-                    pa_epaper: [-56.82, -16.05, 0], mounts1: [-32.5, -17.5, 0], mounts2: [36, -8, 0], mounts3: [23.6, 0.75, 0]},
+                    screen_socket: [-56.82, -16.05, 0], mounts1: [-32.5, -17.5, 0], mounts2: [36, -8, 0], mounts3: [23.6, 0.75, 0]},
                 curved_left: {pa_cols_left: [14.4, -6.15, 0], pa_rows_left: [-1.6, -6.15, 0], swd_left: [30.2, 1.5, 0],
-                    pa_epaper_left: [38.82, -16.05, 0], mounts1_left: [32.5, -17.5, 0], mounts2_left: [-36, -8, 0], mounts3_left: [-21.6, 0.75, 0]},
+                    screen_socket_left: [38.82, -16.05, 0], mounts1_left: [32.5, -17.5, 0], mounts2_left: [-36, -8, 0], mounts3_left: [-21.6, 0.75, 0]},
             };
             for (const [name, h] of Object.entries(halves)) {
                 for (const fp of ['ErgoCai_nRF52840_Card_2x20', 'PinHeader_2x20_P2.00_ErgoCai_Card', PA(6), PA(7), PA(10), 'Connector_THT_1x6_2.54']) {
