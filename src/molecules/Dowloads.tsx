@@ -86,8 +86,10 @@ const SectionHeader = styled.div`
 // the project's sections, each named for the part of the config it holds
 type SectionKey = keyof Omit<Messages['project']['sections'], 'units'>;
 
-// the sections a new item can be added to, and what it is called
-const NEW_ITEM: Partial<Record<SectionKey, Deletable>> = {pcbs: 'PCB', cases: 'case', assemblies: 'assembly'};
+// the sections a new item can be added to: what it is called, and the form that adds one
+const NEW_ITEM: Partial<Record<SectionKey, { kind: Deletable, Form: typeof NewCase }>> = {
+    pcbs: {kind: 'PCB', Form: NewPcb}, cases: {kind: 'case', Form: NewCase}, assemblies: {kind: 'assembly', Form: NewAssembly},
+};
 
 // the sections that open by themselves when they are made again with something in them that could not be made, so it
 // and why are in view without a click: the KiCad projects, which each Generate makes again (the error box that also
@@ -324,7 +326,8 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
           {
               sections.map(({key: title, items}) => {
                   const shown = items.filter(download => !download.fileName.startsWith("_"));
-                  const what = NEW_ITEM[title];
+                  const what = NEW_ITEM[title]?.kind;
+                  const NewForm = NEW_ITEM[title]?.Form;
                   const addable = !!what;
                   if (!shown.length && !addable) return null;
                   const isOpen = !!open[title];
@@ -341,12 +344,8 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
                                           onClick={() => { setAdding(title); setOpen({...open, [title]: true}); }}>+</button>
                               )}
                           </SectionHeader>
-                          {adding === title && title === 'cases' &&
-                              <NewCase onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
-                          {adding === title && title === 'pcbs' &&
-                              <NewPcb onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
-                          {adding === title && title === 'assemblies' &&
-                              <NewAssembly onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
+                          {adding === title && NewForm &&
+                              <NewForm onCancel={() => setAdding(null)} onCreated={key => { setAdding(null); setPreview(key); }}/>}
                           {isOpen && shown.map((download, i) =>
                               <DownloadRow key={i} {...download} setPreview={setPreview} setTabIndex={tabContext?.setTabIndex}
                                            active={!!download.preview && download.preview === previewKey}
