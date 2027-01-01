@@ -1,9 +1,10 @@
 // The layout editor's look
 import styled from "styled-components";
+import {paneHeight} from "../../ui/theme";
 
 export const Container = styled.div`
   position: relative;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   min-height: 20rem;
   background: #1e1e1e;
   border-radius: 0.25rem;

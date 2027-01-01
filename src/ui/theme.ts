@@ -33,3 +33,7 @@ export const radius = {small: '0.2rem', card: '0.3rem'};
 export const shadow = '0 0.3rem 1.2rem rgba(0, 0, 0, 0.45)';
 
 export const fontSize = {body: '0.85rem', small: '0.8rem'};
+
+// how tall the page is below its header (4rem) and the split's padding (2rem): the config editor, the previews and the
+// project list each fill it
+export const paneHeight = 'calc(100vh - 6rem)';

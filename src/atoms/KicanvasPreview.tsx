@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import ErrorBoundary from "./ErrorBoundary";
 import styled from "styled-components";
+import {paneHeight} from "../ui/theme";
 import Loading, {Spinner} from "./Loading";
 import Button from "./Button";
 import PcbEditor from "./PcbEditor";
@@ -52,7 +53,7 @@ const boardViewer = (embed: HTMLElement): any =>
 const Container = styled.div`
   position: relative;
   width: 100%;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   min-height: 20rem;
   overflow: hidden;
 `;

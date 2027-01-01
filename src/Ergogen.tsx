@@ -17,7 +17,7 @@ import Loading from "./atoms/Loading";
 import Header from "./atoms/Header";
 import PinIcon from "./atoms/PinIcon";
 import {ConfigOption, exampleOptions } from "./examples";
-import {colors, radius, shadow} from "./ui/theme";
+import {colors, paneHeight, radius, shadow} from "./ui/theme";
 import Select, {StylesConfig} from "react-select";
 import yaml from "js-yaml";
 import ErgoCai from "./examples/ErgoCai";
@@ -25,7 +25,7 @@ import ErgoCai from "./examples/ErgoCai";
 // fills the screen below the header: 100vh minus the header (4rem) and the split padding (2rem)
 const EditorContainer = styled.div`
   position: relative;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -66,7 +66,7 @@ const StyledFilePreview = styled(FilePreview)`
 
 // as tall as the previews (KicanvasPreview), so the spinner sits in the middle of the pane
 const PreviewLoading = styled(Loading)`
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
 `;
 
 const StyledConfigEditor = styled(ConfigEditor)`
@@ -111,7 +111,7 @@ const exampleMenuStyles: StylesConfig<ConfigOption, false> = {
         ':hover': {color: colors.strong}}),
     menu: base => ({...base, ...LIST, width: 'max-content', minWidth: '100%', marginTop: '0.3rem', zIndex: 20,
         background: colors.panel, border: `1px solid ${colors.border}`, borderRadius: radius.card, boxShadow: shadow}),
-    menuList: base => ({...base, padding: '0.3rem 0', maxHeight: 'calc(100vh - 6rem)'}),
+    menuList: base => ({...base, padding: '0.3rem 0', maxHeight: paneHeight}),
     group: base => ({...base, padding: '0.2rem 0'}),
     groupHeading: base => ({...base, color: colors.muted, fontSize: '0.75rem', fontWeight: 400, textTransform: 'none',
         margin: '0.2rem 0', padding: '0 0.9rem'}),
@@ -124,7 +124,7 @@ const exampleMenuStyles: StylesConfig<ConfigOption, false> = {
 // the strip the hidden config editor leaves: a click shows the editor
 const ShowButton = styled.button`
   width: 100%;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   writing-mode: vertical-rl;
   letter-spacing: 0.05em;
   border: none;
@@ -197,7 +197,7 @@ const RightSplitPane = styled.div`
 
 // the project list scrolls in its pane, as tall as the previews: the page below the header does not scroll
 const DownloadsPane = styled.div`
-    height: calc(100vh - 6rem);
+    height: ${paneHeight};
     overflow-y: auto;
 `;
 

@@ -4,6 +4,7 @@ import Loading from "./Loading";
 import {Msg, useT} from "../i18n";
 import CaseParts, {MadePart, OPERATION_COLOURS} from "../molecules/CaseParts";
 import styled from "styled-components";
+import {paneHeight} from "../ui/theme";
 import * as THREE from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls";
 import {STLLoader} from "three/examples/jsm/loaders/STLLoader";
@@ -25,7 +26,7 @@ const views: Record<string, { position: THREE.Vector3, target: THREE.Vector3 }> 
 const Container = styled.div`
   position: relative;
   width: 100%;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   min-height: 20rem;
   overflow: hidden;
 

@@ -1,6 +1,6 @@
 import {ReactNode, useEffect, useRef, useState} from "react";
 import styled from "styled-components";
-import {Actions, Field, AddMenu, Button, CardHead, CardShell, CardTabs, Gap, Status as StatusText, Tip, colors, fontSize} from "../ui";
+import {Actions, Field, AddMenu, Button, CardHead, CardShell, CardTabs, Gap, Status as StatusText, Tip, colors, fontSize, paneHeight} from "../ui";
 import * as THREE from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls";
 import {STLLoader} from "three/examples/jsm/loaders/STLLoader";
@@ -95,7 +95,7 @@ const editOf = (stack: Stack, at: Positions): StackEdit => {
 const Container = styled.div`
   position: relative;
   width: 100%;
-  height: calc(100vh - 6rem);
+  height: ${paneHeight};
   min-height: 20rem;
   overflow: hidden;
 
