@@ -4,7 +4,7 @@ import {Actions, AddMenu, Button, CardHead, CardShell, Field, Gap, Tip, colors} 
 import {ConfirmDelete} from "../DeleteItem";
 import {Messages, useT} from "../../i18n";
 import {
-    EditSite, PartAttr, appendEntry, appendListItem, applyEdits, deleteOutline, deleteOutlinePart, findLineValue, findListValues,
+    EditSite, PartAttr, PartSites, appendEntry, appendListItem, applyEdits, deleteOutline, deleteOutlinePart, findLineValue, findListValues,
     findPartSites, findShift, insertPolygonPoint, isPlainNumber, moveListItem, nextName, outlineReferences, removePolygonPoint,
 } from "../../utils/layoutEdit";
 import {messageOf} from "../../utils/messageOf";
@@ -277,6 +277,142 @@ const useDelayedWrite = (text: string, outline: string, onCommit: (text: string)
     return {latest, flush, commitText, write};
 };
 
+const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
+
+type PartEditorProps = {
+    outline: string,
+    part: PartSites,
+    // its place among the outline's parts, and how many there are
+    index: number,
+    count: number,
+    // the outline's parts as the config has them: a list (they move up and down) or named ones
+    written: any,
+    // the outlines an outline part can be made of
+    others: string[],
+    // its points listed or hidden with the toggle (undefined: not toggled yet), and toggling them
+    opened: boolean | undefined,
+    onOpen: (open: boolean) => void,
+    chosenPoint?: string | null,
+    onLight?: (part: string | null) => void,
+    onChoosePoint?: (label: string) => void,
+    // the panel's fields and edits, which keep what is being typed and write onto its newest text
+    write: (key: string | number, attr: PartAttr, site: EditSite | string, value: string, delay?: number) => void,
+    numberField: (label: string, id: string, raw: string | undefined, max: number, min: number, disabled: string | undefined,
+                  toText: (value: string) => string, site: EditSite | string, key: string | number, attr: PartAttr) => JSX.Element,
+    anchorBoxes: (path: (string | number)[], id: string) => JSX.Element | null,
+    addPoint: (key: string | number, points: unknown[]) => void,
+    removePoint: (key: string | number, index: number) => void,
+    movePart: (index: number, delta: number) => void,
+    removePart: (key: string | number, what: string) => void,
+};
+
+// One part of the outline in the panel: what it is and what else it sets (a polygon's points, a where), the outline an
+// outline part is made of, its operation, expand, joints and fillet, and moving and deleting it
+const PartEditor = ({outline, part, index, count, written, others, opened, onOpen, chosenPoint, onLight, onChoosePoint,
+                        write, numberField, anchorBoxes, addPoint, removePoint, movePart, removePart}: PartEditorProps) => {
+    const t = useT();
+    const reason = (site: EditSite | string) => typeof site === 'string' ? t.cantEdit(t.reason(site)) : undefined;
+    const id = String(part.key);
+    const {name, operation, expand, joints, fillet} = part.sites;
+    const made = unquote(rawOf(name));
+    const expandRaw = rawOf(expand);
+    const shorthand = expandRaw ? /^(.*?)\s*([)>\]])$/.exec(expandRaw.trim()) : null;
+    const suffix = shorthand?.[2];
+    const jointsRaw = rawOf(joints);
+    const joint = suffix ? JOINTS[JOINT_SUFFIXES.indexOf(suffix)]
+        : jointsRaw === undefined ? 'round' : JOINTS[Number(jointsRaw)] ?? jointsRaw;
+    const field = (attr: PartAttr) => `${id}.${attr}`;
+    const raw = Array.isArray(written) ? written[part.key as number] : written[part.key];
+    // a short polygon's points are listed from the start
+    const open = opened ?? (Array.isArray(raw?.points) && raw.points.length <= 6);
+    // each listed point's boxes, or null for one written otherwise (a name, a list)
+    const boxed = open && Array.isArray(raw?.points) ? raw.points.map((point: unknown, i: number) =>
+        point && typeof point === 'object' && !Array.isArray(point)
+            ? anchorBoxes(['outlines', outline, part.key, 'points', i], `${id}.points.${i}`) : null) : [];
+    return (
+        <div onMouseEnter={() => onLight?.(`${outline}.${part.key}`)} onMouseLeave={() => onLight?.(null)}>
+            <PartHead first={index === 0}>
+                <span title={`${outline}.${part.key}`}>{typeof part.key === 'number' ? `#${part.key}` : part.key} {part.what}
+                    <small> {describe(raw, t)}</small></span>
+            </PartHead>
+            {raw && typeof raw === 'object' && (
+                <Contents>
+                    {Object.entries(raw).filter(([key]) => !SHOWN.has(key) && !(key === 'name' && part.what === 'outline')).map(([key, value]) => {
+                        const boxes = key === 'where' && value && typeof value === 'object' && !Array.isArray(value)
+                            && anchorBoxes(['outlines', outline, part.key, 'where'], `${id}.where`);
+                        return boxes
+                            ? <div key={key} className="anchors"><b>{key}</b>{boxes}</div>
+                            : <div key={key}><b>{key}</b><span title={oneLine(value)}>{oneLine(value)}</span></div>;
+                    })}
+                    {Array.isArray(raw.points) && <>
+                        <button className="toggle" title={open ? t.outline.hidePoints : t.outline.listPoints}
+                                onClick={() => onOpen(!open)}>
+                            {open ? '▾' : '▸'} {t.outline.points(raw.points.length)}
+                        </button>
+                        {open && (
+                            <ol>
+                                {raw.points.map((point: unknown, i: number) => {
+                                    const label = `${outline}.${part.key}.points[${i}]`;
+                                    return (
+                                        <li key={i} className={[boxed[i] ? 'anchors' : '', label === chosenPoint ? 'chosen' : ''].join(' ').trim() || undefined}
+                                            title={t.outline.pickPoint(label)}
+                                            onMouseEnter={() => onLight?.(label)} onMouseLeave={() => onLight?.(`${outline}.${part.key}`)}
+                                            onClick={() => onChoosePoint?.(label)}>
+                                            <b>{i}</b>
+                                            {boxed[i] || <span>{oneLine(point)}</span>}
+                                            <button className="remove" title={raw.points.length > 3 ? t.outline.deletePoint(i) : t.layout.polygonPoints}
+                                                    disabled={raw.points.length <= 3}
+                                                    onClick={e => { e.stopPropagation(); removePoint(part.key, i); }}>×</button>
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                        )}
+                        {open && <Actions>
+                            <Button $variant="go" title={t.outline.addPointTitle}
+                                    onClick={() => addPoint(part.key, raw.points)}>{t.outline.addPoint}</Button>
+                        </Actions>}
+                    </>}
+                </Contents>
+            )}
+            {part.what === 'outline' && (
+                <Field label={t.outline.outline}>
+                    <select value={made} disabled={!!reason(name)} title={reason(name) ?? t.outline.madeOf}
+                            onChange={e => write(part.key, 'name', name, e.target.value)}>
+                        {!others.includes(made) && <option value={made}>{made || t.outline.none}</option>}
+                        {others.map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                </Field>
+            )}
+            <Field label={t.outline.operation}>
+                <select value={rawOf(operation) ?? 'add'} disabled={!!reason(operation)} title={reason(operation)}
+                        onChange={e => write(part.key, 'operation', operation, e.target.value)}>
+                    {OPERATIONS.map(op => <option key={op} value={op}>{op}</option>)}
+                </select>
+            </Field>
+            {numberField(t.outline.expand, field('expand'), shorthand ? shorthand[1] : expandRaw, 10, -10, reason(expand),
+                value => `${value}${suffix ?? ''}`, expand, part.key, 'expand')}
+            <Field label={t.outline.joints}>
+                <select value={joint} disabled={!!reason(suffix ? expand : joints)}
+                        onChange={e => suffix && shorthand
+                            ? write(part.key, 'expand', expand, `${shorthand[1]}${JOINT_SUFFIXES[JOINTS.indexOf(e.target.value)]}`)
+                            : write(part.key, 'joints', joints, e.target.value)}>
+                    {JOINTS.map(j => <option key={j} value={j}>{j}</option>)}
+                </select>
+            </Field>
+            {numberField(t.outline.fillet, field('fillet'), rawOf(fillet), 10, 0, reason(fillet), value => value, fillet, part.key, 'fillet')}
+            <Actions>
+                {Array.isArray(written) && <>
+                    <Button disabled={index === 0} title={t.outline.up} onClick={() => movePart(index, -1)}>↑</Button>
+                    <Button disabled={index === count - 1} title={t.outline.down} onClick={() => movePart(index, 1)}>↓</Button>
+                </>}
+                <Gap/>
+                <Button $variant="danger" title={t.outline.deletePart} onClick={() => removePart(part.key, part.what)}>{t.outline.delete}</Button>
+            </Actions>
+        </div>
+    );
+};
+
 const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, onLight, chosenPoint, onChoosePoint, pointNames = [], onPick}: OutlinePanelProps) => {
     const t = useT();
     const found = useMemo(() => findPartSites(text, outline), [text, outline]);
@@ -356,9 +492,6 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
     // a part up or down the list (the order is how they join: each one's operation applies to those before it)
     const movePart = (index: number, delta: number) =>
         alertOnError(t.outline.cantMovePart, () => commitText(moveListItem(flush(latest.current), ['outlines', outline], index, delta)));
-
-    const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
-    const reason = (site: EditSite | string) => typeof site === 'string' ? t.cantEdit(t.reason(site)) : undefined;
 
     // A point, or a part's where: its ref and shift, as written, each in a box that takes what the config can
     // (a name, a list of names, an expression like "1ky + funnelLip"); Enter or leaving the box writes it
@@ -495,107 +628,12 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
                         </div>
                     </Template>
                 )}
-                {parts.map((part, index) => {
-                    const id = String(part.key);
-                    const {name, operation, expand, joints, fillet} = part.sites;
-                    const made = unquote(rawOf(name));
-                    const expandRaw = rawOf(expand);
-                    const shorthand = expandRaw ? /^(.*?)\s*([)>\]])$/.exec(expandRaw.trim()) : null;
-                    const suffix = shorthand?.[2];
-                    const jointsRaw = rawOf(joints);
-                    const joint = suffix ? JOINTS[JOINT_SUFFIXES.indexOf(suffix)]
-                        : jointsRaw === undefined ? 'round' : JOINTS[Number(jointsRaw)] ?? jointsRaw;
-                    const field = (attr: PartAttr) => `${id}.${attr}`;
-                    const raw = Array.isArray(written) ? written[part.key as number] : written[part.key];
-                    // a short polygon's points are listed from the start
-                    const open = opened[id] ?? (Array.isArray(raw?.points) && raw.points.length <= 6);
-                    // each listed point's boxes, or null for one written otherwise (a name, a list)
-                    const boxed = open && Array.isArray(raw?.points) ? raw.points.map((point: unknown, i: number) =>
-                        point && typeof point === 'object' && !Array.isArray(point)
-                            ? anchorBoxes(['outlines', outline, part.key, 'points', i], `${id}.points.${i}`) : null) : [];
-                    return (
-                        <div key={id} onMouseEnter={() => onLight?.(`${outline}.${part.key}`)} onMouseLeave={() => onLight?.(null)}>
-                            <PartHead first={index === 0}>
-                                <span title={`${outline}.${part.key}`}>{typeof part.key === 'number' ? `#${part.key}` : part.key} {part.what}
-                                    <small> {describe(raw, t)}</small></span>
-                            </PartHead>
-                            {raw && typeof raw === 'object' && (
-                                <Contents>
-                                    {Object.entries(raw).filter(([key]) => !SHOWN.has(key) && !(key === 'name' && part.what === 'outline')).map(([key, value]) => {
-                                        const boxes = key === 'where' && value && typeof value === 'object' && !Array.isArray(value)
-                                            && anchorBoxes(['outlines', outline, part.key, 'where'], `${id}.where`);
-                                        return boxes
-                                            ? <div key={key} className="anchors"><b>{key}</b>{boxes}</div>
-                                            : <div key={key}><b>{key}</b><span title={oneLine(value)}>{oneLine(value)}</span></div>;
-                                    })}
-                                    {Array.isArray(raw.points) && <>
-                                        <button className="toggle" title={open ? t.outline.hidePoints : t.outline.listPoints}
-                                                onClick={() => setOpened({...opened, [id]: !open})}>
-                                            {open ? '▾' : '▸'} {t.outline.points(raw.points.length)}
-                                        </button>
-                                        {open && (
-                                            <ol>
-                                                {raw.points.map((point: unknown, i: number) => {
-                                                    const label = `${outline}.${part.key}.points[${i}]`;
-                                                    return (
-                                                        <li key={i} className={[boxed[i] ? 'anchors' : '', label === chosenPoint ? 'chosen' : ''].join(' ').trim() || undefined}
-                                                            title={t.outline.pickPoint(label)}
-                                                            onMouseEnter={() => onLight?.(label)} onMouseLeave={() => onLight?.(`${outline}.${part.key}`)}
-                                                            onClick={() => onChoosePoint?.(label)}>
-                                                            <b>{i}</b>
-                                                            {boxed[i] || <span>{oneLine(point)}</span>}
-                                                            <button className="remove" title={raw.points.length > 3 ? t.outline.deletePoint(i) : t.layout.polygonPoints}
-                                                                    disabled={raw.points.length <= 3}
-                                                                    onClick={e => { e.stopPropagation(); removePoint(part.key, i); }}>×</button>
-                                                        </li>
-                                                    );
-                                                })}
-                                            </ol>
-                                        )}
-                                        {open && <Actions>
-                                            <Button $variant="go" title={t.outline.addPointTitle}
-                                                    onClick={() => addPoint(part.key, raw.points)}>{t.outline.addPoint}</Button>
-                                        </Actions>}
-                                    </>}
-                                </Contents>
-                            )}
-                            {part.what === 'outline' && (
-                                <Field label={t.outline.outline}>
-                                    <select value={made} disabled={!!reason(name)} title={reason(name) ?? t.outline.madeOf}
-                                            onChange={e => write(part.key, 'name', name, e.target.value)}>
-                                        {!others.includes(made) && <option value={made}>{made || t.outline.none}</option>}
-                                        {others.map(o => <option key={o} value={o}>{o}</option>)}
-                                    </select>
-                                </Field>
-                            )}
-                            <Field label={t.outline.operation}>
-                                <select value={rawOf(operation) ?? 'add'} disabled={!!reason(operation)} title={reason(operation)}
-                                        onChange={e => write(part.key, 'operation', operation, e.target.value)}>
-                                    {OPERATIONS.map(op => <option key={op} value={op}>{op}</option>)}
-                                </select>
-                            </Field>
-                            {numberField(t.outline.expand, field('expand'), shorthand ? shorthand[1] : expandRaw, 10, -10, reason(expand),
-                                value => `${value}${suffix ?? ''}`, expand, part.key, 'expand')}
-                            <Field label={t.outline.joints}>
-                                <select value={joint} disabled={!!reason(suffix ? expand : joints)}
-                                        onChange={e => suffix && shorthand
-                                            ? write(part.key, 'expand', expand, `${shorthand[1]}${JOINT_SUFFIXES[JOINTS.indexOf(e.target.value)]}`)
-                                            : write(part.key, 'joints', joints, e.target.value)}>
-                                    {JOINTS.map(j => <option key={j} value={j}>{j}</option>)}
-                                </select>
-                            </Field>
-                            {numberField(t.outline.fillet, field('fillet'), rawOf(fillet), 10, 0, reason(fillet), value => value, fillet, part.key, 'fillet')}
-                            <Actions>
-                                {Array.isArray(written) && <>
-                                    <Button disabled={index === 0} title={t.outline.up} onClick={() => movePart(index, -1)}>↑</Button>
-                                    <Button disabled={index === parts.length - 1} title={t.outline.down} onClick={() => movePart(index, 1)}>↓</Button>
-                                </>}
-                                <Gap/>
-                                <Button $variant="danger" title={t.outline.deletePart} onClick={() => removePart(part.key, part.what)}>{t.outline.delete}</Button>
-                            </Actions>
-                        </div>
-                    );
-                })}
+                {parts.map((part, index) => (
+                    <PartEditor key={String(part.key)} outline={outline} part={part} index={index} count={parts.length} written={written}
+                                others={others} opened={opened[String(part.key)]} onOpen={open => setOpened({...opened, [String(part.key)]: open})}
+                                chosenPoint={chosenPoint} onLight={onLight} onChoosePoint={onChoosePoint} write={write} numberField={numberField}
+                                anchorBoxes={anchorBoxes} addPoint={addPoint} removePoint={removePoint} movePart={movePart} removePart={removePart}/>
+                ))}
                 {!template && (
                     <Actions>
                         <Button $variant="go" title={t.outline.polygonTitle} onClick={() => addPart('polygon')}>{t.outline.polygon}</Button>
