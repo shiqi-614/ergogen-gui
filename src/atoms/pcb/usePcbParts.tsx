@@ -8,7 +8,7 @@ import {
 } from "../../utils/layoutEdit";
 import {Placed, pcbPartHandles} from "../../utils/outlineGeometry";
 import {Instance, Shape, area, footprintInstances, moduleBoxes, movedShape, partPlacer} from "../../utils/pcbGeometry";
-import {frameOf, fromFrame, nearestKey, shiftFrom, toFrame} from "../../utils/keyFrame";
+import {format, frameOf, fromFrame, nearestKey, round, shiftFrom, toFrame} from "../../utils/keyFrame";
 import {useT} from "../../i18n";
 import {messageOf} from "../../utils/messageOf";
 
@@ -40,8 +40,6 @@ type Adding = { tab: Tab, name: string, file: string, onKeys: boolean, placing: 
 
 
 
-const round = (value: number, step: number) => Math.round(value / step) * step;
-const short = (value: number) => String(Number(value.toFixed(2)));
 // a config expression's value, in a run's units
 const evaluateIn = (units: any) => (expr: string) => (window as any).math.evaluate(expr, {...units});
 // a part's box carried along with the point the part is placed at, from where one config has it to where another has it
@@ -297,7 +295,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
             if (!p) throw new Error(words.pcb.notPlaced(`${t.section}.${t.name}`));
             if (typeof p.rotate === 'string') throw new Error(p.rotate);
             if (p.rotate.raw !== undefined && !isPlainNumber(p.rotate.raw)) throw new Error(words.pcb.rotateTyped(p.rotate.raw));
-            const value = short((p.rotate.raw === undefined ? 0 : Number(p.rotate.raw)) + (p.frame.mirrored ? 1 : -1) * degrees);
+            const value = format((p.rotate.raw === undefined ? 0 : Number(p.rotate.raw)) + (p.frame.mirrored ? 1 : -1) * degrees);
             write(applyEdits(text(), [{site: p.rotate, value}]), `${t.name}: ${p.what}.rotate ${value}°`);
         } catch (err: unknown) {
             fail(words.pcb.what.turn(t.name), err);
@@ -408,7 +406,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
                 const site = findChildValue(text(), entryPath('footprints', done.name), anchored ? 'where' : 'adjust', 'rotate');
                 if (typeof site === 'string') throw new Error(site);
                 if (site.raw !== undefined && !isPlainNumber(site.raw)) throw new Error(words.pcb.rotateWritten(site.raw));
-                const value = short((site.raw === undefined ? 0 : Number(site.raw)) + sign * done.angle);
+                const value = format((site.raw === undefined ? 0 : Number(site.raw)) + sign * done.angle);
                 write(applyEdits(text(), [{site, value}]), `${done.name}: ${anchored ? 'where' : 'adjust'}.rotate ${value}°`);
             } catch (err: unknown) {
                 fail(words.pcb.what.turn(done.name), err);
@@ -499,7 +497,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
             const ref = nearestKey(points, at, (_, p) => !!p.meta?.mirrored === (half === 'mirror'));
             if (!ref) throw new Error(words.pcb.noKeys);
             const placed = shiftFrom(points[ref], at, 0.1).shift;
-            const shift: [string, string] = [short(placed[0]), short(placed[1])];
+            const shift: [string, string] = [format(placed[0]), format(placed[1])];
             const [repo, file] = adding.file.split('|');
             // the config names the key on the source half
             const name = ref.replace(/^mirror_/, '');

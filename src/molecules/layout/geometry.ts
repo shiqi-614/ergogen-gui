@@ -2,9 +2,9 @@
 // ergogen recomputes them, where a column is anchored, and the points-only ergogen run itself
 import yaml from "js-yaml";
 import {EditSite, Length, Net, parseLength} from "../../utils/layoutEdit";
-import {rotate} from "../../utils/keyFrame";
+import {format, rotate, round} from "../../utils/keyFrame";
 
-export {rotate};
+export {format, rotate, round};
 
 export type Meta = {
     name: string,
@@ -44,8 +44,6 @@ export type Transform = { names: Set<string>, dx: number, dy: number, angle: num
 // where ergogen anchors a column: the pivot of its splay, and the direction its rows go (degrees)
 export type Frame = { pivot: Vec, theta: number, top: number };
 
-export const round = (value: number, step: number) => Math.round(value / step) * step;
-export const format = (value: number) => String(Number(value.toFixed(2)));
 export const radians = (degrees: number) => degrees * Math.PI / 180;
 
 export const rotateAround = (v: Vec, pivot: Vec, degrees: number): Vec => {

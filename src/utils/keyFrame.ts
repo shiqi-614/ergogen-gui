@@ -33,7 +33,9 @@ export const nearestKey = <P extends KeyPoint>(points: Record<string, P>, at: Ve
     return ref;
 };
 
-const round = (value: number, step: number) => Math.round(value / step) * step;
+export const round = (value: number, step: number) => Math.round(value / step) * step;
+// a number as the config is written: two decimals at most, no zeros at the end
+export const format = (value: number) => String(Number(value.toFixed(2)));
 
 // A point as a shift from a key, rounded to step (exact without one), and where that shift lands
 export const shiftFrom = (key: KeyPoint, at: Vec, step?: number): { shift: [number, number], at: Vec } => {
