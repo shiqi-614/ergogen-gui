@@ -22,8 +22,31 @@ export type Edit = { site: EditSite, value: string };
 const isBlockMap = (node: unknown): node is YAMLMap =>
     node instanceof YAMLMap && node.type === 'MAP';
 
-const findPair = (map: YAMLMap, key: string): Pair | undefined =>
-    (map.items as Pair[]).find(pair => pair.key instanceof Scalar && String(pair.key.value) === key);
+// the config's text as a YAML document that knows where each of its nodes is written
+const parse = (text: string) => parseDocument(text, {keepCstNodes: true});
+type Doc = ReturnType<typeof parse>;
+
+const YAML_ERRORS = 'the config has YAML errors';
+// the document to find a site in, or why there is none
+const readable = (text: string): Doc | string => {
+    const doc = parse(text);
+    return doc.errors.length ? YAML_ERRORS : doc;
+};
+// the document to edit: a config that doesn't parse can't be edited
+const editable = (text: string): Doc => {
+    const doc = parse(text);
+    if (doc.errors.length) throw new Error(YAML_ERRORS);
+    return doc;
+};
+
+// where the entry called name is in a map's entries, -1 if it has none
+const keyIndex = (pairs: Pair[], name: string) =>
+    pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === name);
+
+const findPair = (map: YAMLMap, key: string): Pair | undefined => {
+    const pairs = map.items as Pair[];
+    return pairs[keyIndex(pairs, key)];
+};
 
 const columnOf = (text: string, offset: number) => offset - text.lastIndexOf('\n', offset - 1) - 1;
 
@@ -63,8 +86,8 @@ export type CurveAttr = 'column' | 'lift';
 // the site inserts it. Returns a reason when the config is shaped in a way this can't edit.
 export const findSite = (text: string, zone: string, col: string, attr: Attr | Net | CurveAttr,
                          group: 'key' | 'curve' = 'key'): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
     if (!isBlockMap(columns)) return `points.zones.${zone}.columns is not a plain map`;
     const colPair = findPair(columns, col);
@@ -136,8 +159,8 @@ const rowSite = (text: string, owner: YAMLMap, row: string, attr: KeyAttr, of: s
 // Finds what key <zone>_<col>_<row> sets for itself: points.zones.<zone>.columns.<col>.rows.<row>.<attr>. If the
 // key doesn't set it, the site adds it next to what the key does set, else in its column (rowSite).
 export const findKeySite = (text: string, zone: string, col: string, row: string, attr: KeyAttr): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
     if (!isBlockMap(columns)) return `points.zones.${zone}.columns is not a plain map`;
     const colPair = findPair(columns, col);
@@ -154,8 +177,8 @@ export const findKeySite = (text: string, zone: string, col: string, row: string
 
 // Finds what zone <zone> sets for its row <row>, for every key in it: points.zones.<zone>.rows.<row>.<attr> (rowSite)
 export const findRowSite = (text: string, zone: string, row: string, attr: KeyAttr): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const zoneMap = doc.getIn(['points', 'zones', zone], true);
     if (!isBlockMap(zoneMap)) return `zone ${zone} is not a plain map`;
     return rowSite(text, zoneMap, row, attr, `zone ${zone}`);
@@ -187,8 +210,8 @@ const shiftList = (text: string, node: unknown): AnchorShift | string => {
 };
 
 export const findAnchorShift = (text: string, zone: string): AnchorShift | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const zones = doc.getIn(['points', 'zones'], true);
     if (!isBlockMap(zones)) return 'points.zones is not a plain map';
     const zoneNode = findPair(zones, zone)?.value;
@@ -208,8 +231,8 @@ export const findAnchorShift = (text: string, zone: string): AnchorShift | strin
 // A "<<: *name" merge without its own shift leads to the anchor it merges in: changing that
 // moves everything else that merges it too, which is what sharing it in the config means.
 export const findShift = (text: string, path: (string | number)[]): AnchorShift | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     let node = doc.getIn(path, true);
     for (let hops = 0; hops < 5; hops++) {
         if (!isBlockMap(node)) return `${path.join('.')} is not a plain map`;
@@ -286,8 +309,8 @@ const replaceValue = (text: string, node: unknown): EditSite | string => {
 // <key> of the map at path, written on one line (a value, or a flow list like [a, b]): its site, or where a
 // missing one goes
 export const findLineValue = (text: string, path: (string | number)[], key: string): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     if (!isBlockMap(node)) return `${path.join('.')} is not a plain map`;
     const pair = findPair(node, key);
@@ -296,8 +319,8 @@ export const findLineValue = (text: string, path: (string | number)[], key: stri
 
 // The items of the list at path ([a, b], or one a line), each a plain value: their sites
 export const findListValues = (text: string, path: (string | number)[]): EditSite[] | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     if (!(node instanceof YAMLSeq)) return `${path.join('.')} is not a list`;
     const sites = node.items.map(item => replaceScalar(text, item));
@@ -309,8 +332,8 @@ export const findListValues = (text: string, path: (string | number)[]): EditSit
 // missing key goes on a new line after the item's "what"
 export const findItemSites = <K extends string>(text: string, path: (string | number)[], attrs: K[]):
     { key: string | number, what: string, sites: Record<K, EditSite | string> }[] | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     let parts: [string | number, unknown][];
     if (node instanceof YAMLSeq) parts = node.items.map((item, i) => [i, item]);
@@ -339,8 +362,7 @@ export const findItemSites = <K extends string>(text: string, path: (string | nu
 // The lines of each item of the list at path: from the comment lines right above it (they are about it)
 // to where the next one's start
 const listBlocks = (text: string, path: (string | number)[]): { list: YAMLSeq, blocks: Range[] } => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const list = doc.getIn(path, true);
     if (!(list instanceof YAMLSeq) || list.type !== 'SEQ') throw new Error(`${path.join('.')} is not a list`);
     const starts = list.items.map(item => {
@@ -373,8 +395,7 @@ export const moveListItem = (text: string, path: (string | number)[], index: num
 export const deleteListItem = (text: string, path: (string | number)[], index: number): string => {
     const {blocks} = listBlocks(text, path);
     if (!blocks[index]) throw new Error(`${path.join('.')} has no item ${index}`);
-    const shared = anchorsUsedElsewhere(text, blocks[index]);
-    if (shared.length) throw new Error(`it defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+    keepAnchorsInUse(text, [blocks[index]]);
     return removeRanges(text, [blocks[index]]);
 };
 
@@ -398,8 +419,7 @@ export type NewPoint = { ref: string, shift: [string, string] };
 // map at path, before the blank lines that separate it from what follows. A missing top-level map
 // is started at the end of the config.
 export const appendEntry = (text: string, path: string[], name: string, lines: string[], value?: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     if (!/^[A-Za-z_$][\w$-]*$/.test(name)) throw new Error(`"${name}" can't be a name here: use letters, digits, _ or -`);
     const map = doc.getIn(path, true);
     if (map !== undefined && map !== null && !isBlockMap(map)) throw new Error(`${path.join('.')} is not a plain map`);
@@ -486,8 +506,7 @@ const afterNode = (text: string, node: { range?: [number, number] | null }) => {
 };
 
 const pointList = (text: string, path: (string | number)[]): YAMLSeq => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const list = doc.getIn(path, true);
     if (!(list instanceof YAMLSeq) || list.type !== 'SEQ' || !list.items.every(isBlockMap)) {
         throw new Error(`${path.join('.')} is not a list of points`);
@@ -533,7 +552,7 @@ const itemLines = (text: string, node: YAMLMap | YAMLSeq | Pair, next: unknown):
 // or a pcb outline with outline: <name>. Each is a whole list item or key, ready to remove.
 export type Reference = { label: string, range: Range };
 
-const findReferences = (text: string, doc: ReturnType<typeof parseDocument>, name: string): Reference[] => {
+const findReferences = (text: string, doc: Doc, name: string): Reference[] => {
     const found: Reference[] = [];
     const visit = (node: unknown, path: string[], remove: () => Range) => {
         if (isBlockMap(node) || node instanceof YAMLMap) {
@@ -555,11 +574,12 @@ const findReferences = (text: string, doc: ReturnType<typeof parseDocument>, nam
     return found.filter(ref => ref.range.end > ref.range.start);
 };
 
-const outlinePair = (doc: ReturnType<typeof parseDocument>, name: string) => {
-    const outlines = doc.get('outlines', true);
-    if (!isBlockMap(outlines)) return null;
-    const pairs = outlines.items as Pair[];
-    const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === name);
+// <section>.<name> (an outline, a case) and the entry after it, which its lines go up to
+const sectionPair = (doc: Doc, section: string, name: string) => {
+    const map = doc.get(section, true);
+    if (!isBlockMap(map)) return null;
+    const pairs = map.items as Pair[];
+    const index = keyIndex(pairs, name);
     return index < 0 ? null : {pair: pairs[index], next: pairs[index + 1]};
 };
 
@@ -582,8 +602,15 @@ const anchorsUsedElsewhere = (text: string, range: Range) => {
     return Array.from(used);
 };
 
+// Refuses to delete ranges that define YAML anchors something outside them still uses, saying which (who: "it", or the
+// name of what is deleted)
+const keepAnchorsInUse = (text: string, ranges: Range[], who = 'it') => {
+    const shared = ranges.flatMap(range => anchorsUsedElsewhere(text, range));
+    if (shared.length) throw new Error(`${who} defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+};
+
 export const outlineReferences = (text: string, name: string): Reference[] => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     return doc.errors.length ? [] : findReferences(text, doc, name);
 };
 
@@ -592,13 +619,11 @@ const removeRanges = (text: string, ranges: Range[]) =>
 
 // Deletes outlines.<name>, and with withReferences the parts and pcb outlines that use it too
 export const deleteOutline = (text: string, name: string, withReferences: boolean): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
-    const found = outlinePair(doc, name);
+    const doc = editable(text);
+    const found = sectionPair(doc, 'outlines', name);
     if (!found) throw new Error(`there is no outline called ${name}`);
     const own = itemLines(text, found.pair, found.next);
-    const shared = anchorsUsedElsewhere(text, own);
-    if (shared.length) throw new Error(`${name} defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+    keepAnchorsInUse(text, [own], name);
     const references = withReferences ? findReferences(text, doc, name).map(r => r.range) : [];
     return removeRanges(text, [own, ...references]);
 };
@@ -610,27 +635,25 @@ export const deleteOutlinePart = (text: string, name: string, key: string | numb
 // Deletes the list item or map key <key> of the node at path, unless it defines YAML anchors
 // that something else still uses
 export const deleteEntry = (text: string, path: (string | number)[], key: string | number): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const node = doc.getIn(path, true);
     let range: Range | undefined;
     if (node instanceof YAMLSeq && typeof key === 'number' && node.items[key]) {
         range = itemLines(text, node.items[key] as YAMLMap, node.items[key + 1]);
     } else if (isBlockMap(node)) {
         const pairs = node.items as Pair[];
-        const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === String(key));
+        const index = keyIndex(pairs, String(key));
         if (index >= 0) range = itemLines(text, pairs[index], pairs[index + 1]);
     }
     if (!range) throw new Error(`${path.join('.')} has no ${typeof key === 'number' ? 'part' : 'entry'} ${key}`);
-    const shared = anchorsUsedElsewhere(text, range);
-    if (shared.length) throw new Error(`it defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+    keepAnchorsInUse(text, [range]);
     return removeRanges(text, [range]);
 };
 
 // A key of the map at path: its value's site, or where to add it
 export const findValue = (text: string, path: (string | number)[], key: string): EditSite | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     if (!isBlockMap(node)) return `${path.join('.')} is not a plain map`;
     const pair = findPair(node, key);
@@ -640,8 +663,8 @@ export const findValue = (text: string, path: (string | number)[], key: string):
 // <child>.<key> of the map at path, written nested (adjust: {rotate: 1}) or dotted (adjust.rotate: 1).
 // A missing one is added: into <child> when there is one, otherwise as a dotted key.
 const childOf = (text: string, path: (string | number)[], child: string) => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     if (!isBlockMap(node)) return `${path.join('.')} is not a plain map`;
     const childPair = findPair(node, child);
@@ -677,8 +700,8 @@ export const findChildShift = (text: string, path: (string | number)[], child: s
 // write a new list, in the same flow style. Any other where (true, a regex, a filter) gives no names,
 // the keys it picks being known only from the run, and a site that writes the list over it.
 export const findWhereList = (text: string, path: (string | number)[]): { names: string[] | null, site: EditSite } | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const node = doc.getIn(path, true);
     if (!isBlockMap(node)) return `${path.join('.')} is not a plain map`;
     const pair = findPair(node, 'where');
@@ -716,8 +739,8 @@ export const keyFootprintLines = (repo: string, file: string, keys: string[]) =>
 
 // The outlines a pcb's board edge is made of: pcbs.<pcb>.outlines, each entry naming one outline
 export const pcbOutlines = (text: string, pcb: string): { key: string, outline: string }[] | string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) return 'the config has YAML errors';
+    const doc = readable(text);
+    if (typeof doc === 'string') return doc;
     const pcbMap = doc.getIn(['pcbs', pcb], true);
     if (!isBlockMap(pcbMap)) return `pcbs.${pcb} is not a plain map`;
     const outlines = findPair(pcbMap, 'outlines')?.value;
@@ -733,8 +756,7 @@ export const pcbOutlines = (text: string, pcb: string): { key: string, outline: 
 // Makes outlines.<outline> part of a pcb's board edge: a new entry in pcbs.<pcb>.outlines, which is
 // started (in front of the pcb's other keys) when the pcb has none
 export const addPcbOutline = (text: string, pcb: string, outline: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const pcbMap = doc.getIn(['pcbs', pcb], true);
     if (!isBlockMap(pcbMap)) throw new Error(`pcbs.${pcb} is not a plain map`);
     const pair = findPair(pcbMap, 'outlines');
@@ -760,21 +782,12 @@ export const addPcbOutline = (text: string, pcb: string, outline: string): strin
 
 // --- whole cases ---
 
-const casePair = (doc: ReturnType<typeof parseDocument>, name: string) => {
-    const cases = doc.get('cases', true);
-    if (!isBlockMap(cases)) return null;
-    const pairs = cases.items as Pair[];
-    const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === name);
-    return index < 0 ? null : {pair: pairs[index], next: pairs[index + 1]};
-};
-
 // The lines of <section>.<name>'s value, relative to its name's indentation: comments and all, to copy
 export const entryLines = (text: string, section: string, name: string): string[] => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const map = doc.get(section, true);
     const pairs = isBlockMap(map) ? map.items as Pair[] : [];
-    const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === name);
+    const index = keyIndex(pairs, name);
     if (index < 0) throw new Error(`there is no ${section}.${name}`);
     const {start, end} = itemLines(text, pairs[index], pairs[index + 1]);
     const keyColumn = columnOf(text, (pairs[index].key as Scalar).range?.[0] ?? start);
@@ -805,9 +818,13 @@ const flowItems = (text: string, node: unknown): { items: string[], names: strin
     return {items, names, range: {start, end}};
 };
 
+// the text with a flow list (flowItems) written anew with these items
+const writeList = (text: string, list: { range: Range }, items: string[]) =>
+    text.slice(0, list.range.start) + `[${items.join(', ')}]` + text.slice(list.range.end);
+
 // The assemblies whose stack has cases.<name>, and where
 export const stacksWith = (text: string, name: string): { assembly: string, index: number }[] => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     const assemblies = doc.get('assemblies', true);
     if (doc.errors.length || !isBlockMap(assemblies)) return [];
     return (assemblies.items as Pair[]).flatMap(pair => {
@@ -820,30 +837,27 @@ export const stacksWith = (text: string, name: string): { assembly: string, inde
 
 // Puts cases.<name> into assemblies.<assembly>.stack at index (0: at the bottom)
 export const insertIntoStack = (text: string, assembly: string, name: string, index: number): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const list = flowItems(text, doc.getIn(['assemblies', assembly, 'stack'], true));
     if (!list) throw new Error(`assemblies.${assembly}.stack is not a list written like [a, b]`);
     const items = [...list.items];
     items.splice(Math.max(0, Math.min(index, items.length)), 0, name);
-    return text.slice(0, list.range.start) + `[${items.join(', ')}]` + text.slice(list.range.end);
+    return writeList(text, list, items);
 };
 
 // Takes cases.<name> out of assemblies.<assembly>.stack (the case itself stays)
 export const removeFromStack = (text: string, assembly: string, name: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const list = flowItems(text, doc.getIn(['assemblies', assembly, 'stack'], true));
     if (!list) throw new Error(`assemblies.${assembly}.stack is not a list written like [a, b]`);
     if (!list.names.includes(name)) throw new Error(`${name} is not in assemblies.${assembly}.stack`);
     const items = list.items.filter((_, i) => list.names[i] !== name);
-    return text.slice(0, list.range.start) + `[${items.join(', ')}]` + text.slice(list.range.end);
+    return writeList(text, list, items);
 };
 
 // Moves cases.<name> by delta places in assemblies.<assembly>.stack (-1: down, +1: up), entries kept as written
 export const moveInStack = (text: string, assembly: string, name: string, delta: number): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const list = flowItems(text, doc.getIn(['assemblies', assembly, 'stack'], true));
     if (!list) throw new Error(`assemblies.${assembly}.stack is not a list written like [a, b]`);
     const from = list.names.indexOf(name), to = from + delta;
@@ -851,12 +865,12 @@ export const moveInStack = (text: string, assembly: string, name: string, delta:
     if (to < 0 || to >= list.items.length) return text;
     const items = [...list.items];
     [items[from], items[to]] = [items[to], items[from]];
-    return text.slice(0, list.range.start) + `[${items.join(', ')}]` + text.slice(list.range.end);
+    return writeList(text, list, items);
 };
 
 // What uses cases.<name>: the cases mirrored from it, the stacks it is in, and other cases' parts made of it
 export const caseReferences = (text: string, name: string): { mirrors: string[], stacks: string[], parts: string[] } => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     const cases = doc.get('cases', true);
     const mirrors: string[] = [], parts: string[] = [];
     if (!doc.errors.length && isBlockMap(cases)) {
@@ -891,25 +905,24 @@ export const deleteCase = (text: string, name: string, mirrors = true): string =
         out = deleteListItem(out, ['cases', owner], Number(index));
     }
     for (const {assembly} of stacksWith(out, name)) {
-        const doc = parseDocument(out, {keepCstNodes: true});
+        const doc = parse(out);
         const list = flowItems(out, doc.getIn(['assemblies', assembly, 'stack'], true));
         if (!list) continue;
         const items = list.items.filter((_, i) => list.names[i] !== name);
-        out = out.slice(0, list.range.start) + `[${items.join(', ')}]` + out.slice(list.range.end);
+        out = writeList(out, list, items);
     }
-    const doc = parseDocument(out, {keepCstNodes: true});
-    const found = casePair(doc, name);
+    const doc = parse(out);
+    const found = sectionPair(doc, 'cases', name);
     if (!found) throw new Error(`there is no case called ${name}`);
     const own = itemLines(out, found.pair, found.next);
-    const shared = anchorsUsedElsewhere(out, own);
-    if (shared.length) throw new Error(`${name} defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+    keepAnchorsInUse(out, [own], name);
     return removeRanges(out, [own]);
 };
 
 // --- whole pcbs and assemblies ---
 
 // the entries of <section> mirrored from <name> (mirror: from: <name>)
-const mirrorsOf = (doc: ReturnType<typeof parseDocument>, section: string, name: string): string[] => {
+const mirrorsOf = (doc: Doc, section: string, name: string): string[] => {
     const map = doc.get(section, true);
     if (!isBlockMap(map)) return [];
     return (map.items as Pair[]).filter(pair => {
@@ -929,7 +942,7 @@ const boardOf = (assembly: unknown): string | null => {
 
 // What goes with pcbs.<name>: the pcbs mirrored from it, and the assemblies holding it or one of those
 export const pcbReferences = (text: string, name: string): { mirrors: string[], assemblies: string[] } => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     if (doc.errors.length) return {mirrors: [], assemblies: []};
     const mirrors = mirrorsOf(doc, 'pcbs', name);
     const boards = [name, ...mirrors];
@@ -954,7 +967,7 @@ export const deletePcb = (text: string, name: string): string => {
 // Where a field ergogen names (e.g. "pcbs.left.outlines.edge.outline") is written: the deepest key of it the text has,
 // following dotted keys (rows.row4.skip: …) too. Line and column count from 1, as editors do.
 export const locateField = (text: string, field: string): { line: number, column: number, found: string } | null => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     if (doc.errors.length || !field) return null;
     const segments = field.split('.');
     let node: unknown = doc.contents;
@@ -1002,7 +1015,7 @@ export const addZone = (text: string, name: string, after: string, ref: string, 
 
 // Deletes points.zones.<zone>, unless it is the only one
 export const deleteZone = (text: string, zone: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     const zones = doc.getIn(['points', 'zones'], true);
     if (isBlockMap(zones) && zones.items.length < 2) throw new Error(`${zone} is the only zone`);
     return deleteEntry(text, ['points', 'zones'], zone);
@@ -1021,7 +1034,7 @@ export const deleteMirror = (text: string): string => deleteEntry(text, ['points
 export type UnitEntry = { name: string, section: 'units' | 'variables', raw: string, site: EditSite | string, comment: string };
 
 export const unitEntries = (text: string): UnitEntry[] => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     if (doc.errors.length) return [];
     return (['units', 'variables'] as const).flatMap(section => {
         const map = doc.get(section, true);
@@ -1055,11 +1068,10 @@ export const unitMentions = (text: string, name: string): string[] => {
 
 // Deletes units.<name> (or variables.<name>) with the comment lines right above it
 export const deleteUnit = (text: string, section: 'units' | 'variables', name: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const map = doc.get(section, true);
     const pairs = isBlockMap(map) ? map.items as Pair[] : [];
-    const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === name);
+    const index = keyIndex(pairs, name);
     if (index < 0) throw new Error(`there is no ${section}.${name}`);
     const range = itemLines(text, pairs[index], pairs[index + 1]);
     return removeRanges(text, [{start: withComments(text, range.start), end: range.end}]);
@@ -1086,8 +1098,7 @@ const partItemLines = (part: AssemblyPart) => [
 
 // Adds a part at the end of assemblies.<assembly>.parts, starting the list when the assembly has none
 export const addAssemblyPart = (text: string, assembly: string, part: AssemblyPart): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const parts = doc.getIn(['assemblies', assembly, 'parts'], true);
     if (parts instanceof YAMLSeq && parts.type === 'SEQ' && parts.items.length) return appendListItem(text, ['assemblies', assembly, 'parts'], partItemLines(part));
     const lines = partItemLines(part).map((line, i) => (i ? '  ' : '- ') + line);
@@ -1118,14 +1129,13 @@ const withComments = (text: string, start: number) => {
 // Adds <name> with the given lines (relative to the name's indentation) to the map at path, right before or
 // after its entry <beside>, in the map's order
 export const insertEntry = (text: string, path: string[], name: string, lines: string[], beside: string, after: boolean): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     if (!/^[A-Za-z_][\w-]*$/.test(name)) throw new Error(`"${name}" can't be a name here: use letters, digits, _ or -`);
     const map = doc.getIn(path, true);
     if (!isBlockMap(map)) throw new Error(`${path.join('.')} is not a plain map`);
     if (findPair(map, name)) throw new Error(`there already is a ${path.join('.')}.${name}`);
     const pairs = map.items as Pair[];
-    const index = pairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === beside);
+    const index = keyIndex(pairs, beside);
     if (index < 0) throw new Error(`${path.join('.')} has no ${beside}`);
     if (after && index === pairs.length - 1) return appendEntry(text, path, name, lines);
     const keyStart = (pairs[after ? index + 1 : index].key as Scalar).range?.[0];
@@ -1145,7 +1155,7 @@ export const nextName = (names: string[], prefix: string) => {
 
 // Deletes points.zones.<zone>.columns.<col>
 export const deleteColumn = (text: string, zone: string, col: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
+    const doc = parse(text);
     const columns = doc.getIn(['points', 'zones', zone, 'columns'], true);
     if (isBlockMap(columns) && columns.items.length < 2) throw new Error(`${col} is the only column of ${zone}`);
     return deleteEntry(text, ['points', 'zones', zone, 'columns'], col);
@@ -1154,12 +1164,11 @@ export const deleteColumn = (text: string, zone: string, col: string): string =>
 // Deletes points.zones.<zone>.rows.<row>, and what the zone's columns set for that row (rows.<row>.skip: …,
 // or <row> in their rows map)
 export const deleteRow = (text: string, zone: string, row: string): string => {
-    const doc = parseDocument(text, {keepCstNodes: true});
-    if (doc.errors.length) throw new Error('the config has YAML errors');
+    const doc = editable(text);
     const rows = doc.getIn(['points', 'zones', zone, 'rows'], true);
     if (!isBlockMap(rows)) throw new Error(`points.zones.${zone}.rows is not a plain map`);
     const rowPairs = rows.items as Pair[];
-    const index = rowPairs.findIndex(pair => pair.key instanceof Scalar && String(pair.key.value) === row);
+    const index = keyIndex(rowPairs, row);
     if (index < 0) throw new Error(`${zone} has no row ${row}`);
     if (rowPairs.length < 2) throw new Error(`${row} is the only row of ${zone}`);
     const ranges: Range[] = [itemLines(text, rowPairs[index], rowPairs[index + 1])];
@@ -1181,8 +1190,7 @@ export const deleteRow = (text: string, zone: string, row: string): string => {
             }
         });
     }
-    const shared = ranges.flatMap(range => anchorsUsedElsewhere(text, range));
-    if (shared.length) throw new Error(`it defines ${shared.map(a => `&${a}`).join(', ')}, which other parts of the config still use`);
+    keepAnchorsInUse(text, ranges);
     return removeRanges(text, ranges);
 };
 
