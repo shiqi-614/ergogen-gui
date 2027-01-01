@@ -1,6 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import styled from "styled-components";
-import yaml from "js-yaml";
 import {Actions, AddMenu, Button, CardHead, CardShell, Field, Gap, Tip, colors} from "../../ui";
 import {ConfirmDelete} from "../DeleteItem";
 import {Messages, useT} from "../../i18n";
@@ -9,6 +8,7 @@ import {
     findPartSites, findShift, insertPolygonPoint, isPlainNumber, moveListItem, nextName, outlineReferences, removePolygonPoint,
 } from "../../utils/layoutEdit";
 import {messageOf} from "../../utils/messageOf";
+import {useParsedConfig} from "../../utils/useParsedConfig";
 
 const OPERATIONS = ['add', 'subtract', 'intersect', 'stack'];
 const JOINTS = ['round', 'pointy', 'beveled'];
@@ -282,21 +282,10 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
     const found = useMemo(() => findPartSites(text, outline), [text, outline]);
     // $params, $extends and $args are no parts: they make it a template, or an outline filled in from one
     const parts = typeof found === 'string' ? found : found.filter(part => !String(part.key).startsWith('$'));
+    const config = useParsedConfig(text);
     // the parts as the config has them, for what each is
-    const written = useMemo(() => {
-        try {
-            return (yaml.load(text) as any)?.outlines?.[outline] ?? {};
-        } catch (e: unknown) {
-            return {};
-        }
-    }, [text, outline]);
-    const all = useMemo(() => {
-        try {
-            return (yaml.load(text) as any)?.outlines ?? {};
-        } catch (e: unknown) {
-            return {};
-        }
-    }, [text]);
+    const written = config?.outlines?.[outline] ?? {};
+    const all = config?.outlines ?? {};
     // the outlines an outline part can be made of: every other one
     const others = Object.keys(all).filter(name => name !== outline);
     // a template ($params), and the outlines filled in from it; or the template this one is filled in from ($args)
