@@ -1,8 +1,8 @@
 import {useEffect, useMemo, useState} from "react";
 import styled from "styled-components";
 import {Actions, AddMenu, Button, CardHead, CardShell, Field, Gap, Status, Tip, colors} from "../ui";
-import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
+import {useParsedConfig} from "../utils/useParsedConfig";
 import {EditSite, appendListItem, applyEdits, deleteListItem, findItemSites, moveListItem} from "../utils/layoutEdit";
 import {useT} from "../i18n";
 import {messageOf} from "../utils/messageOf";
@@ -106,13 +106,7 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
     const lit = hover ?? open;
     useEffect(() => onLight(folded ? null : lit), [lit, folded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const config = useMemo(() => {
-        try {
-            return yaml.load(text) as any;
-        } catch (e: unknown) {
-            return null;
-        }
-    }, [text]);
+    const config = useParsedConfig(text);
     // a mirrored case is made of the case it mirrors
     const source: string = config?.cases?.[caseName]?.mirror?.from ?? caseName;
     const path = ['cases', source];

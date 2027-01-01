@@ -1,6 +1,6 @@
-import {useMemo, useState} from "react";
-import yaml from "js-yaml";
+import {useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
+import {useParsedConfig} from "../utils/useParsedConfig";
 import {Button, Dialog, Field} from "../ui";
 import {appendEntry, caseLines, insertIntoStack, isName, mirrorCaseLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
@@ -29,13 +29,7 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
     const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
-    const config = useMemo(() => {
-        try {
-            return yaml.load(text) as any;
-        } catch (e: unknown) {
-            return null;
-        }
-    }, [text]);
+    const config = useParsedConfig(text);
     const cases = Object.entries(config?.cases ?? {}) as [string, any][];
     // cases with parts of their own, to copy; the mirrored ones are made of those
     const ownCases = cases.filter(([, c]) => !c?.mirror).map(([n]) => n);

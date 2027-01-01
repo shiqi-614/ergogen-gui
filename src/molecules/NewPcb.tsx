@@ -1,6 +1,6 @@
-import {useMemo, useState} from "react";
-import yaml from "js-yaml";
+import {useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
+import {useParsedConfig} from "../utils/useParsedConfig";
 import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
 import {appendEntry, entryLines, isName, mirrorCaseLines} from "../utils/layoutEdit";
@@ -21,13 +21,7 @@ const NewPcb = ({onCreated, onCancel}: Props): JSX.Element | null => {
     const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
-    const config = useMemo(() => {
-        try {
-            return yaml.load(text) as any;
-        } catch (e: unknown) {
-            return null;
-        }
-    }, [text]);
+    const config = useParsedConfig(text);
     const pcbs = Object.entries(config?.pcbs ?? {}) as [string, any][];
     // pcbs with footprints of their own, to copy; the mirrored ones are made of those
     const ownPcbs = pcbs.filter(([, p]) => !p?.mirror).map(([n]) => n);

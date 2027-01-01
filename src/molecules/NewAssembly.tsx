@@ -1,6 +1,6 @@
-import {useMemo, useState} from "react";
-import yaml from "js-yaml";
+import {useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
+import {useParsedConfig} from "../utils/useParsedConfig";
 import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
 import {AssemblyPart, appendEntry, assemblyLines, isName} from "../utils/layoutEdit";
@@ -22,13 +22,7 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
     const t = useT();
     const configContext = useConfigContext();
     const text = configContext?.configInput ?? '';
-    const config = useMemo(() => {
-        try {
-            return yaml.load(text) as any;
-        } catch (e: unknown) {
-            return null;
-        }
-    }, [text]);
+    const config = useParsedConfig(text);
     const pcbs = Object.entries(config?.pcbs ?? {}) as [string, any][];
     const cases = Object.entries(config?.cases ?? {}) as [string, any][];
     const assemblies = Object.values(config?.assemblies ?? {}) as any[];

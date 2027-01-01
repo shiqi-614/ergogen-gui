@@ -1,6 +1,6 @@
-import {useMemo, useState} from "react";
-import yaml from "js-yaml";
+import {useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
+import {useParsedConfig} from "../utils/useParsedConfig";
 import {Button, Dialog, Field} from "../ui";
 import {isName} from "../utils/layoutEdit";
 import {useT} from "../i18n";
@@ -23,13 +23,7 @@ const NewOutline = ({onCreate, onCancel}: Props): JSX.Element | null => {
     const configContext = useConfigContext();
     const t = useT();
     const text = configContext?.configInput ?? '';
-    const config = useMemo(() => {
-        try {
-            return yaml.load(text) as any;
-        } catch (e: unknown) {
-            return null;
-        }
-    }, [text]);
+    const config = useParsedConfig(text);
     const mirrors = Object.values((configContext?.results?.points ?? {}) as Record<string, any>).some(p => p?.meta?.mirrored);
     // a split board makes each half's pcb or case with "mirror: from:"; a unibody has both halves on one
     const looksSplit = ['pcbs', 'cases'].some(section =>
