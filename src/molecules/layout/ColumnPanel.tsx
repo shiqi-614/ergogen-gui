@@ -5,7 +5,7 @@ import {
     findAnchorShift, findChildValue, findKeySite, findRowSite, findSite, findValue, formatLength, insertEntry,
     isName, keyMentions, nextName, parseLength, splitShift,
 } from "../../utils/layoutEdit";
-import {Column, Meta, Site, Units, editableLength, format, netsOf} from "./geometry";
+import {Column, Meta, Site, Units, columnSites, editableLength, format, netsOf} from "./geometry";
 import {NET_COLORS} from "./styles";
 import styled from "styled-components";
 import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Chips, Field, Gap, Section, Status} from "../../ui";
@@ -64,14 +64,8 @@ const Swatch = styled.span<{ $color: string }>`
 
 const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, onFold, keysOf, onSelect, keyMeta, onTab, boardKeys = [], clashes = []}: PanelProps) => {
     const t = useT();
-    const sites = useMemo(
-        () => Object.fromEntries(ATTRS.map(attr => [attr, findSite(text, column.zone, column.col, attr)])) as Record<Attr, Site>,
-        [text, column.zone, column.col]
-    );
-    const nextSites = useMemo(
-        () => next && Object.fromEntries(ATTRS.map(attr => [attr, findSite(text, column.zone, next.col, attr)])) as Record<Attr, Site>,
-        [text, column.zone, next]
-    );
+    const sites = useMemo(() => columnSites(text, column.zone, column.col), [text, column.zone, column.col]);
+    const nextSites = useMemo(() => next && columnSites(text, column.zone, next.col), [text, column.zone, next]);
     const anchor = useMemo(() => findAnchorShift(text, column.zone), [text, column.zone]);
     const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
     useEffect(() => setDrafts({}), [text, column.zone, column.col]);

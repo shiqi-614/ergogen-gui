@@ -1,7 +1,7 @@
 // What the layout editor's parts share: the keys ergogen places and how a drag moves them before
 // ergogen recomputes them, where a column is anchored, and the points-only ergogen run itself
 import yaml from "js-yaml";
-import {EditSite, Length, Net, parseLength} from "../../utils/layoutEdit";
+import {ATTRS, Attr, EditSite, Length, Net, findSite, parseLength} from "../../utils/layoutEdit";
 import {format, rotate, round} from "../../utils/keyFrame";
 
 export {format, rotate, round};
@@ -169,6 +169,10 @@ export const columnFrame = (keys: Point[], rows: string[]): Frame | null => {
     const top = Math.max(...keys.map(k => (k.x - pivot.x) * along.x + (k.y - pivot.y) * along.y + k.meta.height / 2));
     return {pivot, theta, top};
 };
+
+// where the config sets a column's stagger, spread and splay, or why it can't be set (findSite)
+export const columnSites = (text: string, zone: string, col: string) =>
+    Object.fromEntries(ATTRS.map(attr => [attr, findSite(text, zone, col, attr)])) as Record<Attr, Site>;
 
 export const editableLength = (site: Site | undefined, units: Units): { site: EditSite, like: Length | null } | string => {
     if (site === undefined) return 'unknown column';

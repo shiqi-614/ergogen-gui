@@ -2,13 +2,13 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useConfigContext} from "../context/ConfigContext";
 import {Messages, useT} from "../i18n";
 import {
-    ATTRS, Attr, Length, addOutline, appendOutline, findAnchorShift, findShift, findSite, findKeySite,
+    Length, addOutline, appendOutline, findAnchorShift, findShift, findSite, findKeySite,
     insertPolygonPoint, isName, isPlainNumber, splitShift, parseLength, plateLines, removePolygonPoint,
 } from "../utils/layoutEdit";
 import {OutlineHandle, Polygon, keyHull, nearMisses, outlineHandles} from "../utils/outlineGeometry";
 import {
-    Column, Frame, Point, Points, Side, Site, Transform, Units, Vec, View,
-    columnFrame, columnOrder, computePoints, evaluator, fitView, netMarks, place, radians, rotate, rowOrder, sameColumn,
+    Column, Frame, Point, Points, Side, Transform, Units, Vec, View,
+    columnFrame, columnOrder, columnSites, computePoints, evaluator, fitView, netMarks, place, radians, rotate, rowOrder, sameColumn,
     sideOf, signOf,
 } from "./layout/geometry";
 import {
@@ -215,8 +215,6 @@ const LayoutEditor = (): JSX.Element | null => {
         const column = {zone: p.meta.zone.name, col: p.meta.col.name};
         const order = columnOrder(lastConfig.current, column.zone);
         const from = Math.max(order.indexOf(column.col), 0);
-        const sitesOf = (col: string) =>
-            Object.fromEntries(ATTRS.map(attr => [attr, findSite(configInput, column.zone, col, attr)])) as Record<Attr, Site>;
         const nextCol = order[from + 1];
         const nextKey = nextCol && Object.values(points ?? {}).find(q => sameColumn(q, {zone: column.zone, col: nextCol}));
         const sign = signOf(p);
@@ -232,11 +230,11 @@ const LayoutEditor = (): JSX.Element | null => {
             own: zoneKeys(column.zone, i => i === from),
             withRest: zoneKeys(column.zone, i => i >= from),
             base: {stagger: p.meta.stagger, spread: p.meta.spread, splay: p.meta.splay},
-            sites: sitesOf(column.col),
+            sites: columnSites(configInput, column.zone, column.col),
             next: nextKey ? {
                 col: nextCol,
                 base: {stagger: nextKey.meta.stagger, spread: nextKey.meta.spread, splay: nextKey.meta.splay},
-                sites: sitesOf(nextCol),
+                sites: columnSites(configInput, column.zone, nextCol),
             } : undefined,
         };
     };
