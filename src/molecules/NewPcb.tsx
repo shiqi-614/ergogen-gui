@@ -5,6 +5,7 @@ import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
 import {appendEntry, entryLines, mirrorCaseLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // A new pcb (pcbs.<name>), from the "+" on the project list's PCBs: a copy of another pcb (its outlines,
 // footprints and modules), or an empty board whose edge is an outline; on a split board with a mirrored pcb for
@@ -54,7 +55,7 @@ const NewPcb = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`pcbs.${name}.preview.kicad_pcb`);
         } catch (err: unknown) {
-            setNote(t.project.newPcb.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.newPcb.cantAdd(t.reason(messageOf(err))));
         }
     };
 

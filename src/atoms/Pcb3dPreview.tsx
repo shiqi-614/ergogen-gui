@@ -16,6 +16,7 @@ import {exportGlb, InstanceNames} from "../utils/pcb3d/exportGlb";
 import {mm, StackEdit} from "../utils/assemblyEdit";
 import {saveFile} from "../utils/saveFile";
 import {Messages, Msg, useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // a case part stacked with the board, as config.assemblies says (z: its bottom's height)
 export type StackedPart = { name: string, z: number, height: number, stl: Blob };
@@ -271,8 +272,6 @@ const listed = (references: string[], t: Messages) => {
     const sorted = references.slice().sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
     return sorted.length <= 4 ? sorted.join(', ') : t.view3d.listed(sorted.slice(0, 3).join(', '), sorted.length - 3);
 };
-
-const messageOf = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 // at most this many models download and convert at once
 const PARALLEL = 4;
@@ -801,7 +800,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
             mark(v, hit);
             setCheck({state: 'done', found: summarize(collisions)});
         } catch (e) {
-            setCheck({state: 'failed', why: e instanceof Error ? e.message : String(e)});
+            setCheck({state: 'failed', why: messageOf(e)});
         } finally {
             made.forEach(m => m.delete());
         }
@@ -860,7 +859,7 @@ const Pcb3dPreview = ({pcb, board, stack, onSave, partsTab, stackCases}: Props):
             mark(v, hit);
             setCheck({state: 'done', found: summarize([...collisions, ...findLayerCollisions(slabs)])});
         } catch (e) {
-            setCheck({state: 'failed', why: e instanceof Error ? e.message : String(e)});
+            setCheck({state: 'failed', why: messageOf(e)});
         } finally {
             made.forEach(m => m.delete());
         }

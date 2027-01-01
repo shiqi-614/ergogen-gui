@@ -5,6 +5,7 @@ import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {EditSite, addAssemblyPart, applyEdits, deleteListItem, findItemSites} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // The other 3D models of an assembly (assemblies.<name>.parts), in its 3D view: a line each, to set its name, its
 // model, where it goes (at_module: the module of the pcb it sits at; or where: an anchor) and how high (z), to delete
@@ -89,7 +90,7 @@ const AssemblyParts = ({assembly, embedded = false}: Props): JSX.Element | null 
             configContext.setConfigInput(make());
             setNote(t.parts.placedAgain(message));
         } catch (err: unknown) {
-            setNote(t.parts.cantDo(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.parts.cantDo(t.reason(messageOf(err))));
         }
     };
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;

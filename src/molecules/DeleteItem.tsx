@@ -3,6 +3,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {caseReferences, deleteCase, deleteEntry, deleteOutline, deletePcb, outlineReferences, pcbReferences} from "../utils/layoutEdit";
 import {Msg, useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // Deleting an outline, a pcb, a case or an assembly, from its row in the project list: what goes with it, and a
 // dialog to say yes to first. The editor's undo brings it all back.
@@ -52,7 +53,7 @@ export const ConfirmDelete = ({kind, name, onDone}: Props): JSX.Element | null =
             configContext.setConfigInput(apply());
             onDone(true);
         } catch (err: unknown) {
-            setNote(t.project.confirmDelete.cantDelete(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.confirmDelete.cantDelete(t.reason(messageOf(err))));
         }
     };
     return (

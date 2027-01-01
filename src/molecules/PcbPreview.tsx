@@ -9,6 +9,7 @@ import {StackEdit, writeStack} from "../utils/assemblyEdit";
 import {applyEdits, findValue, insertIntoStack, moveInStack, removeFromStack} from "../utils/layoutEdit";
 import yaml from "js-yaml";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 type Props = {
     pcb: string,
@@ -68,7 +69,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
         try {
             configContext.setConfigInput(writeStack(configContext.configInput, stack.name, edit));
         } catch (e) {
-            window.alert(t.view3d.cantWriteStack(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.view3d.cantWriteStack(t.reason(messageOf(e))));
         }
     };
     // the cases this assembly's stack can take: the config's, less those in it
@@ -84,7 +85,7 @@ const PcbPreview = ({pcb, board, initialView, assembly}: Props): JSX.Element => 
         try {
             configContext.setConfigInput(change(configContext.configInput));
         } catch (e) {
-            window.alert(t.view3d.cantChangeStack(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.view3d.cantChangeStack(t.reason(messageOf(e))));
         }
     };
     const stackCases = stack ? {

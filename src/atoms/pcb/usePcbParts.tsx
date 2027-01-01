@@ -10,6 +10,7 @@ import {Placed, pcbPartHandles} from "../../utils/outlineGeometry";
 import {Instance, Shape, area, footprintInstances, moduleBoxes, movedShape, partPlacer} from "../../utils/pcbGeometry";
 import {frameOf, fromFrame, nearestKey, shiftFrom, toFrame} from "../../utils/keyFrame";
 import {useT} from "../../i18n";
+import {messageOf} from "../../utils/messageOf";
 
 // Edits a pcb's parts on its KiCanvas preview. Modules are boxed around their footprints: drag one to
 // move it (its where.shift), × deletes it, a new one is placed with a click. Footprints are picked by
@@ -209,7 +210,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
         configContext.setConfigInput(next);
         setNote(words.pcb.updating(message));
     };
-    const fail = (what: string, err: unknown) => setNote(words.cant(what, words.reason(err instanceof Error ? err.message : String(err))));
+    const fail = (what: string, err: unknown) => setNote(words.cant(what, words.reason(messageOf(err))));
     const entryPath = (section: string, name: string) => ['pcbs', source, section, name];
 
     // the GitHub files parts of a section are made of, from every pcb, to pick a new one from

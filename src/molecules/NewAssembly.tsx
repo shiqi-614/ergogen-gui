@@ -5,6 +5,7 @@ import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
 import {AssemblyPart, appendEntry, assemblyLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // A new assembly (assemblies.<name>), from the "+" on the project list's Assemblies: a board and the cases
 // stacked around it, from the bottom up, the board's top level with one of them; on a split board with the same
@@ -77,7 +78,7 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`assemblies.${name}`);
         } catch (err: unknown) {
-            setNote(t.project.newAssembly.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.newAssembly.cantAdd(t.reason(messageOf(err))));
         }
     };
 

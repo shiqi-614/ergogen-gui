@@ -5,6 +5,7 @@ import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {EditSite, appendListItem, applyEdits, deleteListItem, findItemSites, moveListItem} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // The parts of one case (cases.<name>), in its preview: a line each, in order, saying what it does (+ add,
 // − subtract, ∩ intersect), what it is made from, how thick it is and how many outlines or footprints it matched.
@@ -131,7 +132,7 @@ const CaseParts = ({caseName, made, onLight}: Props): JSX.Element | null => {
         configContext.setConfigInput(next);
         setNote(t.parts.remade(message));
     };
-    const fail = (what: string, err: unknown) => setNote(t.cant(what, t.reason(err instanceof Error ? err.message : String(err))));
+    const fail = (what: string, err: unknown) => setNote(t.cant(what, t.reason(messageOf(err))));
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
 
     const set = (index: number, attr: Attr, value: string) => {

@@ -4,6 +4,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {appendEntry, caseLines, insertIntoStack, mirrorCaseLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // A new case (cases.<name>), from the "+" on the project list's Cases: a copy of another case's parts, or an
 // outline extruded; on a split board with a mirrored case for the other half too; and put into an assembly's
@@ -85,7 +86,7 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
             configContext.setConfigInput(next);
             onCreated(`cases.${name}.stl`);
         } catch (err: unknown) {
-            setNote(t.project.newCase.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.newCase.cantAdd(t.reason(messageOf(err))));
         }
     };
 

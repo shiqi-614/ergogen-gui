@@ -1,5 +1,6 @@
 import {parseDocument} from "yaml";
 import {Alias, Node, Pair, Scalar, YAMLMap, YAMLSeq} from "yaml/types";
+import {messageOf} from "./messageOf";
 
 // Column attributes the layout editor can change
 export type Attr = 'stagger' | 'spread' | 'splay';
@@ -456,7 +457,7 @@ export const appendOutline = (text: string, name: string, lines: string[]): stri
     try {
         return appendEntry(text, ['outlines'], name, lines);
     } catch (e: unknown) {
-        throw new Error(String(e instanceof Error ? e.message : e).replace(/^there already is a outlines\./, 'there already is an outline called '));
+        throw new Error(messageOf(e).replace(/^there already is a outlines\./, 'there already is an outline called '));
     }
 };
 
@@ -801,7 +802,7 @@ export const caseLines = (text: string, name: string): string[] => {
     try {
         return entryLines(text, 'cases', name);
     } catch (e: unknown) {
-        throw new Error(String(e instanceof Error ? e.message : e).replace(/^there is no cases\./, 'there is no case called '));
+        throw new Error(messageOf(e).replace(/^there is no cases\./, 'there is no case called '));
     }
 };
 

@@ -22,6 +22,7 @@ import ErrorBoundary from "../atoms/ErrorBoundary";
 import NewOutline, {OutlineRequest} from "./NewOutline";
 import {Drag, HandleAt, HandleDrag, stepDrag} from "./layout/drags";
 import {Cursor, Drawing, placeNear as placeNearKey, pointAt as snapDrawnPoint} from "./layout/drawing";
+import {messageOf} from "../utils/messageOf";
 
 
 // six decimals: enough for a snapped point to stay exactly in line, and short for round ones
@@ -388,7 +389,7 @@ const LayoutEditor = (): JSX.Element | null => {
             setChosenPoint([...list, index + 1].join('.'));
             setHint(t.layout.addedPoint(polygon.id));
         } catch (err: unknown) {
-            setHint(t.layout.cantAddPoint(t.reason(err instanceof Error ? err.message : String(err))));
+            setHint(t.layout.cantAddPoint(t.reason(messageOf(err))));
         }
     };
 
@@ -404,7 +405,7 @@ const LayoutEditor = (): JSX.Element | null => {
             configContext.setConfigInput(removePolygonPoint(configInput, handle.path.slice(0, -1), handle.index));
             setHint(t.layout.removed(handle.label));
         } catch (err: unknown) {
-            setHint(t.layout.cantRemove(handle.label, t.reason(err instanceof Error ? err.message : String(err))));
+            setHint(t.layout.cantRemove(handle.label, t.reason(messageOf(err))));
         }
         setChosenPoint(null);
         return true;

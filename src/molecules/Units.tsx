@@ -5,6 +5,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field, colors, fontSize, radius} from "../ui";
 import {appendEntry, applyEdits, deleteUnit, isPlainNumber, nudge, unitEntries, unitMentions} from "../utils/layoutEdit";
 import {useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 // The config's units and variables, at the top of the project list: what each is written as, what an expression comes to
 // and how often the config uses it. A changed value is written as typed and everything made again, so the preview
@@ -128,7 +129,7 @@ export const UnitList = (): JSX.Element | null => {
         try {
             configContext.setConfigInput(deleteUnit(text, section, name));
         } catch (err: unknown) {
-            setNote(t.project.units.cantDelete(name, t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.units.cantDelete(name, t.reason(messageOf(err))));
         }
     };
 
@@ -190,7 +191,7 @@ export const NewUnit = ({onClose}: NewProps): JSX.Element | null => {
             configContext.setConfigInput(appendEntry(configContext.configInput ?? '', ['units'], n, [], v));
             onClose();
         } catch (err: unknown) {
-            setNote(t.project.newUnit.cantAdd(t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.project.newUnit.cantAdd(t.reason(messageOf(err))));
         }
     };
     return (

@@ -11,6 +11,7 @@ import styled from "styled-components";
 import {About, Actions, Button, CardHead, CardShell, CardTabs, Check, Chips, Field, Gap, Section, Status} from "../../ui";
 import {Dialog} from "../../ui";
 import {useT} from "../../i18n";
+import {messageOf} from "../../utils/messageOf";
 
 const UNITS: Record<Attr, string> = {stagger: 'mm', spread: 'mm', splay: '°'};
 
@@ -133,7 +134,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
             onCommit(make());
             then();
         } catch (err: unknown) {
-            setNote(t.cant(what, t.reason(err instanceof Error ? err.message : String(err))));
+            setNote(t.cant(what, t.reason(messageOf(err))));
         }
     };
     // a new column to the right of this one on the screen, or the left (the other way round on the mirrored

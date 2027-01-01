@@ -8,6 +8,7 @@ import {
     EditSite, PartAttr, appendEntry, appendListItem, applyEdits, deleteOutline, deleteOutlinePart, findLineValue, findListValues,
     findPartSites, findShift, insertPolygonPoint, isPlainNumber, moveListItem, nextName, outlineReferences, removePolygonPoint,
 } from "../../utils/layoutEdit";
+import {messageOf} from "../../utils/messageOf";
 
 const OPERATIONS = ['add', 'subtract', 'intersect', 'stack'];
 const JOINTS = ['round', 'pointy', 'beveled'];
@@ -285,7 +286,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
             commitText(deleteOutline(flush(latest.current), outline, true));
             onDeleted(outline);
         } catch (e: unknown) {
-            window.alert(t.outline.cantDelete(outline, t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantDelete(outline, t.reason(messageOf(e))));
         }
     };
 
@@ -295,7 +296,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         try {
             commitText(deleteOutlinePart(flush(latest.current), outline, key));
         } catch (e: unknown) {
-            window.alert(t.outline.cantDeletePart(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantDeletePart(t.reason(messageOf(e))));
         }
     };
 
@@ -318,7 +319,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
             commitText(Array.isArray(written) ? appendListItem(base, ['outlines', outline], lines)
                 : appendEntry(base, ['outlines', outline], nextName(Object.keys(written ?? {}), 'part'), lines));
         } catch (e: unknown) {
-            window.alert(t.outline.cantAddPart(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantAddPart(t.reason(messageOf(e))));
         }
     };
     // a part up or down the list (the order is how they join: each one's operation applies to those before it)
@@ -326,7 +327,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         try {
             commitText(moveListItem(flush(latest.current), ['outlines', outline], index, delta));
         } catch (e: unknown) {
-            window.alert(t.outline.cantMovePart(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantMovePart(t.reason(messageOf(e))));
         }
     };
 
@@ -439,14 +440,14 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         try {
             commitText(insertPolygonPoint(base, pointsPath(key), points.length, {ref: ref.raw ?? '', shift: [moved, last.raw[1] ?? '0']}));
         } catch (e: unknown) {
-            window.alert(t.outline.cantAddPoint(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantAddPoint(t.reason(messageOf(e))));
         }
     };
     const removePoint = (key: string | number, index: number) => {
         try {
             commitText(removePolygonPoint(flush(latest.current), pointsPath(key), index));
         } catch (e: unknown) {
-            window.alert(t.outline.cantDeletePoint(t.reason(e instanceof Error ? e.message : String(e))));
+            window.alert(t.outline.cantDeletePoint(t.reason(messageOf(e))));
         }
     };
 

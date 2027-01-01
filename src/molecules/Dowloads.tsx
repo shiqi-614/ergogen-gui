@@ -15,6 +15,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {useContext, useEffect, useRef, useState} from "react";
 import {TabContext} from "../organisms/Tabs";
 import {Messages, useT} from "../i18n";
+import {messageOf} from "../utils/messageOf";
 
 
 const DownloadsContainer = styled.div`
@@ -165,7 +166,7 @@ const Downloads = ({setPreview, label, previewKey}: Props) => {
         say(first);
         new Promise(drawn => requestAnimationFrame(() => setTimeout(drawn)))
             .then(() => make(say))
-            .catch((e: unknown) => window.alert(t.project.cannotDownload(row, t.reason(String(e instanceof Error ? e.message : e)))))
+            .catch((e: unknown) => window.alert(t.project.cannotDownload(row, t.reason(messageOf(e)))))
             .finally(() => setBusy(b => Object.fromEntries(Object.entries(b).filter(([name]) => name !== row))));
     };
     // what the config has, for the items a run may leave out
