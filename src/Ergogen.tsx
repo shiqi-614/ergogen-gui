@@ -201,6 +201,35 @@ const DownloadsPane = styled.div`
     overflow-y: auto;
 `;
 
+// The config editor, hidden down to a strip at the left, as the page starts: the preview has the room until ▸ Config, or
+// a jump to an error's line, shows it. It hides again once the pointer has left it (leave; stay while it is on it, and
+// on the strip between it and the preview, which a drag widens it by), unless it is pinned. openSizes: the split's
+// sizes it goes back to.
+const useAutoHide = () => {
+    const [editorHidden, setEditorHidden] = useState(true);
+    const [openSizes, setOpenSizes] = useState([30, 70]);
+    // the strip's listeners are bound once, with the first render's state, so they cannot see the pin: it overrides
+    // what they set instead
+    const [pinned, setPinned] = useState(false);
+    const hidden = editorHidden && !pinned;
+    const hideTimer = useRef<number>();
+    const dragging = useRef(false);
+    const stay = () => window.clearTimeout(hideTimer.current);
+    const leave = () => {
+        stay();
+        if (!dragging.current) hideTimer.current = window.setTimeout(() => setEditorHidden(true), 300);
+    };
+    useEffect(() => stay, []);
+    useEffect(() => {
+        setShowConfigEditor(() => setEditorHidden(false));
+        return () => setShowConfigEditor(null);
+    }, []);
+    const dragStart = () => { dragging.current = true; stay(); };
+    // dragging the strip out shows the editor again, at the width it is dragged to
+    const dragEnd = (sizes: number[]) => { dragging.current = false; setEditorHidden(false); setOpenSizes(sizes); };
+    return {hidden, openSizes, pinned, setPinned, setEditorHidden, stay, leave, dragStart, dragEnd};
+};
+
 const Ergogen = () => {
     const [previewKey, setPreviewKey] = useState("demo.svg");
     const [selectedOption, setSelectedOption] = useState<ConfigOption|null>(ErgoCai);
@@ -226,27 +255,7 @@ const Ergogen = () => {
         if (!hasPreview(configInput, previewKey)) setPreviewKey('demo.svg');
     }, [configInput, previewKey]);
 
-    // the config editor, hidden down to a strip at the left, as the page starts: the preview has the room until ▸
-    // Config, or a jump to an error's line, shows it. It hides again once the pointer has left it (and the strip
-    // between it and the preview, which a drag widens it by), unless it is pinned. The split's sizes it goes back to
-    const [editorHidden, setEditorHidden] = useState(true);
-    const [openSizes, setOpenSizes] = useState([30, 70]);
-    // the strip's listeners are bound once, with the first render's state, so they cannot see the pin: it overrides
-    // what they set instead
-    const [pinned, setPinned] = useState(false);
-    const hidden = editorHidden && !pinned;
-    const hideTimer = useRef<number>();
-    const dragging = useRef(false);
-    const stay = () => window.clearTimeout(hideTimer.current);
-    const leave = () => {
-        stay();
-        if (!dragging.current) hideTimer.current = window.setTimeout(() => setEditorHidden(true), 300);
-    };
-    useEffect(() => stay, []);
-    useEffect(() => {
-        setShowConfigEditor(() => setEditorHidden(false));
-        return () => setShowConfigEditor(null);
-    }, []);
+    const {hidden, openSizes, pinned, setPinned, setEditorHidden, stay, leave, dragStart, dragEnd} = useAutoHide();
 
     if (!configContext) return null;
 
@@ -292,9 +301,8 @@ const Ergogen = () => {
                     gutter.addEventListener('mouseleave', leave);
                     return gutter;
                 }}
-                onDragStart={() => { dragging.current = true; stay(); }}
-                // dragging the strip out shows the editor again, at the width it is dragged to
-                onDragEnd={(sizes: number[]) => { dragging.current = false; setEditorHidden(false); setOpenSizes(sizes); }}
+                onDragStart={dragStart}
+                onDragEnd={dragEnd}
             >
                 <LeftSplitPane onMouseEnter={stay} onMouseLeave={leave}>
                     {hidden && <ShowButton title={t.page.showEditor} onClick={() => setEditorHidden(false)}>{t.page.editor}</ShowButton>}
