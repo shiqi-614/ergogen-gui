@@ -306,13 +306,12 @@ const Ergogen = () => {
                             <GenerateButton
                               size={'medium'}
                               disabled={isProcessing}
-                              onClick={() => configContext?.processInput(
-                                configContext?.configInput,
-                                {
-                                    is_preview: false,
-                                    setProcessing: setIsProcessing
-                                }
-                              )}
+                              onClick={() => {
+                                configContext?.processInput(configContext?.configInput, {is_preview: false, setProcessing: setIsProcessing});
+                                // sent at the click: left to the debounce, a preview asked for within its 300 ms (typing on,
+                                // opening a case) would run in its place
+                                configContext?.processInput.flush();
+                              }}
                             >
                               {isProcessing ? t.page.processing : t.page.generate}
                             </GenerateButton>
