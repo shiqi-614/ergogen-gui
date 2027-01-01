@@ -451,9 +451,13 @@ export const appendEntry = (text: string, path: string[], name: string, lines: s
     return `${text}${ending}${path[0]}:\n${body}`;
 };
 
+// a name the page lets what it adds be called (an outline, a pcb, a case, a zone…): letters, digits, _ or -, the
+// first a letter or _
+export const isName = (name: string) => /^[A-Za-z_][\w-]*$/.test(name);
+
 // Adds outlines.<name> with the given parts
 export const appendOutline = (text: string, name: string, lines: string[]): string => {
-    if (!/^[A-Za-z_][\w-]*$/.test(name)) throw new Error(`"${name}" can't be an outline name`);
+    if (!isName(name)) throw new Error(`"${name}" can't be an outline name`);
     try {
         return appendEntry(text, ['outlines'], name, lines);
     } catch (e: unknown) {
@@ -1131,7 +1135,7 @@ const withComments = (text: string, start: number) => {
 // after its entry <beside>, in the map's order
 export const insertEntry = (text: string, path: string[], name: string, lines: string[], beside: string, after: boolean): string => {
     const doc = editable(text);
-    if (!/^[A-Za-z_][\w-]*$/.test(name)) throw new Error(`"${name}" can't be a name here: use letters, digits, _ or -`);
+    if (!isName(name)) throw new Error(`"${name}" can't be a name here: use letters, digits, _ or -`);
     const map = doc.getIn(path, true);
     if (!isBlockMap(map)) throw new Error(`${path.join('.')} is not a plain map`);
     if (findPair(map, name)) throw new Error(`there already is a ${path.join('.')}.${name}`);

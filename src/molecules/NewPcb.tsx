@@ -3,7 +3,7 @@ import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
-import {appendEntry, entryLines, mirrorCaseLines} from "../utils/layoutEdit";
+import {appendEntry, entryLines, isName, mirrorCaseLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
 import {messageOf} from "../utils/messageOf";
 
@@ -44,7 +44,7 @@ const NewPcb = ({onCreated, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const name = form.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.project.nameRule);
+        if (!isName(name)) return setNote(t.project.nameRule);
         if (config?.pcbs?.[name]) return setNote(t.project.newPcb.exists(name));
         if (form.mirror && (config?.pcbs?.[other] || other === name || !other)) return setNote(t.project.newPcb.mirrorName);
         if (form.start === 'empty' && !form.outline) return setNote(t.project.newPcb.noEdge);

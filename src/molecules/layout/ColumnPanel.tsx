@@ -3,7 +3,7 @@ import yaml from "js-yaml";
 import {
     ATTRS, Attr, Edit, KeyAttr, Net, addMirror, addZone, applyEdits, deleteColumn, deleteMirror, deleteRow, deleteZone,
     findAnchorShift, findChildValue, findKeySite, findRowSite, findSite, findValue, formatLength, insertEntry,
-    keyMentions, nextName, parseLength, splitShift,
+    isName, keyMentions, nextName, parseLength, splitShift,
 } from "../../utils/layoutEdit";
 import {Column, Meta, Site, Units, editableLength, format, netsOf} from "./geometry";
 import {NET_COLORS} from "./styles";
@@ -219,7 +219,7 @@ const ColumnPanel = ({column, text, units, effective, next, onCommit, folded, on
     const createZone = () => {
         if (!newZone) return;
         const name = newZone.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.column.zoneNameRule);
+        if (!isName(name)) return setNote(t.column.zoneNameRule);
         if (zone.zones.includes(name)) return setNote(t.column.zoneExists(name));
         // after the last zone, so it can start from any key
         tryWrite(t.column.what.addZone, () => addZone(text, name, zone.zones[zone.zones.length - 1], newZone.ref, [newZone.x.trim() || '0', newZone.y.trim() || '0']),

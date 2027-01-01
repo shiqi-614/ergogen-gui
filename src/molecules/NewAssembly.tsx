@@ -3,7 +3,7 @@ import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
 import {mirrorName} from "./NewCase";
-import {AssemblyPart, appendEntry, assemblyLines} from "../utils/layoutEdit";
+import {AssemblyPart, appendEntry, assemblyLines, isName} from "../utils/layoutEdit";
 import {useT} from "../i18n";
 import {messageOf} from "../utils/messageOf";
 
@@ -62,7 +62,7 @@ const NewAssembly = ({onCreated, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const name = form.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.project.nameRule);
+        if (!isName(name)) return setNote(t.project.nameRule);
         if (config?.assemblies?.[name]) return setNote(t.project.newAssembly.exists(name));
         if (!form.pcb) return setNote(t.project.newAssembly.noBoard);
         const mirror = form.mirror && canMirror;

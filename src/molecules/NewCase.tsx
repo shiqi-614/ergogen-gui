@@ -2,7 +2,7 @@ import {useMemo, useState} from "react";
 import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
-import {appendEntry, caseLines, insertIntoStack, mirrorCaseLines} from "../utils/layoutEdit";
+import {appendEntry, caseLines, insertIntoStack, isName, mirrorCaseLines} from "../utils/layoutEdit";
 import {useT} from "../i18n";
 import {messageOf} from "../utils/messageOf";
 
@@ -62,7 +62,7 @@ const NewCase = ({onCreated, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const name = form.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(t.project.nameRule);
+        if (!isName(name)) return setNote(t.project.nameRule);
         if (config?.cases?.[name]) return setNote(t.project.newCase.exists(name));
         if (form.mirror && (config?.cases?.[other] || other === name)) return setNote(t.project.newCase.exists(other));
         try {

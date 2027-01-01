@@ -2,6 +2,7 @@ import {useMemo, useState} from "react";
 import yaml from "js-yaml";
 import {useConfigContext} from "../context/ConfigContext";
 import {Button, Dialog, Field} from "../ui";
+import {isName} from "../utils/layoutEdit";
 import {useT} from "../i18n";
 
 // A new outline (outlines.<name>), from the "+" beside the layout editor's outline menu: a name and how it starts.
@@ -41,7 +42,7 @@ const NewOutline = ({onCreate, onCancel}: Props): JSX.Element | null => {
 
     const create = () => {
         const trimmed = name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(trimmed)) return setNote(t.project.nameRule);
+        if (!isName(trimmed)) return setNote(t.project.nameRule);
         if (config?.outlines?.[trimmed]) return setNote(t.layout.exists(trimmed));
         onCreate({name: trimmed, template, both: mirrors ? both ?? !looksSplit : true});
     };

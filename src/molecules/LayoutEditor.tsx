@@ -3,7 +3,7 @@ import {useConfigContext} from "../context/ConfigContext";
 import {Messages, useT} from "../i18n";
 import {
     ATTRS, Attr, Length, addOutline, appendOutline, findAnchorShift, findShift, findSite, findKeySite,
-    insertPolygonPoint, isPlainNumber, splitShift, parseLength, plateLines, removePolygonPoint,
+    insertPolygonPoint, isName, isPlainNumber, splitShift, parseLength, plateLines, removePolygonPoint,
 } from "../utils/layoutEdit";
 import {OutlineHandle, Polygon, keyHull, nearMisses, outlineHandles} from "../utils/outlineGeometry";
 import {
@@ -340,7 +340,7 @@ const LayoutEditor = (): JSX.Element | null => {
 
     const outlineNames = Object.keys(lastConfig.current?.outlines ?? {});
     const nameProblem = (name: string) =>
-        !/^[A-Za-z_][\w-]*$/.test(name) ? t.layout.nameRule
+        !isName(name) ? t.layout.nameRule
             : outlineNames.includes(name) ? t.layout.exists(name) : null;
 
     // a new outline: drawn point by point, or written from a template and opened

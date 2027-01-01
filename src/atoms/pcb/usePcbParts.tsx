@@ -4,7 +4,7 @@ import {Field} from "../../ui";
 import {useConfigContext} from "../../context/ConfigContext";
 import {
     AnchorShift, EditSite, addPcbOutline, appendEntry, pcbOutlines, applyEdits, deleteEntry, findChildShift, findChildValue, findShift, findValue,
-    findWhereList, isPlainNumber, keyFootprintLines, nudge, partLines,
+    findWhereList, isName, isPlainNumber, keyFootprintLines, nudge, partLines,
 } from "../../utils/layoutEdit";
 import {Placed, pcbPartHandles} from "../../utils/outlineGeometry";
 import {Instance, Shape, area, footprintInstances, moduleBoxes, movedShape, partPlacer} from "../../utils/pcbGeometry";
@@ -468,7 +468,7 @@ export const usePcbParts = (viewer: any, pcb: string) => {
     const startAdding = () => {
         if (!adding) return;
         const name = adding.name.trim();
-        if (!/^[A-Za-z_][\w-]*$/.test(name)) return setNote(words.project.nameRule);
+        if (!isName(name)) return setNote(words.project.nameRule);
         if (config()?.pcbs?.[source]?.[section(adding.tab)]?.[name]) return setNote(words.pcb.exists(`${section(adding.tab)}.${name}`));
         if (!adding.file.includes('|')) return setNote(words.pcb.pickFile);
         const [repo, file] = adding.file.split('|');
