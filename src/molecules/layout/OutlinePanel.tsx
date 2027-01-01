@@ -230,6 +230,53 @@ const PartHead = styled.div<{ first: boolean }>`
   }
 `;
 
+// A slider writes once it rests, so a drag is one edit (and one undo), not dozens. Every write goes onto the newest
+// text (latest), the waiting slider value first (flush), so neither undoes the other. write sets a part's setting: at
+// once, or with a delay once that many ms pass without another value from the same slider (a value from another one
+// writes the waiting one at once); commitText hands a text on, unless the panel already has it.
+const useDelayedWrite = (text: string, outline: string, onCommit: (text: string) => void) => {
+    const latest = useRef(text);
+    useEffect(() => { latest.current = text; }, [text]);
+    const timer = useRef<number>();
+    const pending = useRef<{ key: string | number, attr: PartAttr, value: string } | null>(null);
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+
+    const applyTo = (base: string, key: string | number, attr: PartAttr, value: string) => {
+        const site = (() => { const now = findPartSites(base, outline); return typeof now === 'string' ? undefined : now.find(p => p.key === key)?.sites[attr]; })();
+        return site && typeof site !== 'string' ? applyEdits(base, [{site, value}]) : base;
+    };
+    const flush = (base: string) => {
+        window.clearTimeout(timer.current);
+        const waiting = pending.current;
+        pending.current = null;
+        return waiting ? applyTo(base, waiting.key, waiting.attr, waiting.value) : base;
+    };
+    const commitText = (next: string) => {
+        if (next === latest.current) return;
+        latest.current = next;
+        onCommit(next);
+    };
+    const write = (key: string | number, attr: PartAttr, site: EditSite | string, value: string, delay = 0) => {
+        if (typeof site === 'string') return;
+        const other = pending.current && (pending.current.key !== key || pending.current.attr !== attr);
+        if (delay && !other) {
+            pending.current = {key, attr, value};
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => commitText(flush(latest.current)), delay);
+            return;
+        }
+        const base = flush(latest.current);
+        if (delay) {
+            commitText(base);
+            pending.current = {key, attr, value};
+            timer.current = window.setTimeout(() => commitText(flush(latest.current)), delay);
+            return;
+        }
+        commitText(applyTo(base, key, attr, value));
+    };
+    return {latest, flush, commitText, write};
+};
+
 const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, onLight, chosenPoint, onChoosePoint, pointNames = [], onPick}: OutlinePanelProps) => {
     const t = useT();
     const found = useMemo(() => findPartSites(text, outline), [text, outline]);
@@ -264,13 +311,7 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
     // the refs being typed instead of picked
     const [typing, setTyping] = useState<Record<string, boolean>>({});
     useEffect(() => setDrafts({}), [text, outline]);
-    // A slider writes once it rests, so a drag is one edit (and one undo), not dozens. Every write
-    // goes onto the newest text, the waiting slider value first, so neither undoes the other.
-    const latest = useRef(text);
-    useEffect(() => { latest.current = text; }, [text]);
-    const timer = useRef<number>();
-    const pending = useRef<{ key: string | number, attr: PartAttr, value: string } | null>(null);
-    useEffect(() => () => window.clearTimeout(timer.current), []);
+    const {latest, flush, commitText, write} = useDelayedWrite(text, outline, onCommit);
 
     // an outline written in a way the panel can't edit: why
     if (typeof parts === 'string') return (
@@ -331,39 +372,6 @@ const OutlinePanel = ({outline, text, onCommit, onDeleted, folded, onFold, dxf, 
         }
     };
 
-    const applyTo = (base: string, key: string | number, attr: PartAttr, value: string) => {
-        const site = (() => { const now = findPartSites(base, outline); return typeof now === 'string' ? undefined : now.find(p => p.key === key)?.sites[attr]; })();
-        return site && typeof site !== 'string' ? applyEdits(base, [{site, value}]) : base;
-    };
-    const flush = (base: string) => {
-        window.clearTimeout(timer.current);
-        const waiting = pending.current;
-        pending.current = null;
-        return waiting ? applyTo(base, waiting.key, waiting.attr, waiting.value) : base;
-    };
-    const commitText = (next: string) => {
-        if (next === latest.current) return;
-        latest.current = next;
-        onCommit(next);
-    };
-    const write = (key: string | number, attr: PartAttr, site: EditSite | string, value: string, delay = 0) => {
-        if (typeof site === 'string') return;
-        const other = pending.current && (pending.current.key !== key || pending.current.attr !== attr);
-        if (delay && !other) {
-            pending.current = {key, attr, value};
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => commitText(flush(latest.current)), delay);
-            return;
-        }
-        const base = flush(latest.current);
-        if (delay) {
-            commitText(base);
-            pending.current = {key, attr, value};
-            timer.current = window.setTimeout(() => commitText(flush(latest.current)), delay);
-            return;
-        }
-        commitText(applyTo(base, key, attr, value));
-    };
     const rawOf = (site: EditSite | string) => typeof site === 'string' ? undefined : site.raw;
     const reason = (site: EditSite | string) => typeof site === 'string' ? t.cantEdit(t.reason(site)) : undefined;
 
