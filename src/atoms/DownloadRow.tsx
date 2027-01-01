@@ -44,7 +44,7 @@ const Row = styled.div<{ $previewable: boolean, $active: boolean }>`
   align-items: center;
   margin-bottom: 0.3em;
   padding: 0.1rem 0.1rem 0.1rem 0.35rem;
-  border-left: 0.2rem solid ${p => p.$active ? '#28a745' : 'transparent'};
+  border-left: 0.2rem solid ${p => p.$active ? colors.go : 'transparent'};
   border-radius: 0.25rem;
   background: ${p => p.$active ? 'rgba(40, 167, 69, 0.18)' : 'transparent'};
   transition: background-color 150ms ease-in-out;
@@ -72,7 +72,7 @@ const PreviewLink = styled.button<{ $active: boolean }>`
     padding: 0.1rem 0;
     border: none;
     background: none;
-    color: ${p => p.$active ? '#5fd17a' : '#ffffff'};
+    color: ${p => p.$active ? '#5fd17a' : colors.strong};
     font: inherit;
     text-align: left;
     cursor: pointer;

@@ -1,4 +1,5 @@
 import styled, {keyframes} from "styled-components";
+import {colors} from "../ui/theme";
 
 const spin = keyframes`
   to {
@@ -13,7 +14,7 @@ export const Spinner = styled.span<{ $size?: string }>`
   width: ${p => p.$size ?? '2rem'};
   height: ${p => p.$size ?? '2rem'};
   border: calc(${p => p.$size ?? '2rem'} / 9) solid rgba(255, 255, 255, 0.15);
-  border-top-color: #28a745;
+  border-top-color: ${colors.go};
   border-radius: 50%;
   animation: ${spin} 0.8s linear infinite;
 `;

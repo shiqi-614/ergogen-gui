@@ -1,5 +1,6 @@
 import React, {ReactNode} from "react";
 import styled from "styled-components";
+import {colors} from "../ui/theme";
 import en from "../i18n/en";
 import {Messages, useT} from "../i18n";
 
@@ -9,7 +10,7 @@ import {Messages, useT} from "../i18n";
 const Box = styled.div`
   margin: 0.5rem;
   padding: 0.6rem 0.8rem;
-  border: 1px solid #7a3a3a;
+  border: 1px solid ${colors.dangerRule};
   border-radius: 0.25rem;
   background: rgba(60, 20, 20, 0.85);
   color: #ffb3ab;
@@ -18,7 +19,7 @@ const Box = styled.div`
   strong {
     display: block;
     margin-bottom: 0.25rem;
-    color: #ffffff;
+    color: ${colors.strong};
   }
 
   code {
@@ -34,8 +35,8 @@ const Box = styled.div`
     padding: 0.2rem 0.7rem;
     border: none;
     border-radius: 0.2rem;
-    background: #595959;
-    color: #ffffff;
+    background: ${colors.header};
+    color: ${colors.strong};
     font: inherit;
     cursor: pointer;
   }

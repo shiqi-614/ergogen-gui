@@ -1,5 +1,6 @@
 import {ReactNode} from "react";
 import styled from "styled-components";
+import {colors} from "../ui/theme";
 import {LangMenu, useT} from "../i18n";
 
 const HeaderContainer = styled.div`
@@ -26,9 +27,9 @@ const LinkContainer = styled.div`
 
       select {
         padding: 0.15rem 0.3rem;
-        border: 1px solid #595959;
+        border: 1px solid ${colors.fieldBorder};
         border-radius: 0.2rem;
-        background: #1e1e1e;
+        background: ${colors.field};
         color: white;
         font: inherit;
       }

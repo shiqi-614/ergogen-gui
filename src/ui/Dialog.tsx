@@ -35,7 +35,7 @@ const Box = styled(RadixDialog.Content)`
     align-items: center;
     justify-content: space-between;
     margin-bottom: 0.9rem;
-    color: #ffffff;
+    color: ${colors.strong};
     font-size: 1.05rem;
     font-weight: bold;
   }
@@ -93,8 +93,8 @@ const Box = styled(RadixDialog.Content)`
   .field .checks .order {
     min-width: 1.1rem;
     border-radius: 0.6rem;
-    background: #28a745;
-    color: #ffffff;
+    background: ${colors.go};
+    color: ${colors.strong};
     font-size: 0.75rem;
     text-align: center;
   }
@@ -143,10 +143,10 @@ const Box = styled(RadixDialog.Content)`
 
   input, select {
     padding: 0.25rem 0.4rem;
-    border: 1px solid #595959;
+    border: 1px solid ${colors.fieldBorder};
     border-radius: 0.2rem;
-    background: #1e1e1e;
-    color: #ffffff;
+    background: ${colors.field};
+    color: ${colors.strong};
     font: inherit;
   }
 
@@ -164,7 +164,7 @@ const Box = styled(RadixDialog.Content)`
     overflow-y: auto;
     margin: 0 0 0.6rem;
     padding-left: 1.2rem;
-    color: #bdbdbd;
+    color: ${colors.label};
   }
 
   .hint-plain {
@@ -181,7 +181,7 @@ const Box = styled(RadixDialog.Content)`
 
   .note {
     margin-top: 0.6rem;
-    color: #ff8a80;
+    color: ${colors.dangerInk};
   }
 `;
 

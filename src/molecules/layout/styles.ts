@@ -1,12 +1,12 @@
 // The layout editor's look
 import styled from "styled-components";
-import {paneHeight} from "../../ui/theme";
+import {colors, paneHeight} from "../../ui/theme";
 
 export const Container = styled.div`
   position: relative;
   height: ${paneHeight};
   min-height: 20rem;
-  background: #1e1e1e;
+  background: ${colors.field};
   border-radius: 0.25rem;
   overflow: hidden;
   user-select: none;
@@ -23,7 +23,7 @@ export const NET_COLORS = {row_net: '#4dabf7', column_net: '#da77f2', both: '#ff
 
 export const Key = styled.rect<{ selected: boolean }>`
   fill: ${p => p.selected ? 'rgba(40, 167, 69, 0.35)' : 'rgba(255, 255, 255, 0.04)'};
-  stroke: ${p => p.selected ? '#28a745' : '#bdbdbd'};
+  stroke: ${p => p.selected ? colors.go : colors.label};
   stroke-width: 0.4;
   cursor: grab;
 
@@ -35,13 +35,13 @@ export const Key = styled.rect<{ selected: boolean }>`
   &.both { fill: ${NET_COLORS.both}; stroke: ${NET_COLORS.both}; }
 
   &:hover {
-    stroke: #ffffff;
+    stroke: ${colors.strong};
   }
 `;
 
 export const RotateHandle = styled.circle`
-  fill: #28a745;
-  stroke: #ffffff;
+  fill: ${colors.go};
+  stroke: ${colors.strong};
   stroke-width: 0.4;
   cursor: grab;
 `;
@@ -56,14 +56,14 @@ export const StatusBar = styled.div<{ $right?: string }>`
   align-items: center;
   gap: 0.75rem;
   font-size: 0.85rem;
-  color: #bdbdbd;
+  color: ${colors.label};
 
   button {
     padding: 0.2rem 0.6rem;
     border: none;
     border-radius: 0.2rem;
-    background: #595959;
-    color: #ffffff;
+    background: ${colors.header};
+    color: ${colors.strong};
     font: inherit;
     cursor: pointer;
   }
@@ -79,7 +79,7 @@ export const OutlineBar = styled.div`
   align-items: flex-start;
   gap: 0.3rem;
   font-size: 0.85rem;
-  color: #bdbdbd;
+  color: ${colors.label};
 
   .row {
     display: flex;
@@ -91,10 +91,10 @@ export const OutlineBar = styled.div`
   input {
     width: 9rem;
     padding: 0.2rem 0.4rem;
-    border: 1px solid #595959;
+    border: 1px solid ${colors.fieldBorder};
     border-radius: 0.2rem;
-    background: #1e1e1e;
-    color: #ffffff;
+    background: ${colors.field};
+    color: ${colors.strong};
     font: inherit;
   }
 
@@ -102,20 +102,20 @@ export const OutlineBar = styled.div`
     padding: 0.2rem 0.6rem;
     border: none;
     border-radius: 0.2rem;
-    background: #28a745;
-    color: #ffffff;
+    background: ${colors.go};
+    color: ${colors.strong};
     font: inherit;
     cursor: pointer;
   }
 
   button.secondary {
-    background: #595959;
+    background: ${colors.header};
   }
 
   /* a panel the button opens, while it is open */
   button[aria-pressed=true] {
-    background: #ff9f1c;
-    color: #1e1e1e;
+    background: ${colors.accent};
+    color: ${colors.accentInk};
   }
 
   /* how to edit: under the bar while the pointer (or the keyboard) is on its "?"; clicks go through it */
@@ -128,7 +128,7 @@ export const OutlineBar = styled.div`
     max-width: 36rem;
     margin-top: 0.3rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #595959;
+    border: 1px solid ${colors.fieldBorder};
     border-radius: 0.25rem;
     background: #2d2d2d;
     color: #e0e0e0;
@@ -139,7 +139,7 @@ export const OutlineBar = styled.div`
   .help-text b {
     display: block;
     margin-top: 0.3rem;
-    color: #ffffff;
+    color: ${colors.strong};
   }
 
   button.help:hover + .help-text, button.help:focus-visible + .help-text {
@@ -148,17 +148,17 @@ export const OutlineBar = styled.div`
 
   select {
     padding: 0.2rem 0.4rem;
-    border: 1px solid #595959;
+    border: 1px solid ${colors.fieldBorder};
     border-radius: 0.2rem;
     background: #2d2d2d;
-    color: #ffffff;
+    color: ${colors.strong};
     font: inherit;
   }
 `;
 
 export const VertexHandle = styled.rect<{ chosen: boolean }>`
-  fill: ${p => p.chosen ? '#ffffff' : '#ff9f1c'};
-  stroke: ${p => p.chosen ? '#ff9f1c' : '#ffffff'};
+  fill: ${p => p.chosen ? colors.strong : colors.accent};
+  stroke: ${p => p.chosen ? colors.accent : colors.strong};
   stroke-width: ${p => p.chosen ? 0.8 : 0.3};
   cursor: move;
 `;
@@ -175,8 +175,8 @@ export const EdgeTarget = styled.line`
 `;
 
 export const CenterHandle = styled.circle`
-  fill: #ff9f1c;
-  stroke: #ffffff;
+  fill: ${colors.accent};
+  stroke: ${colors.strong};
   stroke-width: 0.3;
   cursor: move;
 `;

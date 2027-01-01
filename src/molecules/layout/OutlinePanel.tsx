@@ -162,7 +162,7 @@ const Contents = styled.div`
   }
 
   input.anchor:focus {
-    border-color: #ff9f1c;
+    border-color: ${colors.accent};
     outline: none;
   }
 
@@ -193,7 +193,7 @@ const Template = styled.div`
     padding: 0;
     border: none;
     background: none;
-    color: #ff9f1c;
+    color: ${colors.accent};
     font: inherit;
     text-decoration: underline;
     cursor: pointer;

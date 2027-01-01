@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import {colors} from "../../ui/theme";
 import {PcbParts} from "./usePcbParts";
 import {Shape, area} from "../../utils/pcbGeometry";
 import {useT} from "../../i18n";
@@ -28,13 +29,13 @@ const Layer = styled.svg<{ active: boolean }>`
   /* pointed at in the card's list */
   polygon.module.lit, polygon.footprint.lit {
     fill: rgba(255, 159, 28, 0.25);
-    stroke: #ff9f1c;
+    stroke: ${colors.accent};
     stroke-width: 2;
   }
 
   polygon.module.chosen {
     fill: rgba(77, 171, 247, 0.2);
-    stroke: #ffffff;
+    stroke: ${colors.strong};
     stroke-width: 2;
     stroke-dasharray: none;
   }
@@ -56,34 +57,34 @@ const Layer = styled.svg<{ active: boolean }>`
 
   polygon.footprint.chosen {
     fill: rgba(255, 159, 28, 0.15);
-    stroke: #ff9f1c;
+    stroke: ${colors.accent};
     stroke-width: 1.5;
     cursor: move;
   }
 
   polygon.ghost {
     fill: rgba(77, 171, 247, 0.25);
-    stroke: #ffffff;
+    stroke: ${colors.strong};
     stroke-width: 1.5;
     pointer-events: none;
   }
 
   circle.knob {
-    fill: #ff9f1c;
-    stroke: #ffffff;
+    fill: ${colors.accent};
+    stroke: ${colors.strong};
     stroke-width: 1;
     cursor: grab;
   }
 
   circle.key {
     fill: rgba(30, 30, 30, 0.6);
-    stroke: #ff9f1c;
+    stroke: ${colors.accent};
     stroke-width: 1.5;
     cursor: pointer;
   }
 
   circle.key.member {
-    fill: #ff9f1c;
+    fill: ${colors.accent};
   }
 
   rect.catcher {
@@ -97,7 +98,7 @@ const Layer = styled.svg<{ active: boolean }>`
   }
 
   g.remove circle {
-    fill: #a33a3a;
+    fill: ${colors.danger};
   }
 
   g.remove:hover circle {
@@ -105,7 +106,7 @@ const Layer = styled.svg<{ active: boolean }>`
   }
 
   g.remove text {
-    fill: #ffffff;
+    fill: ${colors.strong};
     stroke: none;
     font-size: 11px;
   }
@@ -115,7 +116,7 @@ const Layer = styled.svg<{ active: boolean }>`
     font-size: 12px;
     font-family: sans-serif;
     paint-order: stroke;
-    stroke: #1e1e1e;
+    stroke: ${colors.field};
     stroke-width: 3px;
     pointer-events: none;
   }
@@ -208,7 +209,7 @@ const PartsOverlay = ({parts}: { parts: PcbParts }): JSX.Element => {
                 )}
                 {active && tab === 'outline' && hoverOutline && half === 'source' && (() => {
                     const path = outlinePath(hoverOutline);
-                    return path && <path d={path.d} transform={path.transform} fill="rgba(255, 159, 28, 0.12)" stroke="#ff9f1c"
+                    return path && <path d={path.d} transform={path.transform} fill="rgba(255, 159, 28, 0.12)" stroke={colors.accent}
                                          strokeWidth={2} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" fillRule="evenodd"/>;
                 })()}
                 {adding?.placing && <rect className="catcher" x={0} y={0} width="100%" height="100%" onPointerDown={place}/>}

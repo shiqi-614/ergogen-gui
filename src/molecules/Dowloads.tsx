@@ -55,7 +55,7 @@ const SectionHeader = styled.div`
 
   button {
     border: none;
-    color: #ffffff;
+    color: ${colors.strong};
     font: inherit;
     cursor: pointer;
   }

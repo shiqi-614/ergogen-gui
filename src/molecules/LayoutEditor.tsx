@@ -17,7 +17,7 @@ import {
 import ColumnPanel, {Tab} from "./layout/ColumnPanel";
 import OutlinePanel from "./layout/OutlinePanel";
 import HandPanel, {HandOverlay, HandView} from "./layout/HandPanel";
-import {usePanZoom} from "../ui";
+import {colors, usePanZoom} from "../ui";
 import ErrorBoundary from "../atoms/ErrorBoundary";
 import NewOutline, {OutlineRequest} from "./NewOutline";
 import {Drag, HandleAt, HandleDrag, stepDrag} from "./layout/drags";
@@ -497,12 +497,12 @@ const LayoutEditor = (): JSX.Element | null => {
                 <g transform="scale(1 -1)">
                     {litPart && outlineInfo?.polygons.filter(p => p.id === litPart || litPart.startsWith(`${p.id}.points[`)).map(p => (
                         <polygon key={p.id} points={p.handles.map(h => { const v = handlePosition(h); return `${v.x},${v.y}`; }).join(' ')}
-                                 fill="rgba(255, 159, 28, 0.28)" stroke="#ffffff" strokeWidth={0.6} strokeDasharray="2 1" pointerEvents="none"/>
+                                 fill="rgba(255, 159, 28, 0.28)" stroke={colors.strong} strokeWidth={0.6} strokeDasharray="2 1" pointerEvents="none"/>
                     ))}
                 </g>
                 {outline && paths[outline] && (
                     // ergogen's own result for the outline, already in the view's flipped coordinates
-                    <path d={paths[outline]} fill="rgba(255, 159, 28, 0.08)" stroke="#ff9f1c" strokeWidth={0.5}
+                    <path d={paths[outline]} fill="rgba(255, 159, 28, 0.08)" stroke={colors.accent} strokeWidth={0.5}
                           fillRule="evenodd" opacity={handleAt ? 0.35 : 1} pointerEvents="none"/>
                 )}
                 <g ref={boardRef} transform="scale(1 -1)">
@@ -528,7 +528,7 @@ const LayoutEditor = (): JSX.Element | null => {
                     {handOpen && handView && <HandOverlay view={handView}/>}
                     {outlineInfo?.polygons.filter(() => !!handleAt).map(polygon => (
                         <polygon key={polygon.id} points={polygon.handles.map(h => { const v = handlePosition(h); return `${v.x},${v.y}`; }).join(' ')}
-                                 fill="none" stroke="#ff9f1c" strokeWidth={0.4} strokeDasharray="1.5 1" pointerEvents="none"/>
+                                 fill="none" stroke={colors.accent} strokeWidth={0.4} strokeDasharray="1.5 1" pointerEvents="none"/>
                     ))}
                     {!handleAt && outlineInfo?.misses.map(({from, to}) => (
                         <line key={`${from.key}-${to.key}`} x1={from.at.x} y1={from.at.y} x2={to.at.x} y2={to.at.y}
@@ -551,7 +551,7 @@ const LayoutEditor = (): JSX.Element | null => {
                     {/* the point pointed at in the panel */}
                     {outlineInfo?.handles.filter(h => h.label === litPart).map(h => {
                         const v = handlePosition(h);
-                        return <circle key={`lit-${h.key}`} cx={v.x} cy={v.y} r={3} fill="none" stroke="#ffffff" strokeWidth={0.6} pointerEvents="none"/>;
+                        return <circle key={`lit-${h.key}`} cx={v.x} cy={v.y} r={3} fill="none" stroke={colors.strong} strokeWidth={0.6} pointerEvents="none"/>;
                     })}
                     {outlineInfo?.handles.map(h => {
                         const v = handlePosition(h);
@@ -566,14 +566,14 @@ const LayoutEditor = (): JSX.Element | null => {
                         const line = [...drawing.points.map(p => p.at), ...(cursor && !cursor.closes ? [cursor.point.at] : [])];
                         return (
                             <g pointerEvents="none">
-                                <polyline points={line.map(v => `${v.x},${v.y}`).join(' ')} fill="none" stroke="#ff9f1c" strokeWidth={0.5}/>
+                                <polyline points={line.map(v => `${v.x},${v.y}`).join(' ')} fill="none" stroke={colors.accent} strokeWidth={0.5}/>
                                 {line.length >= 3 && (
                                     <line x1={line[line.length - 1].x} y1={line[line.length - 1].y} x2={line[0].x} y2={line[0].y}
-                                          stroke="#ff9f1c" strokeWidth={0.4} strokeDasharray="1.5 1"/>
+                                          stroke={colors.accent} strokeWidth={0.4} strokeDasharray="1.5 1"/>
                                 )}
                                 {drawing.points.map((p, i) => (
-                                    <rect key={i} x={p.at.x - 1.2} y={p.at.y - 1.2} width={2.4} height={2.4} fill="#ff9f1c"
-                                          stroke={i === 0 && cursor?.closes ? '#ffffff' : 'none'} strokeWidth={0.6}/>
+                                    <rect key={i} x={p.at.x - 1.2} y={p.at.y - 1.2} width={2.4} height={2.4} fill={colors.accent}
+                                          stroke={i === 0 && cursor?.closes ? colors.strong : 'none'} strokeWidth={0.6}/>
                                 ))}
                                 {cursor?.guides.map(([a, b], i) => (
                                     <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#4dabf7" strokeWidth={0.4} strokeDasharray="1 1"/>
@@ -585,8 +585,8 @@ const LayoutEditor = (): JSX.Element | null => {
                         <g key={side}>
                             {/* the line and the pivot only show the turn: a key under them still drags */}
                             <line x1={pivot.x} y1={pivot.y} x2={handle.x} y2={handle.y}
-                                  stroke="#28a745" strokeWidth={0.4} strokeDasharray="1 1" pointerEvents="none"/>
-                            <circle cx={pivot.x} cy={pivot.y} r={0.8} fill="#28a745" pointerEvents="none"/>
+                                  stroke={colors.go} strokeWidth={0.4} strokeDasharray="1 1" pointerEvents="none"/>
+                            <circle cx={pivot.x} cy={pivot.y} r={0.8} fill={colors.go} pointerEvents="none"/>
                             <RotateHandle cx={handle.x} cy={handle.y} r={2.2} onPointerDown={e => startRotate(e, side)}>
                                 <title>{t.layout.dragSplay}</title>
                             </RotateHandle>

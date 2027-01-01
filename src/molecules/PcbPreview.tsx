@@ -1,6 +1,7 @@
 import {useMemo, useState} from "react";
 import ErrorBoundary from "../atoms/ErrorBoundary";
 import styled from "styled-components";
+import {colors} from "../ui/theme";
 import KicanvasPreview from "../atoms/KicanvasPreview";
 import Pcb3dPreview, {stackOf} from "../atoms/Pcb3dPreview";
 import {useConfigContext} from "../context/ConfigContext";
@@ -37,14 +38,14 @@ const Switch = styled.div`
   display: flex;
   border-radius: 0.25rem;
   overflow: hidden;
-  background: #595959;
+  background: ${colors.header};
 `;
 
 const SwitchButton = styled.button<{ $active: boolean }>`
   padding: 0.3rem 0.8rem;
   border: none;
-  background: ${p => p.$active ? '#28a745' : 'transparent'};
-  color: #ffffff;
+  background: ${p => p.$active ? colors.go : 'transparent'};
+  color: ${colors.strong};
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;

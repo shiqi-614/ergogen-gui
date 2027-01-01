@@ -129,8 +129,8 @@ const ShowButton = styled.button`
   letter-spacing: 0.05em;
   border: none;
   border-radius: 0.25rem;
-  background: #595959;
-  color: #ffffff;
+  background: ${colors.header};
+  color: ${colors.strong};
   font: inherit;
   cursor: pointer;
 
