@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState} from "react";
+import {ElementType, HTMLAttributes, ReactNode, useEffect, useRef, useState} from "react";
 import ErrorBoundary from "./atoms/ErrorBoundary";
-import {configErrors, revealLine, setShowConfigEditor} from "./utils/configErrors";
+import {ConfigError, configErrors, revealLine, setShowConfigEditor} from "./utils/configErrors";
 import {withHint} from "./utils/reasonHints";
 import styled from "styled-components";
 import Split from "react-split";
@@ -230,6 +230,14 @@ const useAutoHide = () => {
     return {hidden, openSizes, pinned, setPinned, setEditorHidden, stay, leave, dragStart, dragEnd};
 };
 
+// What ergogen could not make, about a line the config has (at: configErrors'): clicked, it shows that line in the config
+// editor. The run's error is a box of its own (as={Error}), each item ergogen left out a line in a box.
+const LocatedError = ({at, as: Tag = 'div', children, ...rest}: { at?: ConfigError, as?: ElementType, children: ReactNode } & HTMLAttributes<HTMLElement>) => {
+    const t = useT();
+    return <Tag {...rest} className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
+                onClick={() => at && revealLine(at.line, at.column)}>{children}</Tag>;
+};
+
 const Ergogen = () => {
     const [previewKey, setPreviewKey] = useState("demo.svg");
     const [selectedOption, setSelectedOption] = useState<ConfigOption|null>(ErgoCai);
@@ -334,21 +342,20 @@ const Ergogen = () => {
                               <PinIcon/>
                             </IconButton>
                         </GenerateContainer>
-                        {configContext?.error && (() => {
-                            const at = configErrors(configContext.configInput ?? '', configContext.error, undefined)[0];
-                            return <Error role="alert" data-ergogen-error className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
-                                          onClick={() => at && revealLine(at.line, at.column)}>{withHint(t, configContext.error ?? '', t.reason(configContext.error ?? ''))}</Error>;
-                        })()}
+                        {configContext?.error && (
+                            <LocatedError as={Error} role="alert" data-ergogen-error
+                                          at={configErrors(configContext.configInput ?? '', configContext.error, undefined)[0]}>
+                                {withHint(t, configContext.error ?? '', t.reason(configContext.error ?? ''))}
+                            </LocatedError>
+                        )}
                         {/* the parts ergogen could not make; the rest is made and shown */}
                         {!configContext?.error && Object.keys(configContext?.results?.errors ?? {}).length > 0 && (
                             <Error role="alert" data-ergogen-error>
-                                {Object.entries(configContext.results.errors as Record<string, string>).map(([item, message]) => {
-                                    const at = configErrors(configContext.configInput ?? '', null, {[item]: message})[0];
-                                    return (
-                                        <div key={item} className={at ? 'located' : ''} title={at ? t.page.showLine(at.line) : undefined}
-                                             onClick={() => at && revealLine(at.line, at.column)}><b>{item}</b> {withHint(t, message, t.page.failed(t.reason(message)))}</div>
-                                    );
-                                })}
+                                {Object.entries(configContext.results.errors as Record<string, string>).map(([item, message]) => (
+                                    <LocatedError key={item} at={configErrors(configContext.configInput ?? '', null, {[item]: message})[0]}>
+                                        <b>{item}</b> {withHint(t, message, t.page.failed(t.reason(message)))}
+                                    </LocatedError>
+                                ))}
                             </Error>
                         )}
                     </EditorContainer>
