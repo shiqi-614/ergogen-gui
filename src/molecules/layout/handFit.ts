@@ -8,7 +8,7 @@ import type {Msg} from "../../i18n";
 import {
     AnchorShift, Edit, EditSite, Length, applyEdits, findAnchorShift, findChildValue, findSite, formatLength, isPlainNumber, parseLength,
 } from "../../utils/layoutEdit";
-import {Point, Points, Units, Vec, columnFrame, columnOrder, format, rotate, round, rowOrder} from "./geometry";
+import {Point, Points, Units, Vec, columnFrame, columnOrder, format, radians, rotate, round, rowOrder} from "./geometry";
 
 export const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
 export type Finger = typeof FINGERS[number];
@@ -69,11 +69,21 @@ const THUMB_SWEEP = 40;
 const asSaid = (text: string): Msg => t => t.reason(text);
 export const isMsg = (value: unknown): value is Msg => typeof value === 'function';
 
-const radians = (degrees: number) => degrees * Math.PI / 180;
 const degrees = (rad: number) => rad * 180 / Math.PI;
 // an angle as the turn nearest to nought it comes to, from -180 up to 180
 const wrap = (angle: number) => ((angle % 360) + 540) % 360 - 180;
 const byFinger = <T>(f: (finger: Finger) => T) => Object.fromEntries(FINGERS.map(n => [n, f(n)])) as Record<Finger, T>;
+// the least value from low up to high at which tight no longer holds (it holds below some value and not above it): low
+// itself when tight doesn't hold there, else what 50 halvings come to, from above
+const leastLoose = (low: number, high: number, tight: (value: number) => boolean) => {
+    if (!tight(low)) return low;
+    for (let step = 0; step < 50; step++) {
+        const middle = (low + high) / 2;
+        if (tight(middle)) low = middle;
+        else high = middle;
+    }
+    return high;
+};
 const plus = (a: Vec, b: Vec): Vec => ({x: a.x + b.x, y: a.y + b.y});
 const minus = (a: Vec, b: Vec): Vec => ({x: a.x - b.x, y: a.y - b.y});
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -144,15 +154,8 @@ const fromReach = (hand: Hand, knuckle: Record<Finger, Vec>, pitch: number, clos
             const angle = anglesFor(gap);
             return angle && gap < pitch + Math.max(0, ...PAIRS.map((f, i) => closing(angle, i)));
         };
-        let [low, high] = [Math.max(spanGap, pitch), Math.max(spanGap, pitch) + rows.above + rows.below];
-        if (!anglesFor(low)) return null;
-        if (!tight(low)) return low;
-        for (let step = 0; step < 50; step++) {
-            const middle = (low + high) / 2;
-            if (tight(middle)) low = middle;
-            else high = middle;
-        }
-        return high;
+        const low = Math.max(spanGap, pitch);
+        return anglesFor(low) ? leastLoose(low, low + rows.above + rows.below, tight) : null;
     };
     let angle = byFinger(() => 0);
     let gap = pitch, spanGap = pitch;
@@ -193,18 +196,11 @@ const fromPaper = (dots: { line: Record<Finger, number>, between: Record<Pair, n
         return {tip, angle, tight: PAIRS.some((f, i) => tip[FINGERS[i + 1]].x - tip[f].x < pitch + closing(angle, i))};
     };
     // as far apart as every gap, at its narrowest, takes a pitch and the most two columns can close up by: not tight
-    let [low, high] = [1, Math.max(1, (pitch + 2 * (rows.above + rows.below)) / Math.min(...PAIRS.map((f, i) => across[i + 1] - across[i])))];
-    if (spread(low).tight) {
-        for (let step = 0; step < 50; step++) {
-            const mid = (low + high) / 2;
-            if (spread(mid).tight) low = mid;
-            else high = mid;
-        }
-        low = high;
-    }
+    const high = Math.max(1, (pitch + 2 * (rows.above + rows.below)) / Math.min(...PAIRS.map((f, i) => across[i + 1] - across[i])));
+    const scale = leastLoose(1, high, s => spread(s).tight);
     const own = (across[3] - across[0]) / 3;
-    const {tip, angle} = spread(low);
-    return {tip, angle, gap: low * own, ownGap: own};
+    const {tip, angle} = spread(scale);
+    return {tip, angle, gap: scale * own, ownGap: own};
 };
 
 // Where the fingertips rest: from their dots on paper when the hand has them on, else from its span and reach. A finger
@@ -468,6 +464,15 @@ const near = (a: Anchor, b: Anchor, offset: Vec = {x: 0, y: 0}) => {
 };
 
 const originOf = (p: Point): Vec => ({x: p.meta.origin?.[0] ?? 0, y: p.meta.origin?.[1] ?? 0});
+// a column as ergogen placed it, from its keys: its frame (its anchor and which way it turns), the spread, stagger and
+// splay it has, and its origin; null when it has no keys
+const columnOf = (config: any, zone: string, col: string, keys: Point[]) => {
+    const frame = columnFrame(keys, rowOrder(config, {zone, col}));
+    return frame && {
+        keys, frame: {at: frame.pivot, r: frame.theta}, origin: originOf(keys[0]),
+        attrs: {spread: keys[0].meta.spread, stagger: keys[0].meta.stagger, splay: keys[0].meta.splay},
+    };
+};
 
 // a column's setting as written now, if it can be written over: a length (or a number of a unit), or a plain angle
 const writable = (text: string, units: Units, zone: string, col: string, attr: keyof Attrs): { site: EditSite, like: Length | null } | Msg => {
@@ -537,17 +542,13 @@ export const fitLayout = async (text: string, hand: Hand, chosen: Mapping | null
     if (FINGERS.some(f => !cols[at[f]])) return t => t.hand.fit.noColumns(zone, mapping.index);
 
     const columns = cols.map(col => {
-        const keys = sourceKeys(points, zone, col);
-        const frame = columnFrame(keys, rowOrder(config, {zone, col}));
-        if (!frame) return null;
-        const home = keys.find(p => p.meta.row === mapping.home);
+        const found = columnOf(config, zone, col, sourceKeys(points, zone, col));
+        if (!found) return null;
+        const home = found.keys.find(p => p.meta.row === mapping.home);
         return {
-            frame: {at: frame.pivot, r: frame.theta},
-            attrs: {spread: keys[0].meta.spread, stagger: keys[0].meta.stagger, splay: keys[0].meta.splay},
-            origin: originOf(keys[0]),
-            home,
+            ...found, home,
             // the home key from the column's anchor, in the column's frame
-            offset: home && rotate(minus(home, frame.pivot), -frame.theta),
+            offset: home && rotate(minus(home, found.frame.at), -found.frame.r),
         };
     });
     const missing = cols.find((col, i) => !columns[i]);
@@ -739,14 +740,7 @@ const fitThumbs = (text: string, points: Points, config: any, units: Units, zone
     Msg | { items: Item[], count: number, home: string, note?: Msg } => {
     const keys = sourceKeys(points, zone);
     const cols = columnsOf(config, points, zone);
-    const columns = cols.map(col => {
-        const own = keys.filter(p => p.meta.col.name === col);
-        const frame = columnFrame(own, rowOrder(config, {zone, col}));
-        return frame && {
-            own, frame: {at: frame.pivot, r: frame.theta}, origin: originOf(own[0]),
-            attrs: {spread: own[0].meta.spread, stagger: own[0].meta.stagger, splay: own[0].meta.splay},
-        };
-    });
+    const columns = cols.map(col => columnOf(config, zone, col, keys.filter(p => p.meta.col.name === col)));
     const first = columns[0];
     if (!first) return t => t.hand.fit.noFirst(cols[0]);
     const sites = anchorSites(text, units, zone);
@@ -794,7 +788,7 @@ const fitThumbs = (text: string, points: Points, config: any, units: Units, zone
     // home key onto the thumb tip and turned so that the home column stands square to the arc there (pointing out from
     // the pivot or in, whichever is the lesser turn), then bent onto the arc
     const row = columns.slice(0, last + 1).map(c => {
-        const key = c!.own.find(p => p.meta.row === home.meta.row) ?? c!.own[0];
+        const key = c!.keys.find(p => p.meta.row === home.meta.row) ?? c!.keys[0];
         return {at: {x: key.x, y: key.y}, r: c!.frame.r, offset: rotate(minus(key, c!.frame.at), -c!.frame.r)};
     });
     const h = cols.indexOf(home.meta.col.name);
